@@ -4,7 +4,9 @@
 -- | constructors.
 module Puregrain.Internal.Cells
   ( CellPalette(..)
+  , cellShare
   , cellTone
+  , raisedInCell
   ) where
 
 import Prelude
@@ -36,12 +38,27 @@ newtype CellPalette = CellPalette
 -- |   curve.
 -- | - `RGB`: the original pixel, in light likewise.
 cellTone :: CellPalette -> RGB -> RGB
-cellTone (CellPalette s) (RGB p) = case s.first of
+cellTone palette pixel =
+  let t = cellShare palette pixel * 255.0
+  in RGB { r: t, g: t, b: t }
+
+-- | How far along the line from the cell's first color to its second the
+-- | pixel's nearest point lies, from 0 to 1; 0 for a single color.
+cellShare :: CellPalette -> RGB -> Number
+cellShare (CellPalette s) (RGB p) = case s.first of
   RGB a ->
-    let
-      share =
-        if s.length2 == 0.0 then 0.0
-        else clamp 0.0 1.0 (((p.r - a.r) * s.direction.r + (p.g - a.g) * s.direction.g + (p.b - a.b) * s.direction.b) / s.length2)
-      t = share * 255.0
-    in
-      RGB { r: t, g: t, b: t }
+    if s.length2 == 0.0 then 0.0
+    else clamp 0.0 1.0 (((p.r - a.r) * s.direction.r + (p.g - a.g) * s.direction.g + (p.b - a.b) * s.direction.b) / s.length2)
+
+-- | `nearestInCell`'s decision with its cut raised: the second color where
+-- | the pixel's share of the way to it is above one half plus the raise,
+-- | else the first; a single color always.
+-- |
+-- | - `Number`: the raise, a fraction of the way between the two colors.
+-- | - `CellPalette`: the cell's colors.
+-- | - `RGB`: the corrected value.
+raisedInCell :: Number -> CellPalette -> RGB -> RGB
+raisedInCell raise palette@(CellPalette s) v =
+  if s.length2 == 0.0 then s.first
+  else if cellShare palette v > 0.5 + raise then s.second
+  else s.first

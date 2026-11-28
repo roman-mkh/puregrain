@@ -13,6 +13,7 @@ module Puregrain.Internal.Params
   , withDiffusion
   , fixedKernel
   , ostromoukhov
+  , zhouFang
   , withGamma
   , withScan
   , raster
@@ -31,6 +32,7 @@ import Puregrain.Internal.Gamma (Gamma(..))
 import Puregrain.Internal.Kernel (CompiledKernel, compileKernel)
 import Puregrain.Internal.Ostromoukhov (ostromoukhovWeights)
 import Puregrain.Internal.WeightsByTone (WeightsByTone, compileWeightsByTone)
+import Puregrain.Internal.ZhouFang (zhouFangWeights)
 import Puregrain.Kernel (Kernel, noDiffusion)
 import Puregrain.Pixel (class MapChannels, class Scalable)
 
@@ -135,6 +137,26 @@ fixedKernel = FixedKernel
 -- | [docs/weights-by-tone/ostromoukhov.md](https://github.com/roman-mkh/puregrain/blob/master/docs/weights-by-tone/ostromoukhov.md).
 ostromoukhov :: Diffusion
 ostromoukhov = ByTone ostromoukhovWeights
+
+-- | Zhou and Fang's error diffusion with threshold modulation (SIGGRAPH
+-- | 2003): Ostromoukhov's three neighbours with weights of its own by
+-- | tone, and a threshold raised at random, `128 + (noise mod 128) ×
+-- | m(tone)`, with a strength m by tone. The noise breaks up the regular
+-- | patterns Ostromoukhov's method still shows in the mid-tones, for a
+-- | little more grain.
+-- |
+-- | The threshold is raised by a fraction of the interval between the two
+-- | levels around a value, so with more levels each interval gets the
+-- | black-and-white patterns, scaled; per channel by each channel's tone;
+-- | in a machine's cells along the cell's two colors. Palettes, ordered
+-- | dithering and quantizers of one's own have no threshold to raise:
+-- | with them, it diffuses with its weights alone. The noise comes from a
+-- | hash of the pixel's position, with a fixed seed: the same picture
+-- | dithers alike everywhere, every time. It always scans serpentine.
+-- | Its tables, its sources and what it looks like:
+-- | [docs/weights-by-tone/zhou-fang.md](https://github.com/roman-mkh/puregrain/blob/master/docs/weights-by-tone/zhou-fang.md).
+zhouFang :: Diffusion
+zhouFang = ByTone zhouFangWeights
 
 -- | Sets the gamma.
 -- |

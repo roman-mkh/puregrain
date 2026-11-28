@@ -16,6 +16,7 @@ import Prelude
 
 import Data.Array as Array
 import Data.Int (round)
+import Data.Maybe (Maybe(..))
 import Partial.Unsafe (unsafePartial)
 import Puregrain.Internal.Util (safeRange)
 import Puregrain.Kernel (Kernel, Offset, offsets)
@@ -37,13 +38,17 @@ type CompiledOffset a =
 -- | of each later row grouped by `dy` (layer i holds those with
 -- | `dy == i + 1`), the deepest `dy`, and whether the weights depend on
 -- | the tone (`needsTone`: only then does the step ask the quantizer for
--- | it). Built once by `compileKernel` or `compileOffsets`, then passed on
--- | as plain data through the row and step code.
+-- | it), and the threshold's raise, from the pixel's position and tone, for
+-- | a method that modulates its threshold (Zhou–Fang's; `Nothing` for the
+-- | others, which then cost nothing for it). Built once by `compileKernel`
+-- | or `compileOffsets`, then passed on as plain data through the row and
+-- | step code.
 type CompiledKernel a =
   { currentOffsets :: Array (CompiledOffset a)
   , futureLayers   :: Array (Array (CompiledOffset a))
   , maxDepth       :: Int
   , needsTone      :: Boolean
+  , thresholdRaise :: Maybe ({ x :: Int, y :: Int } -> a -> a)
   }
 
 -- | An offset whose weight is the same for every tone and channel: the
@@ -78,6 +83,7 @@ compileOffsets needsTone list =
   , futureLayers:   layeredFutureOffsets list
   , maxDepth:       maxDepth list
   , needsTone
+  , thresholdRaise: Nothing
   }
 
 currentOffsets :: forall a. Array (CompiledOffset a) -> Array (CompiledOffset a)

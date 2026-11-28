@@ -451,7 +451,9 @@ of plan step 5). Zhou–Fang is Ostromoukhov's mechanism with other
 weights and a random threshold, t = 128 + (r mod 128) · m(tone), where
 r is noise and m the modulation strength (the paper's Eq. 1). **No
 breaking change:** publicly it adds `zhouFang :: Diffusion`; the rest is
-internal.
+internal. (Revised in the implementation, 2026-11-28: one breaking
+change after all, `zipChannels` in `MapChannels`, the user's choice; see
+plan step 5, "Implemented".)
 
 Each part lives where its information is:
 
@@ -992,6 +994,46 @@ the 23 CLI configurations compared with `master` byte for byte.
      hash of the position is a faithful implementation, and no other
      implementation's exact output can be matched anyway (libdither uses
      C's `rand()`).
+
+   **Implemented, the library** (2026-11-28), as P7, with three choices
+   made on the way:
+   - **`quantizeRaised`, a field of its own** in `CompiledQuantize`, next
+     to `quantize`, rather than a raise argument of `quantize`: `step`
+     calls `quantize` when the compiled diffusion has no raise
+     (`thresholdRaise :: Maybe …`, `Nothing` for every kernel and for
+     Ostromoukhov, whose strength is 0 everywhere), so their path is the
+     old one, bit for bit (26 CLI configurations, Ostromoukhov's included,
+     byte-identical to the phase 4 commit), and `runQuantize` is
+     unchanged;
+   - **`zipChannels` in `MapChannels`** (the user's choice over a class
+     of its own and over an internal helper): `perChannel` pairs each
+     channel's raise with its value. Breaking for a pixel type of one's
+     own with a `MapChannels` instance, so in 0.4.0's CHANGELOG;
+   - **quantizers of one's own ignore the raise** (`quantize`,
+     `quantizeWith`, `quantizeInLight`), as palettes and ordered
+     dithering do: they have no cut the library knows; a public way to
+     take the raise would only add, later.
+
+   The noise: `Puregrain.Internal.Noise`, MurmurHash3's finalizer over
+   the position mixed with a fixed seed, `imul` from 16-bit halves, the
+   result's low 7 bits; `NoiseSpec` pins `imul` against `Math.imul` and
+   seven values. The tables: `Puregrain.Internal.ZhouFang`, generated
+   from `tmed.cpp` (128 rows of three, 128 strengths in percent),
+   mirrored to 256. Checked: the tables at the key levels against the
+   code, written out in `ZhouFangSpec`; the drivers against the
+   reference (`referenceDitherByToneRaised`, the raise by the library's
+   noise, the decisions written in the test) for black and white and for
+   levels, and random tables with random strengths (a stretch of zeros
+   among them) across the four backends, a custom quantizer included;
+   image = rows = stepper; RGB = three gray planes; in light under every
+   curve; three levels as two, scaled; in cells, a gray picture in black
+   and white cells as two levels, every pixel one of its cell's colors,
+   streamed = in memory. Twelve mutations, each caught (the raise ignored
+   in the step, by `perChannel` and in cells; the threshold's raise
+   unscaled; the nearest level's by 255 instead of the interval; the cell's
+   cut lowered; the noise's position swapped; the strength read at tone 0;
+   the strengths not mirrored; the seed; `zipChannels` swapping two
+   channels; Zhou–Fang not forced serpentine).
 
 ## Docs to update at the end
 

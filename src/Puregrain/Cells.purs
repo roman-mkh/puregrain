@@ -81,9 +81,9 @@ import Puregrain.Kernel (Kernel)
 import Puregrain.Ordered (ThresholdMap, thresholdAt)
 import Puregrain.Palette (distance2)
 import Puregrain.Pixel (RGB(..))
-import Puregrain.Internal.Quantize (CompiledQuantize)
+import Puregrain.Internal.Quantize (CompiledQuantize, ignoresRaise)
 import Puregrain.Internal.Cells (CellPalette) as Exports
-import Puregrain.Internal.Cells (CellPalette(..), cellTone)
+import Puregrain.Internal.Cells (CellPalette(..), cellTone, raisedInCell)
 
 -- | The size of a cell in pixels, for `CellMode`. A width or height below
 -- | 1 counts as 1.
@@ -415,6 +415,14 @@ bandCells setup rows = map (\cx -> bestCandidate setup.candidates (cellPixels cx
 bandQuantize :: Conversion RGB -> CellQuantizer -> Int -> Array CellPalette -> CompiledQuantize RGB
 bandQuantize conversion rule cellWidth palettes =
   { quantize: decide
+  -- Zhou–Fang's raise moves nearestInCell's cut along the cell's two colors
+  -- (the raise is the same in every channel, as the cell's tone is);
+  -- orderedInCell's map modulates the threshold already.
+  , quantizeRaised: case rule of
+      NearestRule -> \position (RGB raise) v ->
+        if raise.r == 0.0 then decide position v
+        else raisedInCell raise.r (paletteAt lightPalettes position.x) v
+      OrderedRule _ -> ignoresRaise decide
   , tone: \position v -> cellTone (paletteAt lightPalettes position.x) v
   }
   where

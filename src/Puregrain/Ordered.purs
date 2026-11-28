@@ -29,7 +29,7 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Number (round)
 import Puregrain.Internal.Gamma (isOff, toLightValue)
-import Puregrain.Internal.Quantize (Quantize(..), levelsInLight, toneBetween)
+import Puregrain.Internal.Quantize (Quantize(..), ignoresRaise, levelsInLight, toneBetween)
 import Partial.Unsafe (unsafePartial)
 
 -- | A threshold map: a grid of thresholds, each strictly between 0 and 1,
@@ -208,7 +208,10 @@ ordered thresholdMap levels = Quantize \conversion ->
       else go t v 1
     -- the tone: where a value lies between the levels the map chooses from
     tone = toneBetween (levelsInLight gamma levels)
+    decide context v = between (thresholdAt thresholdMap context) v
   in
-    { quantize: \context v -> between (thresholdAt thresholdMap context) v
+    -- the map modulates the threshold already: a raise is ignored
+    { quantize: decide
+    , quantizeRaised: ignoresRaise decide
     , tone: \_ v -> tone v
     }

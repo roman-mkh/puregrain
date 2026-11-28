@@ -227,6 +227,21 @@ genTable = do
   rows <- vectorOf 256 (vectorOf (Array.length neighbours) (choose 0.0 1.0))
   pure { neighbours, rows }
 
+-- | A strength by tone for a table, from 0 to 1: drawn per tone, or 0
+-- | over a random stretch of tones, so that a raise of 0 (where the step
+-- | must decide as without one) comes too.
+genStrength :: Gen (Array Number)
+genStrength = do
+  values <- vectorOf 256 (choose 0.0 1.0)
+  from <- chooseInt 0 255
+  to <- chooseInt from 255
+  pure (Array.mapWithIndex (\i s -> if i >= from && i <= to then 0.0 else s) values)
+
+newtype TestStrength = TestStrength (Array Number)
+
+instance Arbitrary TestStrength where
+  arbitrary = TestStrength <$> genStrength
+
 newtype TestTable = TestTable { neighbours :: Array { dx :: Int, dy :: Int }, rows :: Array (Array Number) }
 
 instance Arbitrary TestTable where

@@ -60,7 +60,11 @@ step compiled quantizer { current, matured, building, x, xStep, y } pixel =
         + Array.foldl (\acc errs -> acc + sumErrors errs) zero maturedErrs
 
     corrected = pixel + incomingError
-    quantized = quantizer.quantize { x, y } corrected
+    -- with a threshold's raise (Zhou–Fang), the raised decision; without,
+    -- the plain one, exactly as before
+    quantized = case compiled.thresholdRaise of
+      Nothing -> quantizer.quantize { x, y } corrected
+      Just raise -> quantizer.quantizeRaised { x, y } (raise { x, y } tone) corrected
     outErr    = corrected - quantized
 
     -- The weights' tone: the quantizer's, from the original pixel, for a

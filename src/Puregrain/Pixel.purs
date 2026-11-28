@@ -14,6 +14,7 @@ module Puregrain.Pixel
   , scale
   , class MapChannels
   , mapChannels
+  , zipChannels
   , class ColorChannels
   , mapColorChannels
   ) where
@@ -80,11 +81,16 @@ instance Scalable RGBA where
 
 -- | A pixel type whose channels can be mapped one by one: what
 -- | `Puregrain.Quantize.perChannel` needs to run a one-channel quantizer
--- | on every channel. Laws, as for any functor-like mapping:
+-- | on every channel, and what weights by tone (`Puregrain.Dither.ostromoukhov`)
+-- | need to look each channel's weight up by its own tone. Laws, as for
+-- | any functor-like mapping, and for `zipChannels` channel by channel:
 -- |
 -- | ```purescript
 -- | mapChannels identity == identity
 -- | mapChannels (f <<< g) == mapChannels f <<< mapChannels g
+-- | zipChannels (\x _ -> x) p q == p
+-- | zipChannels (\_ y -> y) p q == q
+-- | mapChannels f (zipChannels g p q) == zipChannels (\x y -> f (g x y)) p q
 -- | ```
 -- Separate from `Scalable`, although `scale w == mapChannels (w * _)` for
 -- every instance here: `Scalable` is what the diffusion core needs,
@@ -96,19 +102,29 @@ class MapChannels a where
   -- | - `Number -> Number`: the function for one channel.
   -- | - `a`: the pixel.
   mapChannels :: (Number -> Number) -> a -> a
+  -- | Combines two pixels channel by channel: red with red, green with
+  -- | green, and so on.
+  -- |
+  -- | - `Number -> Number -> Number`: the function for one channel, from
+  -- |   the first pixel's value and the second's.
+  -- | - `a`, `a`: the two pixels.
+  zipChannels :: (Number -> Number -> Number) -> a -> a -> a
 
 -- | A gray pixel is its one channel: `perChannel` on `Number` is the
 -- | quantizer itself.
 instance MapChannels Number where
   mapChannels f x = f x
+  zipChannels f x y = f x y
 
 instance MapChannels RGB where
   mapChannels f (RGB p) = RGB { r: f p.r, g: f p.g, b: f p.b }
+  zipChannels f (RGB p) (RGB q) = RGB { r: f p.r q.r, g: f p.g q.g, b: f p.b q.b }
 
 -- | Alpha too, like the other channels, as in the `Ring` and `Scalable`
 -- | instances.
 instance MapChannels RGBA where
   mapChannels f (RGBA p) = RGBA { r: f p.r, g: f p.g, b: f p.b, a: f p.a }
+  zipChannels f (RGBA p) (RGBA q) = RGBA { r: f p.r q.r, g: f p.g q.g, b: f p.b q.b, a: f p.a q.a }
 
 -- | A pixel type whose color channels can be mapped one by one, leaving
 -- | any other channel as it is: what converting a pixel between stored

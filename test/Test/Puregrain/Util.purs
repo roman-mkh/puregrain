@@ -35,6 +35,29 @@ curves =
   , { name: "gammaSrgb", gamma: gammaSrgb }
   ]
 
+-- | Black and white's decision with the cut raised, written here: the cut
+-- | at 128, raised by the fraction of 0..255.
+raisedThreshold :: Number -> Number -> Number -> Number
+raisedThreshold cut raise v = if v < cut + raise * 255.0 then 0.0 else 255.0
+
+-- | The nearest level's decision with the cut raised, written here, with
+-- | `gammaOff`: the cut between two neighbouring levels their midpoint,
+-- | raised by the fraction of their interval; the lowest level at or
+-- | below it, the highest at or above.
+raisedNearest :: Array Number -> Number -> Number -> Number
+raisedNearest given raise v =
+  let
+    levels = Array.nub given
+    lowest = foldl min infinity levels
+    highest = foldl max (-infinity) levels
+    lo = foldl max (-infinity) (Array.filter (_ <= v) levels)
+    hi = foldl min infinity (Array.filter (_ > v) levels)
+  in
+    if Array.length levels < 2 || v <= lowest then lowest
+    else if v >= highest then highest
+    else if v < (lo + hi) / 2.0 + raise * (hi - lo) then lo
+    else hi
+
 approxEqual :: Number -> Number -> Boolean
 approxEqual a b = abs (a - b) < 0.0001
 
@@ -64,6 +87,11 @@ runAtOrigin q = runQuantize q { x: 0, y: 0 }
 -- | drivers resolve it under the gamma, at position (0, 0).
 toneAt :: forall a. ColorChannels a => Gamma -> Quantize a -> a -> a
 toneAt gamma q = (compileQuantize (conversionFor gamma) q).tone { x: 0, y: 0 }
+
+-- | A quantizer's decision with its cut raised (Zhou–Fang's threshold
+-- | modulation), resolved under the gamma, at position (0, 0).
+raisedAt :: forall a. ColorChannels a => Gamma -> Quantize a -> a -> a -> a
+raisedAt gamma q = (compileQuantize (conversionFor gamma) q).quantizeRaised { x: 0, y: 0 }
 
 -- | A neutral (gray) RGB pixel: the same value in every channel.
 neutral :: Number -> RGB

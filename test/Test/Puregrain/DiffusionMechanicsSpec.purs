@@ -25,13 +25,13 @@ import Puregrain.Internal.Fifo (class Fifo)
 import Puregrain.Internal.Gamma (noConversion)
 import Puregrain.Internal.Image (ditherImageVia)
 import Puregrain.Internal.Params (Diffusion(..), Scan, compileParams, defaults, raster, serpentine, withDiffusion, withKernel, withScan)
-import Puregrain.Internal.WeightsByTone (fromRows)
+import Puregrain.Internal.WeightsByTone (fromRows, withStrength)
 import Puregrain.Kernel (Kernel, offsets)
 import Puregrain.Ordered (ordered)
-import Puregrain.Quantize (Quantize, evenRamp, nearestLevel, quantize, quantizeWith, runQuantize)
-import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestTable(..))
-import Test.Puregrain.Reference (RowOrder(..), referenceDitherByTone, referenceDitherIn)
-import Test.Puregrain.Util (bayerMap, referenceTone)
+import Puregrain.Quantize (Quantize, evenRamp, nearestLevel, quantize, quantizeWith, runQuantize, threshold)
+import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestStrength(..), TestTable(..))
+import Test.Puregrain.Reference (RowOrder(..), referenceDitherByTone, referenceDitherByToneRaised, referenceDitherIn)
+import Test.Puregrain.Util (bayerMap, raisedNearest, raisedThreshold, referenceTone)
 
 -- | A fixed, simple, position-blind quantizer. These properties check the
 -- | DIFFUSION MECHANICS (padding, Fifo backend, DelayLine growth) against
@@ -88,6 +88,15 @@ byToneOf t = case fromRows t.neighbours t.rows of
   Right table -> ByTone (\_ -> table)
   Left problem -> unsafeCrashWith ("a generated table by tone was rejected: " <> problem)
 
+-- | The same with a strength by tone, as Zhou and Fang's method has.
+byToneWithStrength :: { neighbours :: Array { dx :: Int, dy :: Int }, rows :: Array (Array Number) } -> Array Number -> Diffusion
+byToneWithStrength t m = case fromRows t.neighbours t.rows >>= withStrength m of
+  Right table -> ByTone (\_ -> table)
+  Left problem -> unsafeCrashWith ("a generated table with a strength was rejected: " <> problem)
+
+strengthOf :: Array Number -> Int -> Number
+strengthOf m i = fromMaybe 0.0 (Array.index m i)
+
 rowOf :: Array (Array Number) -> Int -> Array Number
 rowOf rows i = fromMaybe [] (Array.index rows i)
 
@@ -111,8 +120,53 @@ agreesByTone proxy q toneOf (TestTable t) (TestImage image) =
   runByTone proxy serpentine (byToneOf t) q image
     === referenceDitherByTone Alternating t.neighbours (rowOf t.rows) toneOf (runQuantize q) image
 
+-- | Against the reference with the threshold raised: the decision written
+-- | in the test (`decide`), the raise by the reference's own noise and
+-- | strength lookup.
+agreesRaised
+  :: forall f
+   . Fifo f
+  => Proxy f
+  -> Quantize Number
+  -> (Number -> Number)
+  -> (Number -> Number -> Number)
+  -> TestTable
+  -> TestStrength
+  -> TestImage
+  -> Result
+agreesRaised proxy q toneOf decide (TestTable t) (TestStrength m) (TestImage image) =
+  runByTone proxy serpentine (byToneWithStrength t m) q image
+    === referenceDitherByToneRaised Alternating t.neighbours (rowOf t.rows) (strengthOf m) toneOf (\_ -> decide) image
+
 spec :: Spec Unit
 spec = describe "Puregrain.Internal.Image properties" do
+
+  describe "weights by tone with a threshold raised (random tables and strengths)" do
+    for_
+      [ { label: "black and white, the cut raised", q: threshold 128.0, toneOf: identity, decide: raisedThreshold 128.0 }
+      , { label: "three levels, the cut between two raised", q: nearestLevel (evenRamp 3), toneOf: referenceTone [ 0.0, 127.5, 255.0 ], decide: raisedNearest [ 0.0, 127.5, 255.0 ] }
+      , { label: "a quantizer of one's own, which ignores the raise", q: testQuantize, toneOf: identity, decide: \_ v -> if v < 128.0 then 0.0 else 255.0 }
+      ]
+      \c ->
+        describe ("agree with the independent reference, with " <> c.label) do
+          it "CatQueue backend" do
+            quickCheck (agreesRaised (Proxy :: Proxy CatQueue) c.q c.toneOf c.decide)
+          it "List.Lazy backend" do
+            quickCheck (agreesRaised (Proxy :: Proxy LL.List) c.q c.toneOf c.decide)
+          it "List backend" do
+            quickCheck (agreesRaised (Proxy :: Proxy DL.List) c.q c.toneOf c.decide)
+          it "Array backend" do
+            quickCheck (agreesRaised (Proxy :: Proxy Array) c.q c.toneOf c.decide)
+
+    it "agree with the reference for random levels" do
+      quickCheck \(TestLevels levels) (TestTable t) (TestStrength m) (TestImage image) ->
+        runByTone (Proxy :: Proxy CatQueue) serpentine (byToneWithStrength t m) (nearestLevel levels) image
+          === referenceDitherByToneRaised Alternating t.neighbours (rowOf t.rows) (strengthOf m) (referenceTone (NEA.toArray levels)) (\_ -> raisedNearest (NEA.toArray levels)) image
+
+    it "a strength of 0 everywhere dithers as the table without one, bit for bit" do
+      quickCheck \(TestLevels levels) (TestTable t) (TestImage image) ->
+        runByTone (Proxy :: Proxy CatQueue) serpentine (byToneWithStrength t (Array.replicate 256 0.0)) (nearestLevel levels) image
+          === runByTone (Proxy :: Proxy CatQueue) serpentine (byToneOf t) (nearestLevel levels) image
 
   describe "weights by tone (random tables)" do
     for_

@@ -4,18 +4,22 @@ import Prelude
 
 import Data.Array as Array
 import Data.Either (Either(..), isLeft)
+import Data.Foldable (for_)
 import Data.Int (toNumber)
+import Data.Maybe (Maybe(..), isNothing)
 import Data.Number (infinity, nan)
 import Data.String (Pattern(..), contains)
 import Test.QuickCheck ((===))
+import Test.QuickCheck.Gen (chooseInt)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Internal.Kernel (CompiledKernel, CompiledOffset)
-import Puregrain.Internal.WeightsByTone (columns, compileWeightsByTone, fromRows)
+import Puregrain.Internal.Noise (noise)
+import Puregrain.Internal.WeightsByTone (columns, compileWeightsByTone, fromRows, strength, withStrength)
 import Puregrain.Pixel (RGB(..))
-import Test.Puregrain.Arbitrary (TestTable(..))
+import Test.Puregrain.Arbitrary (TestStrength(..), TestTable(..))
 
 
 -- | One neighbour, right, whose weight for tone i is i itself, so a
@@ -60,6 +64,48 @@ spec = describe "Puregrain.Internal.WeightsByTone" do
         Left problem -> problem `shouldSatisfy` contains (Pattern "row 0")
         Right _ -> fail "a NaN weight was accepted"
       isLeft (fromRows right (Array.cons [ infinity ] (Array.replicate 255 [ 1.0 ]))) `shouldEqual` true
+
+  describe "withStrength" do
+    it "keeps the strengths given, and a table from rows has none" do
+      quickCheck \(TestTable t) (TestStrength m) ->
+        { without: map strength (fromRows t.neighbours t.rows), with: map strength (fromRows t.neighbours t.rows >>= withStrength m) }
+          === { without: Right (Array.replicate 256 0.0), with: Right m }
+
+    it "rejects a strength without exactly 256 values, or one that isn't a number from 0 to 1" do
+      case fromRows right identityTable of
+        Left problem -> fail problem
+        Right table -> do
+          case withStrength (Array.replicate 255 0.5) table of
+            Left problem -> problem `shouldSatisfy` contains (Pattern "256")
+            Right _ -> fail "255 strengths were accepted"
+          for_ [ -0.01, 1.01, nan, infinity ] \bad ->
+            case withStrength (Array.snoc (Array.replicate 255 0.5) bad) table of
+              Left problem -> problem `shouldSatisfy` contains (Pattern "tone 255")
+              Right _ -> fail ("the strength " <> show bad <> " was accepted")
+          isLeft (withStrength (Array.replicate 256 1.0) table) `shouldEqual` false
+
+  describe "compiled: the threshold's raise" do
+    it "is none for a strength of 0 everywhere, so the step decides as without one" do
+      case fromRows right identityTable >>= withStrength (Array.replicate 256 0.0) of
+        Left problem -> fail problem
+        Right table -> isNothing (compileWeightsByTone table :: CompiledKernel Number).thresholdRaise `shouldEqual` true
+
+    it "is the position's noise times each channel's strength by its own tone, / 255" do
+      let m = map (\i -> toNumber i / 255.0) (Array.range 0 255)
+      case fromRows right identityTable >>= withStrength m of
+        Left problem -> fail problem
+        Right table -> case (compileWeightsByTone table :: CompiledKernel RGB).thresholdRaise of
+          Nothing -> fail "a strength not 0 everywhere gave no raise"
+          Just raise -> quickCheck do
+            x <- chooseInt 0 2000
+            y <- chooseInt 0 2000
+            r <- chooseInt 0 255
+            g <- chooseInt 0 255
+            let
+              n = toNumber (noise x y)
+              -- tones rounded to their rows, as the weights are
+              tone = RGB { r: toNumber r + 0.3, g: toNumber g - 0.4, b: 300.0 }
+            pure (raise { x, y } tone === RGB { r: n * (toNumber r / 255.0) / 255.0, g: n * (toNumber g / 255.0) / 255.0, b: n / 255.0 })
 
   describe "compiled: each channel's weight is its own tone's row" do
     it "rounds the tone to the nearest row and keeps it within 0..255" do

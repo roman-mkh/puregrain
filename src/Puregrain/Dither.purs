@@ -66,7 +66,7 @@ import Data.List.Lazy as LL
 import Data.Tuple (Tuple(..))
 import Puregrain.Internal.Gamma (Conversion, Gamma, conversionFor, noConversion)
 import Puregrain.Internal.Image (ditherImageVia, ditherRowsVia, rowsIn, rowsOut)
-import Puregrain.Internal.Params (Diffusion, DitherParams, Scan, defaults, fixedKernel, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan) as Exports
+import Puregrain.Internal.Params (Diffusion, DitherParams, Scan, defaults, fixedKernel, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang) as Exports
 import Puregrain.Internal.Params (CompiledParams, DitherParams, compileKernelParams, compileParams, gammaOf)
 import Puregrain.Internal.Quantize (CompiledQuantize, compileQuantize)
 import Puregrain.Internal.Row (stepRow)

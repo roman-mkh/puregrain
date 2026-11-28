@@ -7,6 +7,9 @@ module Puregrain.Internal.Quantize
   , Quantizer
   , CompiledQuantize
   , compileQuantize
+  , ignoresRaise
+  , raisedBetween
+  , levelsAndCutsInLight
   , plainTone
   , toneBetween
   , levelsInLight
@@ -53,6 +56,14 @@ type Quantizer a = Context -> a -> a
 -- | to light once, before the first pixel.
 -- |
 -- | - `quantize`: the decision, `Quantizer a`.
+-- | - `quantizeRaised`: the same with the cut between the two levels
+-- |   around the value raised, per channel, by a fraction of their
+-- |   interval (the second argument, `thresholdRaise`, from 0 up to
+-- |   below one half: the threshold modulation of Zhou–Fang's method).
+-- |   Quantizers without such a cut (palettes, ordered dithering,
+-- |   quantizers of one's own) ignore it (`ignoresRaise`). Called only
+-- |   with a raise: without one, the drivers call `quantize`, so every
+-- |   kernel decides exactly as before.
 -- | - `tone`: from the pixel's position and its original value (before
 -- |   any error, in light) to its tone per channel, 0 to 255: where the
 -- |   value lies between the two levels around it, scaled to 0..255. With
@@ -61,9 +72,9 @@ type Quantizer a = Context -> a -> a
 -- |   the cell's two colors, the same in every channel. What a method by
 -- |   tone looks its weights up by (Ostromoukhov's: the pattern a row of
 -- |   its table was tuned for has that share of the upper level's dots).
--- The tone is read by nobody yet: every kernel's weights ignore it.
 type CompiledQuantize a =
   { quantize :: Quantizer a
+  , quantizeRaised :: Context -> a -> a -> a
   , tone :: Context -> a -> a
   }
 
@@ -73,6 +84,52 @@ type CompiledQuantize a =
 -- | preparation each time, since PureScript shares nothing by itself.
 compileQuantize :: forall a. Conversion a -> Quantize a -> CompiledQuantize a
 compileQuantize conversion (Quantize q) = q conversion
+
+-- | The raised decision of a quantizer without a cut to raise: its
+-- | ordinary one, the raise ignored.
+ignoresRaise :: forall a. Quantizer a -> Context -> a -> a -> a
+ignoresRaise q context _ v = q context v
+
+-- | A decision between sorted levels with the cut between two neighbours
+-- | raised: the value takes the lower level below the cut plus `raise`
+-- | times their interval, else the upper; the lowest level at or below it,
+-- | the highest at or above.
+-- |
+-- | - `Array Number`: the levels, sorted ascending, without duplicates.
+-- | - `Array Number`: the cuts, one between each two neighbours.
+-- | - `Number`: the raise, a fraction of the interval.
+-- | - `Number`: the value.
+raisedBetween :: Array Number -> Array Number -> Number -> Number -> Number
+raisedBetween levels cuts raise v =
+  if lastIndex <= 0 || v <= level 0 then level 0
+  else if v >= level lastIndex then level lastIndex
+  else go 1
+  where
+  lastIndex = Array.length levels - 1
+  level i = unsafePartial (Array.unsafeIndex levels i)
+  cut i = unsafePartial (Array.unsafeIndex cuts i)
+  -- Invariant: level (i − 1) <= v < highest; `i >= lastIndex` also ends
+  -- the scan.
+  go i =
+    if i >= lastIndex || v < level i then
+      let
+        lo = level (i - 1)
+        hi = level i
+      in
+        if v < cut (i - 1) + raise * (hi - lo) then lo else hi
+    else go (i + 1)
+
+-- | The levels a quantizer writes, in light, sorted and without
+-- | duplicates, with the cuts between neighbours: their midpoints with
+-- | `gammaOff`; under a curve, the midpoints on stored values (whole
+-- | bytes, as written) converted to light, as `nearestLevel` decides.
+levelsAndCutsInLight :: Gamma -> NonEmptyArray Number -> { levels :: Array Number, cuts :: Array Number }
+levelsAndCutsInLight gamma given =
+  { levels: map (toLightValue gamma) stored
+  , cuts: Array.zipWith (\a b -> toLightValue gamma ((a + b) / 2.0)) stored (Array.drop 1 stored)
+  }
+  where
+  stored = Array.nub (Array.sort (NEA.toArray (if isOff gamma then given else map round given)))
 
 -- | The tone of a quantizer that knows no levels: the value itself, as
 -- | with black and white.

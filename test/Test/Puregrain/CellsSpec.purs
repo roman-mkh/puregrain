@@ -6,6 +6,7 @@ import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Foldable (for_, sum)
+import Data.Int (toNumber)
 import Data.Lazy (defer)
 import Data.List.Lazy as LL
 import Data.List.Lazy.Types (List(..))
@@ -20,13 +21,14 @@ import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Cells (CellMode, CellPalette, CellSize, cellColors, colorPair, ditherBands, ditherBandsBy, ditherBandsWith, ditherCells, ditherCellsBy, ditherCellsWith, nearestInCell, orderedInCell, singleColor)
-import Puregrain.Dither (defaults, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan)
+import Puregrain.Dither (defaults, ditherImageBy, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
 import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
-import Puregrain.Internal.Cells (cellTone)
+import Puregrain.Internal.Cells (cellTone, raisedInCell)
 import Puregrain.Internal.Util (safeRange)
 import Puregrain.Kernel (floydSteinberg, noDiffusion)
 import Puregrain.Ordered (ThresholdMap, thresholdAt)
 import Puregrain.Pixel (RGB(..), scale)
+import Puregrain.Quantize (evenRamp, nearestLevel)
 import Test.Puregrain.Arbitrary (TestCellQuantizer(..), TestKernel(..), TestRanks(..), genByteRGB, genRGB)
 import Test.Puregrain.Util (approxEqual, bayerMap, compiledMap, curves, errorOf, mentions)
 
@@ -261,6 +263,24 @@ spec = describe "Puregrain.Cells" do
           RGB backward = cellTone (colorPair b a) (along a b s)
         pure (approxEqual backward.r (255.0 - forward.r) === true)
 
+  -- Zhou–Fang's raise inside a cell: the cut between the two colors, at
+  -- one half of the way, moved toward the second.
+  describe "raisedInCell (Puregrain.Internal.Cells)" do
+    it "gives the second color past one half plus the raise of the way, else the first" do
+      quickCheck do
+        Tuple a b <- genDistinctColors
+        raise <- choose 0.0 0.45
+        below <- choose 0.0 (0.49 + raise)
+        above <- choose (0.51 + raise) 1.2
+        pure ([ raisedInCell raise (colorPair a b) (along a b below), raisedInCell raise (colorPair a b) (along a b above) ] === [ a, b ])
+
+    it "gives a single color whatever the raise" do
+      quickCheck do
+        c <- genRGB
+        p <- genRGB
+        raise <- choose 0.0 0.5
+        pure (raisedInCell raise (singleColor c) p === c)
+
   describe "the choice of cells" do
     it "prefers the pair a gray can be mixed from: black and white, not blue and white" do
       let
@@ -402,8 +422,8 @@ spec = describe "Puregrain.Cells" do
 
   -- Cells mix their two colors, so a method by tone reads the pixel's
   -- share of the second color (`cellTone`), and scans serpentine.
-  describe "ostromoukhov in cells (ditherCellsBy and ditherBandsBy)" do
-    let params = defaults # withDiffusion ostromoukhov
+  for_ [ Tuple "ostromoukhov" ostromoukhov, Tuple "zhouFang" zhouFang ] \(Tuple name diffusion) -> describe (name <> " in cells (ditherCellsBy and ditherBandsBy)") do
+    let params = defaults # withDiffusion diffusion
 
     it "chooses the same cells: the diffusion doesn't touch the choice" do
       quickCheck \(TestCellQuantizer rule) (TestCells t) ->
@@ -422,6 +442,22 @@ spec = describe "Puregrain.Cells" do
       for_ curves \c ->
         quickCheck \(TestCellQuantizer rule) (ByteCells t) ->
           foreignPixels t (ditherCellsBy (params # withGamma c.gamma) rule (modeOf t) t.image) === 0
+
+  -- A gray picture in cells of black and white is the gray picture
+  -- dithered to two levels: the same tone, weights and raise, the cut at
+  -- one half in both (127.5).
+  describe "zhouFang in cells of black and white" do
+    it "dithers a gray picture as two levels do, the raise along the cell's line" do
+      quickCheck do
+        width <- chooseInt 1 20
+        height <- chooseInt 1 12
+        rows <- vectorOf height (vectorOf width (toNumber <$> chooseInt 0 255))
+        let
+          full = RGB { r: 255.0, g: 255.0, b: 255.0 }
+          mode = { size: { width: 8, height: 8 }, palette: \_ -> colorPair black full, candidates: NEA.singleton unit }
+          params = defaults # withDiffusion zhouFang
+          inCells = (ditherCellsBy params nearestInCell mode (map (map (\v -> RGB { r: v, g: v, b: v })) rows)).image
+        pure (map (map (\(RGB p) -> p.r)) inCells === ditherImageBy params (nearestLevel (evenRamp 2)) rows)
 
   describe "serpentine scanning (ditherCellsBy and ditherBandsBy)" do
     let serpentineWith kernel = defaults # withKernel kernel # withScan serpentine

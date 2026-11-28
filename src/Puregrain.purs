@@ -14,8 +14,8 @@
 -- |   with their settings in a `DitherParams`, built from `defaults` with
 -- |   `withKernel`, `withGamma` and `withScan` (`raster`, the default, or
 -- |   `serpentine`, the rows alternating), and `withDiffusion` for a
--- |   `Diffusion`: `fixedKernel` with a kernel, or `ostromoukhov`, whose
--- |   weights depend on the pixel's tone;
+-- |   `Diffusion`: `fixedKernel` with a kernel, or `ostromoukhov` and
+-- |   `zhouFang`, whose weights depend on the pixel's tone;
 -- | - `ditherImageWith`, `ditherRowsWith` and `initDitheringWith`, the
 -- |   same with a gamma curve, `gammaOff`, `gamma1p2`, `gamma1p5`,
 -- |   `gamma1p8` or `gammaSrgb`, which says how the stored numbers turn
@@ -47,7 +47,7 @@ module Puregrain
   , module Puregrain.Quantize
   ) where
 
-import Puregrain.Dither (Diffusion, DitherParams, Dithering, Scan, defaults, ditherImage, ditherImageBy, ditherImageWith, ditherRow, ditherRows, ditherRowsBy, ditherRowsWith, fixedKernel, initDithering, initDitheringBy, initDitheringWith, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan)
+import Puregrain.Dither (Diffusion, DitherParams, Dithering, Scan, defaults, ditherImage, ditherImageBy, ditherImageWith, ditherRow, ditherRows, ditherRowsBy, ditherRowsWith, fixedKernel, initDithering, initDitheringBy, initDitheringWith, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
 import Puregrain.Gamma (Gamma, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, toGray)
 import Puregrain.Kernel (Kernel, Offset, atkinson, burkes, fan, floydSteinberg, jarvisJudiceNinke, noDiffusion, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki)
 import Puregrain.Ordered (ThresholdMap, bayer, ordered)

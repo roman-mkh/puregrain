@@ -20,6 +20,16 @@ raises the minor version (0.1 → 0.2).
   the setting `withDiffusion` sets, and `fixedKernel`, a kernel as a
   `Diffusion` (`withKernel k` is `withDiffusion (fixedKernel k)`). In
   `Puregrain.Dither` and the facade.
+- Zhou and Fang's error diffusion with threshold modulation (SIGGRAPH
+  2003): `withDiffusion zhouFang`. Ostromoukhov's three neighbours with
+  the authors' own table, and a threshold raised by noise, with a strength
+  by tone, which breaks up the mid-tones' regular patterns. The raise is a
+  fraction of the interval between the two levels around a value, per
+  channel by each channel's tone, and in machine cells along the cell's
+  two colors; palettes, ordered dithering and one's own quantizers ignore
+  it. The noise is a hash of the pixel's position with a fixed seed, so
+  results are the same everywhere. It always scans serpentine. In
+  `Puregrain.Dither` and the facade.
 
 ### Changed
 
@@ -33,6 +43,10 @@ raises the minor version (0.1 → 0.2).
   only code generic in `a` without these constraints, or a pixel type of
   one's own without a `MapChannels` instance, must add them. The results
   of every kernel stay the same.
+- **Breaking:** `MapChannels` (`Puregrain.Pixel`) has a second method,
+  `zipChannels`, which combines two pixels channel by channel (`perChannel`
+  uses it for Zhou–Fang's raise). An instance of one's own must add it;
+  `Number`, `RGB` and `RGBA` have theirs.
 
 ### Command-line tool
 
