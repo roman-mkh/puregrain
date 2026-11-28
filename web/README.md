@@ -83,6 +83,11 @@ fills the page, and the settings open over it (see below).
      on each pixel's tone, so that flat areas of every gray come out as
      even patterns
      ([docs/weights-by-tone/ostromoukhov.md](../docs/weights-by-tone/ostromoukhov.md)),
+     or Zhou and Fang's next to it, which adds a threshold raised by noise
+     against the regular patterns that remain in the mid-tones
+     ([docs/weights-by-tone/zhou-fang.md](../docs/weights-by-tone/zhou-fang.md));
+     with a palette, which has no threshold to raise, its weights act
+     alone,
      ordered dithering with a Bayer map (2×2 to 16×16), or both. Under
      the kernel's menu, "Serpentine: every other row right to left" scans
      every other row from the right, with the kernel mirrored there: the
@@ -91,10 +96,11 @@ fills the page, and the settings open over it (see below).
      ([serpentine scanning](../docs/error-diffusion.md#serpentine-scanning)).
      It needs a kernel, and colors to dither with: without them it's off
      and unavailable, and it turns off when the kernel or the colors go
-     back to "none". Ostromoukhov always scans so: with it the switch
-     is on and can't be changed. A Bayer map works over levels, or inside a
+     back to "none". Ostromoukhov and Zhou-Fang always scan so: with them
+     the switch is on and can't be changed. A Bayer map works over levels, or inside a
      machine's cells, so it isn't offered with a threshold or a palette,
-     and a note beside it says why. For black and white with a Bayer map,
+     nor with Zhou-Fang, whose threshold it would replace, and a note
+     beside it says why. For black and white with a Bayer map,
      choose 2 levels and "Turn the picture gray first" (the command-line
      tool's `--bayer 8 --gray`): 2 levels per channel would give a color
      picture 8 colors;
@@ -218,7 +224,7 @@ chosen, is in the command-line tool's documentation:
 | Colors: gray, black and white at a threshold | `--threshold T` |
 | Colors: levels per channel | `--levels N` |
 | Colors: a palette | `--palette NAME` (`bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15`) |
-| Error diffusion | `--kernel NAME` (`none`, `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`) |
+| Error diffusion | `--kernel NAME` (`none`, `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`) |
 | Serpentine: every other row right to left | `--serpentine` |
 | Ordered dithering (Bayer map) | `--bayer N` |
 | Turn the picture gray first | `--gray` |
@@ -374,10 +380,12 @@ AAA isn't aimed at.
   formats and the shortcuts.
 - `npm run check:web` (`scripts/check-web.mjs`) checks the page itself in
   Chromium, Firefox and WebKit, the engines of Chrome and Edge, Firefox
-  and Safari: for nine settings, one for each kind of colors, newer
-  kernels, serpentine scanning and Ostromoukhov, the downloaded PNG has
-  the command-line tool's pixels and its name (with Ostromoukhov, the
-  serpentine switch on and disabled); for both machines,
+  and Safari: for ten settings, one for each kind of colors, newer
+  kernels, serpentine scanning, Ostromoukhov and Zhou-Fang, the
+  downloaded PNG has the command-line tool's pixels and its name (with
+  the methods by tone, the serpentine switch on and disabled; with
+  Zhou-Fang, chosen after a Bayer map, the map off and disabled, with its
+  note); for both machines,
   the PNG too, and their files are the tool's, byte for byte; the split
   is exact to the screen pixel, dragging its handle selects nothing, and
   a click on "Original" or "Result" moves it to that end.
@@ -423,9 +431,10 @@ ideally in each of the browsers above:
    threshold at 128, a Bayer map 2 levels; the Bayer map is unavailable
    with a threshold or a palette. The serpentine switch is unavailable
    until a kernel is chosen, dimmed as the Bayer map's segments are, and
-   turns off when the kernel goes back to None. With Ostromoukhov
-   ("Weights by tone") it's on and dimmed; another kernel brings back
-   what it was before. The target's menu opens
+   turns off when the kernel goes back to None. With Ostromoukhov or
+   Zhou-Fang ("Weights by tone") it's on and dimmed; another kernel brings
+   back what it was before. Choosing Zhou-Fang turns a Bayer map off, and
+   the map's segments stay dimmed, with a note, until another kernel. The target's menu opens
    the browser's own list (on a phone, its picker), and then shows the
    chosen target with its line.
 5. A large picture (a photo of a few megapixels) shows the progress at

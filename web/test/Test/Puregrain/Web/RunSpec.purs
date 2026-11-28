@@ -14,7 +14,7 @@ import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Ref as Ref
-import Puregrain (Diffusion, DitherParams, RGB(..), atkinson, burkes, defaults, ditherImageBy, fan, fixedKernel, floydSteinberg, jarvisJudiceNinke, noDiffusion, ostromoukhov, raster, serpentine, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, toGray, withDiffusion, withGamma, withScan)
+import Puregrain (Diffusion, DitherParams, RGB(..), atkinson, burkes, defaults, ditherImageBy, fan, fixedKernel, floydSteinberg, jarvisJudiceNinke, noDiffusion, ostromoukhov, zhouFang, raster, serpentine, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, toGray, withDiffusion, withGamma, withScan)
 import Puregrain.Cells (ditherCellsBy)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -60,6 +60,7 @@ libraryDiffusion = case _ of
   ShiauFan -> fixedKernel shiauFan
   ShiauFan2 -> fixedKernel shiauFan2
   Ostromoukhov -> ostromoukhov
+  ZhouFang -> zhouFang
 
 cliParams :: Settings -> DitherParams
 cliParams settings =
@@ -143,6 +144,7 @@ settingsToCompare =
   ]
     <> serpentineSettings
     <> ostromoukhovSettings
+    <> zhouFangSettings
 
 -- | Ostromoukhov (always serpentine): black and white, levels (its rows by
 -- | the position between them), a palette, the hybrid with a Bayer map,
@@ -155,6 +157,19 @@ ostromoukhovSettings =
   , chooseKernel Ostromoukhov (chooseBayer (Just 4) (chooseColors (Levels 3) initial))
   , chooseGray true (chooseKernel Ostromoukhov (chooseColors (Levels 5) initial))
   , chooseGamma GammaSrgb (chooseKernel Ostromoukhov (chooseColors (Levels 4) initial))
+  ]
+
+-- | Zhou-Fang (always serpentine, never with a Bayer map): black and
+-- | white, levels (the threshold raised between two of them), per channel,
+-- | a palette (its weights alone), gray first, and under a curve.
+zhouFangSettings :: Array Settings
+zhouFangSettings =
+  [ chooseKernel ZhouFang initial
+  , chooseKernel ZhouFang (chooseColors (Threshold 100) initial)
+  , chooseKernel ZhouFang (chooseColors (Levels 4) initial)
+  , chooseKernel ZhouFang (chooseColors (Palette Cga16) initial)
+  , chooseGray true (chooseKernel ZhouFang (chooseColors (Levels 5) initial))
+  , chooseGamma GammaSrgb (chooseKernel ZhouFang (chooseColors (Levels 4) initial))
   ]
 
 -- | Serpentine scanning: a kernel reaching one row down, one reaching two
@@ -190,6 +205,7 @@ machineSettingsToCompare =
   ]
     <> serpentineMachineSettings
     <> ostromoukhovMachineSettings
+    <> zhouFangMachineSettings
 
 -- | Serpentine scanning in the cells: each pixel must still find its own
 -- | cell on the rows scanned right to left.
@@ -207,6 +223,15 @@ ostromoukhovMachineSettings =
   [ chooseKernel Ostromoukhov zx
   , chooseKernel Ostromoukhov (chooseBayer (Just 4) c64)
   , chooseGamma GammaSrgb (chooseKernel Ostromoukhov (chooseColors (MachineColors NormalPalette) zx))
+  ]
+
+-- | Zhou-Fang in the cells, the threshold raised along the cell's two
+-- | colors: on the Spectrum, the C64, and under a curve.
+zhouFangMachineSettings :: Array Settings
+zhouFangMachineSettings =
+  [ chooseKernel ZhouFang zx
+  , chooseKernel ZhouFang c64
+  , chooseGamma GammaSrgb (chooseKernel ZhouFang (chooseColors (MachineColors NormalPalette) zx))
   ]
 
 -- | The result's pixels, or the reason there are none.

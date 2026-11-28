@@ -7,7 +7,7 @@ import Data.Foldable (for_)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
-import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216)
+import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -94,6 +94,7 @@ libraryDiffusion = case _ of
   ShiauFan -> fixedKernel shiauFan
   ShiauFan2 -> fixedKernel shiauFan2
   Ostromoukhov -> ostromoukhov
+  ZhouFang -> zhouFang
 
 spec :: Spec Unit
 spec = describe "Puregrain.Web.Dither" do
@@ -150,6 +151,8 @@ spec = describe "Puregrain.Web.Dither" do
       -- the probe tells the kernels apart
       ditherImageBy (defaults # withDiffusion (diffusionOf Ostromoukhov)) (threshold 128.0) kernelProbe
         `shouldNotEqual` ditherImage floydSteinberg (threshold 128.0) kernelProbe
+      ditherImageBy (defaults # withDiffusion (diffusionOf ZhouFang)) (threshold 128.0) kernelProbe
+        `shouldNotEqual` ditherImageBy (defaults # withDiffusion ostromoukhov) (threshold 128.0) kernelProbe
 
     it "maps each of the Spectrum's palettes to the library's screen mode" do
       -- A mode holds a function, so it's compared by its cell size and candidates.

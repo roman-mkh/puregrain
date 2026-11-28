@@ -92,6 +92,7 @@ texts
      , bayerOff :: String
      , bayerSide :: Int -> String
      , bayerNeedsLevels :: String
+     , bayerNotWithZhouFang :: String
      , gammaNoEffect :: String
      , gamma :: String
      , gammaName :: GammaName -> String
@@ -182,7 +183,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.7" ] else [ "puregrain lab v2.7,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.8" ] else [ "puregrain lab v2.8,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -305,10 +306,14 @@ texts =
       ShiauFan -> "Shiau-Fan"
       ShiauFan2 -> "Shiau-Fan 2"
       Ostromoukhov -> "Ostromoukhov"
+      ZhouFang -> "Zhou-Fang"
   , bayer: "Ordered dithering (Bayer map)"
   , bayerOff: "None"
   , bayerSide: \side -> show side <> "×" <> show side
   , bayerNeedsLevels: "Ordered dithering works over levels, not with a threshold or a palette. For black and white, choose 2 levels and \"Turn the picture gray first\"."
+  -- Zhou-Fang with a Bayer map (decision 39): the map would set the threshold
+  -- that Zhou-Fang raises by noise.
+  , bayerNotWithZhouFang: "Zhou-Fang sets its own threshold, raised by noise, which a Bayer map would replace. For ordered dithering with weights by tone, choose Ostromoukhov."
   , gamma: "Gamma"
   -- Under the gamma, when it can't change anything (`gammaActs`).
   , gammaNoEffect: "Gamma changes the picture only when it's dithered with an error diffusion or a Bayer map."

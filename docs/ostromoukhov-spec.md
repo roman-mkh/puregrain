@@ -1049,6 +1049,17 @@ the 23 CLI configurations compared with `master` byte for byte.
    mutations (no rejection, the report without the scan, `zhou-fang`
    mapped to Ostromoukhov), each caught by the CLI specs and check 20.
 
+   **Implemented, the lab** (2026-11-29; lab v2.8, decision 39 in
+   `web/ROADMAP.md`): "Zhou-Fang" second in "Weights by tone"; the
+   serpentine switch on and disabled, as with Ostromoukhov; never with a
+   Bayer map (P7 kept by the user on 2026-11-29, after asking why Zhou–Fang
+   differs from the other kernels there: the map would replace the
+   threshold its noise raises), kept apart as a Bayer map is from a
+   palette: the map turned off when Zhou–Fang is chosen, its segments
+   disabled with a note pointing to Ostromoukhov, the worker's message
+   rejected. Checked: `RunSpec` (6 settings, 3 machine settings),
+   `SettingsSpec`, `check:web` in three engines; five mutations caught.
+
 ## Docs to update at the end
 
 `docs/weights-by-tone/` (begun 2026-11-28 with `zhou-fang.md`, which

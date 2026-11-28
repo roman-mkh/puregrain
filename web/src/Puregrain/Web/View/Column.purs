@@ -19,7 +19,7 @@ import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Prepare (backgroundHex, backgroundShows)
-import Puregrain.Web.Settings (Colors(..), KernelName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, scansSerpentine, screenSizeOf, serpentineAllowed, serpentineFixed)
+import Puregrain.Web.Settings (Colors(..), KernelName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, bayerTakesColors, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, scansSerpentine, screenSizeOf, serpentineAllowed, serpentineFixed)
 import Puregrain.Web.State (Action(..), Load(..), Prepared, State, chooserRef, targetRef)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.View.Controls (cardMenu, fileButton, keysAfter, mainLink, note, segments, step, stepper, toggleSwitch)
@@ -213,11 +213,14 @@ methodStep s gammaIdle =
   , HH.div [ HP.class_ (H.ClassName "field") ]
       [ HH.span [ HP.id "bayer-label", HP.class_ (H.ClassName "label") ] [ HH.text texts.bayer ]
       , segments
-          { name: "bayer", labelledBy: "bayer-label", selected: maybe "none" show s.bayer, disabled: not (bayerAllowed s.colors), pick: BayerChosen }
+          { name: "bayer", labelledBy: "bayer-label", selected: maybe "none" show s.bayer, disabled: not (bayerAllowed s), pick: BayerChosen }
           ([ { value: "none", text: texts.bayerOff } ] <> map (\side -> { value: show side, text: texts.bayerSide side }) bayerSides)
       ]
   ]
-    <> (if bayerAllowed s.colors then [] else [ note [ HH.text texts.bayerNeedsLevels ] ])
+    <> ( if not (bayerTakesColors s.colors) then [ note [ HH.text texts.bayerNeedsLevels ] ]
+         else if not (bayerAllowed s) then [ note [ HH.text texts.bayerNotWithZhouFang ] ]
+         else []
+       )
     <>
       ( if flatCells s then
           [ note

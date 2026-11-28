@@ -30,6 +30,7 @@ module Puregrain.Web.Settings
   , isOriginal
   , colorsAllowed
   , bayerAllowed
+  , bayerTakesColors
   , flatCells
   , serpentineAllowed
   , serpentineFixed
@@ -71,6 +72,7 @@ data KernelName
   | ShiauFan
   | ShiauFan2
   | Ostromoukhov
+  | ZhouFang
 
 derive instance Eq KernelName
 derive instance Generic KernelName _
@@ -153,13 +155,14 @@ initial = { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine
 -- | ROADMAP.md).
 allKernels :: Array KernelName
 allKernels =
-  [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov ]
+  [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov, ZhouFang ]
 
 -- | The kernel menu (the user's choice, 2026-11-15; ROADMAP.md, "Between
 -- | v2 and v3"): None and the three originals first, then the others in
 -- | two groups, by the original each derives from, as its sources say
 -- | (docs/error-diffusion.md), and the methods whose weights depend on
--- | the pixel's tone, "Weights by tone" (v2.7, decision 38). Every kernel
+-- | the pixel's tone, "Weights by tone" (v2.7, decision 38; Zhou-Fang
+-- | since v2.8, decision 39). Every kernel
 -- | once.
 kernelMenu
   :: { main :: Array KernelName
@@ -171,7 +174,7 @@ kernelMenu =
   { main: [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke ]
   , likeFloydSteinberg: [ SierraLite, Fan, ShiauFan, ShiauFan2 ]
   , likeJarvisJudiceNinke: [ Stucki, Burkes, Sierra3, Sierra2 ]
-  , weightsByTone: [ Ostromoukhov ]
+  , weightsByTone: [ Ostromoukhov, ZhouFang ]
   }
 
 allPalettes :: Array PaletteName
@@ -208,6 +211,7 @@ kernelId = case _ of
   ShiauFan -> "shiau-fan"
   ShiauFan2 -> "shiau-fan-2"
   Ostromoukhov -> "ostromoukhov"
+  ZhouFang -> "zhou-fang"
 
 paletteId :: PaletteName -> String
 paletteId = case _ of
@@ -264,12 +268,19 @@ colorsAllowed target colors = case target, colors of
   Machine machine, MachineColors palette -> Array.elem palette (machinePalettesOf machine)
   Machine _, _ -> false
 
+-- | Whether a Bayer map goes with the settings: with their colors
+-- | (`bayerTakesColors`), and not with Zhou-Fang, which raises the
+-- | threshold by noise of its own, where a map sets it already (as the
+-- | CLI rejects `--bayer` with `--kernel zhou-fang`; decision 39).
+bayerAllowed :: Settings -> Boolean
+bayerAllowed s = bayerTakesColors s.colors && s.kernel /= ZhouFang
+
 -- | Whether a Bayer map goes with these colors: over levels, as in the
 -- | CLI, or inside a machine's cells; not with a threshold or a palette.
 -- | With no colors yet, choosing a map also chooses them (see
 -- | `chooseBayer`).
-bayerAllowed :: Colors -> Boolean
-bayerAllowed = case _ of
+bayerTakesColors :: Colors -> Boolean
+bayerTakesColors = case _ of
   Threshold _ -> false
   Palette _ -> false
   _ -> true
@@ -288,12 +299,13 @@ flatCells s = case s.colors of
 serpentineAllowed :: Settings -> Boolean
 serpentineAllowed s = s.kernel /= NoDiffusion && not (isOriginal s)
 
--- | Whether the method decides the scan itself: Ostromoukhov always scans
--- | serpentine (the library forces it). The page then shows the switch on
+-- | Whether the method decides the scan itself: the methods by tone,
+-- | Ostromoukhov's and Zhou-Fang's, always scan serpentine (the library
+-- | forces it). The page then shows the switch on
 -- | and disabled, and keeps the user's own choice for the other kernels
 -- | (decision 38).
 serpentineFixed :: Settings -> Boolean
-serpentineFixed s = s.kernel == Ostromoukhov
+serpentineFixed s = s.kernel == Ostromoukhov || s.kernel == ZhouFang
 
 -- | Whether the rows alternate in the result: serpentine chosen, or a
 -- | method that scans so, and only where scanning acts. What the switch
@@ -329,13 +341,19 @@ chooseTarget target s =
 -- | with them is turned off.
 chooseColors :: Colors -> Settings -> Settings
 chooseColors colors s =
-  if colorsAllowed s.target colors then fitSerpentine (s { colors = colors, bayer = if bayerAllowed colors then s.bayer else Nothing })
+  if colorsAllowed s.target colors then fitSerpentine (fitBayer (s { colors = colors }))
   else s
 
 -- | A new kernel. With no colors yet, they take the target's default
 -- | (see `withColors`), so there's something to dither with (decision 16).
+-- | A Bayer map that doesn't go with it (Zhou-Fang's) is turned off.
 chooseKernel :: KernelName -> Settings -> Settings
-chooseKernel kernel s = fitSerpentine (withColors (s { kernel = kernel }))
+chooseKernel kernel s = fitSerpentine (withColors (fitBayer (s { kernel = kernel })))
+
+-- | The Bayer map turned off where it no longer goes (`bayerAllowed`):
+-- | after new colors or a new kernel.
+fitBayer :: Settings -> Settings
+fitBayer s = if s.bayer /= Nothing && not (bayerAllowed s) then s { bayer = Nothing } else s
 
 -- | Serpentine scanning on or off. Turning it on is ignored where it
 -- | wouldn't act (`serpentineAllowed`), and any change while the method
@@ -352,11 +370,11 @@ chooseSerpentine on s =
 fitSerpentine :: Settings -> Settings
 fitSerpentine s = if s.serpentine && not (serpentineAllowed s) then s { serpentine = false } else s
 
--- | A new Bayer map, or none. Ignored with colors it doesn't go with,
--- | which the page doesn't offer it with.
+-- | A new Bayer map, or none. Ignored with colors or a kernel it doesn't
+-- | go with, which the page doesn't offer it with.
 chooseBayer :: Maybe Int -> Settings -> Settings
 chooseBayer bayer s =
-  if bayer == Nothing || bayerAllowed s.colors then withColors (s { bayer = bayer })
+  if bayer == Nothing || bayerAllowed s then withColors (s { bayer = bayer })
   else s
 
 -- | Gray first, or not. Not a method: with no colors, still nothing runs.
@@ -423,5 +441,5 @@ fromMessage m = do
     else Nothing
   gamma <- Array.find (\g -> gammaId g == m.gamma) allGammas
   let settings = { target, colors, kernel, serpentine: m.serpentine, bayer, gray: m.gray, gamma }
-  if not (colorsAllowed target colors) || (bayer /= Nothing && not (bayerAllowed colors)) || (m.serpentine && not (serpentineAllowed settings)) then Nothing
+  if not (colorsAllowed target colors) || (bayer /= Nothing && not (bayerAllowed settings)) || (m.serpentine && not (serpentineAllowed settings)) then Nothing
   else Just settings
