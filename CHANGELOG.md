@@ -8,15 +8,31 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+### Added
+
+- Ostromoukhov's variable-coefficient error diffusion (SIGGRAPH 2001):
+  `withDiffusion ostromoukhov`. Three neighbours whose weights depend on
+  the pixel's tone, from the author's table, so that flat areas of every
+  gray come out as even patterns. Each channel looks its weights up by
+  its own tone: with more than two levels, the position of its value
+  between the two levels around it; in machine cells, the share along the
+  cell's two colors. It always scans serpentine. With it, `Diffusion`,
+  the setting `withDiffusion` sets, and `fixedKernel`, a kernel as a
+  `Diffusion` (`withKernel k` is `withDiffusion (fixedKernel k)`). In
+  `Puregrain.Dither` and the facade.
+
 ### Changed
 
-- **Breaking:** `initDitheringBy`, `initDithering` and `initDitheringWith`
-  (`Puregrain.Dither`, also in the facade) now need `Ring a` and
-  `Scalable a`, the constraints `ditherRow` has always had: the stepper's
-  state now holds the kernel compiled for its pixel type. Code with
-  `Number`, `RGB` or `RGBA` pixels is unaffected; only code that builds a
-  `Dithering a` while generic in `a`, without these constraints, must add
-  them. Results don't change.
+- **Breaking:** `ditherImageBy`, `ditherRowsBy` and `initDitheringBy`
+  need `MapChannels a`, since the settings may hold a diffusion by tone,
+  whose weights are looked up channel by channel; and `initDitheringBy`,
+  `initDithering` and `initDitheringWith` (`Puregrain.Dither`, also in the
+  facade) need `Ring a` and `Scalable a`, the constraints `ditherRow` has
+  always had: the stepper's state now holds the kernel compiled for its
+  pixel type. Code with `Number`, `RGB` or `RGBA` pixels is unaffected;
+  only code generic in `a` without these constraints, or a pixel type of
+  one's own without a `MapChannels` instance, must add them. The results
+  of every kernel stay the same.
 
 ## 0.3.1 - 2026-11-23
 

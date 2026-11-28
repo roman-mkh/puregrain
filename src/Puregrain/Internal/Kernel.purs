@@ -5,7 +5,9 @@ module Puregrain.Internal.Kernel
   ( CompiledOffset
   , CompiledKernel
   , compileKernel
+  , compileOffsets
   , fixed
+  , byTone
   , paddingFor
   , skipFor
   ) where
@@ -13,9 +15,11 @@ module Puregrain.Internal.Kernel
 import Prelude
 
 import Data.Array as Array
+import Data.Int (round)
+import Partial.Unsafe (unsafePartial)
 import Puregrain.Internal.Util (safeRange)
 import Puregrain.Kernel (Kernel, Offset, offsets)
-import Puregrain.Pixel (class Scalable, scale)
+import Puregrain.Pixel (class MapChannels, class Scalable, mapChannels, scale)
 
 -- | One neighbour of a compiled kernel: where its share of the error goes
 -- | (`dx`, `dy`, as in `Offset`), and the weights it gets, one per channel,
@@ -31,12 +35,15 @@ type CompiledOffset a =
 
 -- | Precomputed per kernel: the offsets in the current row, the offsets
 -- | of each later row grouped by `dy` (layer i holds those with
--- | `dy == i + 1`), and the deepest `dy`. Built once by `compileKernel`,
--- | then passed on as plain data through the row and step code.
+-- | `dy == i + 1`), the deepest `dy`, and whether the weights depend on
+-- | the tone (`needsTone`: only then does the step ask the quantizer for
+-- | it). Built once by `compileKernel` or `compileOffsets`, then passed on
+-- | as plain data through the row and step code.
 type CompiledKernel a =
   { currentOffsets :: Array (CompiledOffset a)
   , futureLayers   :: Array (Array (CompiledOffset a))
   , maxDepth       :: Int
+  , needsTone      :: Boolean
   }
 
 -- | An offset whose weight is the same for every tone and channel: the
@@ -46,14 +53,32 @@ type CompiledKernel a =
 fixed :: forall a. Semiring a => Scalable a => Offset -> CompiledOffset a
 fixed { dx, dy, weight } = { dx, dy, weightFor: const (scale weight one) }
 
+-- | An offset whose weights depend on the tone: its column holds one
+-- | weight per tone, 0 to 255, and each channel looks its own up by its
+-- | own tone, rounded to the nearest row and kept within 0..255 (a tone
+-- | that isn't a finite number counts as 0, as `Data.Int.round` makes it).
+-- |
+-- | - `Int`, `Int`: the offset's `dx` and `dy`.
+-- | - `Array Number`: the column, 256 weights.
+byTone :: forall a. MapChannels a => Int -> Int -> Array Number -> CompiledOffset a
+byTone dx dy column = { dx, dy, weightFor: mapChannels weightAt }
+  where
+  weightAt tone = unsafePartial (Array.unsafeIndex column (clamp 0 255 (round tone)))
+
 compileKernel :: forall a. Semiring a => Scalable a => Kernel -> CompiledKernel a
-compileKernel kernel =
+compileKernel kernel = compileOffsets false (map fixed (offsets kernel))
+
+-- | Compiled offsets sorted by row, as `compileKernel` sorts a kernel's.
+-- |
+-- | - `Boolean`: whether their weights depend on the tone.
+-- | - `Array (CompiledOffset a)`: the offsets.
+compileOffsets :: forall a. Boolean -> Array (CompiledOffset a) -> CompiledKernel a
+compileOffsets needsTone list =
   { currentOffsets: currentOffsets list
   , futureLayers:   layeredFutureOffsets list
   , maxDepth:       maxDepth list
+  , needsTone
   }
-  where
-    list = map fixed (offsets kernel)
 
 currentOffsets :: forall a. Array (CompiledOffset a) -> Array (CompiledOffset a)
 currentOffsets = Array.filter (\o -> o.dy == 0)

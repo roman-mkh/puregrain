@@ -20,7 +20,7 @@ import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Cells (CellMode, CellPalette, CellSize, cellColors, colorPair, ditherBands, ditherBandsBy, ditherBandsWith, ditherCells, ditherCellsBy, ditherCellsWith, nearestInCell, orderedInCell, singleColor)
-import Puregrain.Dither (defaults, serpentine, withKernel, withScan)
+import Puregrain.Dither (defaults, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan)
 import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
 import Puregrain.Internal.Cells (cellTone)
 import Puregrain.Internal.Util (safeRange)
@@ -399,6 +399,29 @@ spec = describe "Puregrain.Cells" do
           in
             (ditherCellsWith c.gamma noDiffusion (orderedInCell m) (modeOf t) t.image).image
               === naiveOrderedImage (toLight c.gamma) (fromLight c.gamma) m t
+
+  -- Cells mix their two colors, so a method by tone reads the pixel's
+  -- share of the second color (`cellTone`), and scans serpentine.
+  describe "ostromoukhov in cells (ditherCellsBy and ditherBandsBy)" do
+    let params = defaults # withDiffusion ostromoukhov
+
+    it "chooses the same cells: the diffusion doesn't touch the choice" do
+      quickCheck \(TestCellQuantizer rule) (TestCells t) ->
+        (ditherCellsBy params rule (modeOf t) t.image).cells === cellsOf (modeOf t) t.image
+
+    it "gives every pixel one of its own cell's colors, with either rule" do
+      quickCheck \(TestCellQuantizer rule) (TestCells t) ->
+        foreignPixels t (ditherCellsBy params rule (modeOf t) t.image) === 0
+
+    it "gives the same cells and rows streamed as in memory" do
+      quickCheck \(TestCellQuantizer rule) (TestCells t) ->
+        collect (ditherBandsBy params rule (modeOf t) (LL.fromFoldable t.image))
+          === ditherCellsBy params rule (modeOf t) t.image
+
+    it "under every curve, gives every pixel one of its own cell's colors" do
+      for_ curves \c ->
+        quickCheck \(TestCellQuantizer rule) (ByteCells t) ->
+          foreignPixels t (ditherCellsBy (params # withGamma c.gamma) rule (modeOf t) t.image) === 0
 
   describe "serpentine scanning (ditherCellsBy and ditherBandsBy)" do
     let serpentineWith kernel = defaults # withKernel kernel # withScan serpentine

@@ -215,3 +215,19 @@ instance Arbitrary TestCellQuantizer where
     isOrdered <- arbitrary
     if isOrdered then (\(TestRanks ranks) -> TestCellQuantizer (orderedInCell (compiledMap ranks))) <$> arbitrary
     else pure (TestCellQuantizer nearestInCell)
+
+-- | A random table by tone: the neighbours of `genOffsets`, and 256 rows,
+-- | one weight per neighbour in [0,1], each row drawn on its own, so the
+-- | weights of neighbouring tones differ and a pixel given another tone's
+-- | row shows in the result.
+genTable :: Gen { neighbours :: Array { dx :: Int, dy :: Int }, rows :: Array (Array Number) }
+genTable = do
+  offsets <- genOffsets
+  let neighbours = map (\o -> { dx: o.dx, dy: o.dy }) offsets
+  rows <- vectorOf 256 (vectorOf (Array.length neighbours) (choose 0.0 1.0))
+  pure { neighbours, rows }
+
+newtype TestTable = TestTable { neighbours :: Array { dx :: Int, dy :: Int }, rows :: Array (Array Number) }
+
+instance Arbitrary TestTable where
+  arbitrary = TestTable <$> genTable

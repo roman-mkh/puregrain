@@ -63,10 +63,10 @@ step compiled quantizer { current, matured, building, x, xStep, y } pixel =
     quantized = quantizer.quantize { x, y } corrected
     outErr    = corrected - quantized
 
-    -- The weights' tone: the original pixel for now, which every kernel
-    -- ignores (`fixed`); the quantizer's tone once a method by tone reads
-    -- it.
-    tone = pixel
+    -- The weights' tone: the quantizer's, from the original pixel, for a
+    -- method by tone; for a kernel, whose weights ignore it (`fixed`), the
+    -- pixel itself, so the tone costs nothing there.
+    tone = if compiled.needsTone then quantizer.tone { x, y } pixel else pixel
 
     current'' = Array.zipWith (enqueueWeighted tone outErr) compiled.currentOffsets current'
 

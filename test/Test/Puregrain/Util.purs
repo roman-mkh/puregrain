@@ -6,8 +6,9 @@ import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..))
-import Data.Foldable (and)
+import Data.Foldable (and, foldl)
 import Data.Maybe (Maybe(..), maybe)
+import Data.Number (infinity)
 import Data.String (Pattern(..), contains)
 import Effect (Effect)
 import Effect.Exception (message, try)
@@ -111,3 +112,21 @@ errorOf f = do
 
 mentions :: String -> Maybe String -> Boolean
 mentions text = maybe false (contains (Pattern text))
+
+-- | An independent reference for a quantizer's tone, as the definition
+-- | reads: 0 with fewer than two distinct levels, at or below the lowest
+-- | and 255 at or above the highest; else, with `lo` the highest level at
+-- | or below the value and `hi` the lowest above it, (v − lo) × 255 /
+-- | (hi − lo). The levels in any order, duplicates allowed.
+referenceTone :: Array Number -> Number -> Number
+referenceTone levels v =
+  case Array.nub levels of
+    distinct | Array.length distinct < 2 -> 0.0
+    distinct ->
+      let
+        lowest = foldl min infinity distinct
+        highest = foldl max (-infinity) distinct
+        lo = foldl max (-infinity) (Array.filter (_ <= v) distinct)
+        hi = foldl min infinity (Array.filter (_ > v) distinct)
+      in
+        if v <= lowest then 0.0 else if v >= highest then 255.0 else (v - lo) * 255.0 / (hi - lo)

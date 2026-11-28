@@ -5,8 +5,9 @@ import Prelude
 import Control.Monad.ST (ST, run)
 import Data.Array as Array
 import Data.Array.ST as STArray
+import Data.Int (round)
 import Data.Maybe (Maybe(..))
-import Puregrain.Kernel (Kernel, offsets)
+import Puregrain.Kernel (Kernel, Offset, offsets)
 import Puregrain.Pixel (class Scalable, scale)
 import Puregrain.Quantize (Context, Quantize, runQuantize)
 
@@ -81,7 +82,43 @@ referenceDitherIn
   -> (Context -> a -> a)
   -> Array (Array a)
   -> Array (Array a)
-referenceDitherIn order kernel quantize image =
+referenceDitherIn order kernel = referenceDitherWeighted order (const (offsets kernel))
+
+-- | The reference with weights by tone, for gray: each pixel's error goes
+-- | to `neighbours` with the weights of one row of the table, the row
+-- | of the pixel's tone, `toneOf` its original value (before any error),
+-- | rounded to the nearest whole row and kept within 0..255.
+-- |
+-- | - `RowOrder`: as for `referenceDitherIn`.
+-- | - `Array { dx :: Int, dy :: Int }`: the neighbours.
+-- | - `Int -> Array Number`: a row of the table, one weight per neighbour.
+-- | - `Number -> Number`: the tone of an original value.
+-- | - the quantizer, resolved, and the image.
+referenceDitherByTone
+  :: RowOrder
+  -> Array { dx :: Int, dy :: Int }
+  -> (Int -> Array Number)
+  -> (Number -> Number)
+  -> (Context -> Number -> Number)
+  -> Array (Array Number)
+  -> Array (Array Number)
+referenceDitherByTone order neighbours row toneOf =
+  referenceDitherWeighted order \original ->
+    Array.zipWith (\n weight -> { dx: n.dx, dy: n.dy, weight }) neighbours
+      (row (clamp 0 255 (round (toneOf original))))
+
+-- | The reference's core: each pixel's error goes to the offsets that
+-- | `offsetsFor` gives for its original value (a kernel's ignore it).
+referenceDitherWeighted
+  :: forall a
+   . Ring a
+  => Scalable a
+  => RowOrder
+  -> (a -> Array Offset)
+  -> (Context -> a -> a)
+  -> Array (Array a)
+  -> Array (Array a)
+referenceDitherWeighted order offsetsFor quantize image =
   unflatten width height (run (ditherFlat width height (flatten image)))
   where
     width :: Int
@@ -114,8 +151,12 @@ referenceDitherIn order kernel quantize image =
               let
                 quantized = quantize { x, y } corrected
                 err = corrected - quantized
+                -- the pixel as it came in, before any error
+                original = case Array.index flat idx of
+                  Just v -> v
+                  Nothing -> corrected  -- unreachable: idx is always in range
               _ <- STArray.poke idx quantized output
-              forKernel_ kernel \{ dx, dy, weight } -> do
+              forOffsets_ (offsetsFor original) \{ dx, dy, weight } -> do
                 let
                   x' = if mirrored then x - dx else x + dx
                   y' = y + dy
@@ -139,10 +180,9 @@ referenceDitherIn order kernel quantize image =
           f i
           go (i + 1)
 
-    forKernel_ :: forall r. Kernel -> ({ dx :: Int, dy :: Int, weight :: Number } -> ST r Unit) -> ST r Unit
-    forKernel_ k f = go 0
+    forOffsets_ :: forall r. Array Offset -> (Offset -> ST r Unit) -> ST r Unit
+    forOffsets_ ks f = go 0
       where
-        ks = offsets k
         n = Array.length ks
         go i = when (i < n) do
           case Array.index ks i of

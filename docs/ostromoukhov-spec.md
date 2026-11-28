@@ -828,6 +828,31 @@ the 23 CLI configurations compared with `master` byte for byte.
    independently) on *random* tables by tone (a generator next to the
    random kernels') and on Ostromoukhov's, image = rows = stepper, per channel = three gray passes,
    per curve in light, the cells; mutation checks.
+
+   **Implemented** (2026-11-28): `Puregrain.Internal.WeightsByTone`
+   (`fromRows` with the kernel's shape rules, 256 rows, one finite weight
+   per neighbour; `compileWeightsByTone`); `Puregrain.Internal.Ostromoukhov`
+   (the C sample's 128 rows as printed, four integers each, generated from
+   `varcoeffED.c`; `ostromoukhovWeights`, built per run); in
+   `Internal.Params` `data Diffusion = FixedKernel Kernel | ByTone (Unit
+   -> WeightsByTone)`, the table built when the params are compiled;
+   `compileParams` forces serpentine for `ByTone`; `compileKernelParams`
+   for the drivers that take a kernel only, so `ditherImage`,
+   `ditherRows`, `initDithering` and the `…With` twins need no
+   `MapChannels` (P4); `CompiledKernel` gains `needsTone`, so the step
+   asks the quantizer for the tone only for a method by tone, and a
+   kernel's path costs nothing more. The reference got a core taking each
+   pixel's offsets from its original value (`referenceDitherByTone`).
+   Checked: the strict build from scratch, 45 new specs (the table, the
+   generic type and its lookup, every backend against the reference on
+   random tables with four quantizers, random levels, the forced scan, a
+   table of equal rows equal to its kernel bit for bit; Ostromoukhov in the
+   drivers against the reference, in light under every curve, image = rows
+   = stepper, RGB = three gray planes, three levels at v = black and white
+   at 2v dot for dot, in cells), five mutations caught (the tone ignored,
+   the tone of the corrected value, serpentine not forced, the table not
+   mirrored, the tone floored), `check:cli`, and the 25 CLI configurations
+   still byte-identical to `master`.
 2. **The CLI:** the option, `resolve`'s rules, the report line, specs, and
    `check:cli`'s checks.
 3. **The lab:** the menu entry, the worker's message, the download name,

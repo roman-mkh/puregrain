@@ -6,9 +6,9 @@ import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Int (toNumber)
-import Data.Foldable (foldl, for_)
+import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
-import Data.Number (infinity, round)
+import Data.Number (round)
 import Data.Ord (abs)
 import Test.QuickCheck (Result(..), arbitrary, (===))
 import Test.QuickCheck.Gen (choose, chooseInt)
@@ -22,7 +22,7 @@ import Puregrain.Gamma (gammaOff)
 import Puregrain.Internal.Gamma (toLightValue)
 import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, quantize, quantizeInLight, quantizeWith, runQuantize, threshold)
 import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestLevelsRGBImage(..), TestRGB(..), TestRGBAImage(..), TestRGBImage(..), TestSample(..))
-import Test.Puregrain.Util (approxEqual, curves, neutral, nonNeutralCount, runAtOrigin, toneAt)
+import Test.Puregrain.Util (approxEqual, curves, neutral, nonNeutralCount, referenceTone, runAtOrigin, toneAt)
 
 -- | An independent reference for `nearestLevel`, written as the
 -- | specification itself rather than as another fold: "the FIRST level
@@ -37,24 +37,6 @@ referenceNearestLevel levels x =
     Nothing -> x -- unreachable: minDist is attained by some level
   where
   minDist = NEA.foldl1 min (map (\l -> abs (x - l)) levels)
-
--- | An independent reference for a quantizer's tone, as the definition
--- | reads: 0 with fewer than two distinct levels, at or below the lowest
--- | and 255 at or above the highest; else, with `lo` the highest level at
--- | or below the value and `hi` the lowest above it, (v − lo) × 255 /
--- | (hi − lo). The levels in any order, duplicates allowed.
-referenceTone :: Array Number -> Number -> Number
-referenceTone levels v =
-  case Array.nub levels of
-    distinct | Array.length distinct < 2 -> 0.0
-    distinct ->
-      let
-        lowest = foldl min infinity distinct
-        highest = foldl max (-infinity) distinct
-        lo = foldl max (-infinity) (Array.filter (_ <= v) distinct)
-        hi = foldl min infinity (Array.filter (_ > v) distinct)
-      in
-        if v <= lowest then 0.0 else if v >= highest then 255.0 else (v - lo) * 255.0 / (hi - lo)
 
 red :: RGB -> Number
 red (RGB p) = p.r
