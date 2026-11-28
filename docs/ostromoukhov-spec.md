@@ -895,6 +895,22 @@ the 23 CLI configurations compared with `master` byte for byte.
    `scripts/measure-ostromoukhov.mjs` (the spectra of flat patches, with
    its purpose written in it), the looks on the test images (*seen
    here*), `docs/error-diffusion.md`.
+
+   **Done** (2026-11-28): the kernels suite gained `ostromoukhov` (its
+   table one column per kernel present, so older runs still render);
+   `scripts/measure-ostromoukhov.mjs` through the real CLI, its figures
+   those of the scratch measurements, Ostromoukhov at 5 levels measuring
+   as in black and white; `docs/weights-by-tone/README.md` and
+   `ostromoukhov.md` (seen here on the gray composite: Floyd–Steinberg's
+   lattice in flat dark grays and its first dots in rows, Ostromoukhov's
+   even texture; Ostromoukhov's short vertical bars in the mid-tones, the
+   anomaly Zhou–Fang addresses); links from `docs/error-diffusion.md` and
+   the root README; a dated section in `docs/benchmarks-dithering.md`
+   with three runs: phase 0 against `master`, Ostromoukhov ×1.12 to ×1.23
+   of Floyd–Steinberg, the modes against `master` after phases 1–3 within
+   3% at 1024² except websafe216, whose two speeds leaned to the slow one
+   on the branch (V8's, by the evidence; still open). `CLAUDE.md` and
+   `TODO.md`: at the branch's end, after Zhou–Fang.
 5. **Zhou–Fang** (the user, 2026-11-28): the second entry of the "Weights
    by tone" group, right after Ostromoukhov, released with it in 0.4.0, so
    that a breaking change its design may need lands in the same release.

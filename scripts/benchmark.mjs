@@ -40,8 +40,10 @@ const MODES = [
   { id: 'bw', label: 'bw', image: 'color', args: ['--palette', 'bw'] },
 ];
 
-// Kernels, all with the default 1-bit threshold on the gray composite.
-const KERNELS = ['floyd-steinberg', 'atkinson', 'jjn'];
+// Kernels, all with the default 1-bit threshold on the gray composite;
+// ostromoukhov (since 2026-11-28), weights by tone, which always scans
+// serpentine.
+const KERNELS = ['floyd-steinberg', 'atkinson', 'jjn', 'ostromoukhov'];
 
 // Ordered dithering: the 8x8 Bayer map over 2 levels on the gray
 // composite, without diffusion (kernel none) and combined with
@@ -385,16 +387,18 @@ function tables(configs, sizes, runs, suite) {
 
   if (inSuite(suite, 'kernels')) {
     out.push('**Kernels** (threshold 128, gray; median ms):', '');
+    // Runs saved before ostromoukhov joined the suite have the first three.
+    const kernels = KERNELS.filter((k) => find(sizes[0], k, 'threshold'));
+    const others = kernels.filter((k) => k !== 'floyd-steinberg');
     const rows = sizes.map((size) => {
       const fs = find(size, 'floyd-steinberg', 'threshold').median;
-      const at = find(size, 'atkinson', 'threshold').median;
-      const jj = find(size, 'jjn', 'threshold').median;
-      return [`${size}`, ms(fs), ms(at), ms(jj), `×${(at / fs).toFixed(2)}`, `×${(jj / fs).toFixed(2)}`];
+      const medians = kernels.map((k) => find(size, k, 'threshold').median);
+      return [`${size}`, ...medians.map(ms), ...others.map((k) => `×${(find(size, k, 'threshold').median / fs).toFixed(2)}`)];
     });
     if (upper.length >= 2) {
-      rows.push([`per doubling, ${upperLabel}`, ...KERNELS.map((k) => `×${perDoubling(k, 'threshold').toFixed(2)}`), '', '']);
+      rows.push([`per doubling, ${upperLabel}`, ...kernels.map((k) => `×${perDoubling(k, 'threshold').toFixed(2)}`), ...others.map(() => '')]);
     }
-    out.push(table(['Side N', 'floyd-steinberg', 'atkinson', 'jjn', 'atkinson ÷ FS', 'jjn ÷ FS'], rows), '');
+    out.push(table(['Side N', ...kernels, ...others.map((k) => `${k} ÷ FS`)], rows), '');
   }
 
   // Runs saved before this suite existed have no ordered configurations.
