@@ -11,9 +11,11 @@ particular "`DitherParams`" and "Serpentine scanning") and
 `CONTRIBUTING.md` (branches, checks, versions, releases).
 
 **Status:** design settled (2026-11-27 and 28): the [agreed](#agreed)
-points, the [designs](#designs) P1–P6 and every [open decision](#open-decisions).
-Next is the [plan](#plan-draft), phase 0. A second entry for the lab's
-"Weights by tone" group is still to be discussed. No code yet; the
+points, the [designs](#designs) P1–P7 and every [open decision](#open-decisions).
+The lab's "Weights by tone" group gets Zhou–Fang as its second entry,
+implemented right after Ostromoukhov and released with it in 0.4.0 (the
+user, 2026-11-28); its design check is done ([P7](#p7-zhoufang-the-threshold-raise)), and
+phase 0 of the [plan](#plan-draft) is next. No code yet; the
 method has been tried only in scratch JavaScript, whose results are
 [below](#measured-so-far).
 
@@ -112,7 +114,7 @@ With the user, 2026-11-26.
 
 Proposed by Claude (2026-11-26 and 27), agreed by the user on
 2026-11-27, P1 to P5 alike, and P4's names on the same day; P6, the
-user's idea, on 2026-11-28.
+user's idea, and P7, Zhou–Fang's, on 2026-11-28.
 
 ### P1. Per channel, the same table
 
@@ -433,6 +435,109 @@ ostromoukhov = ByTone ostromoukhovTable                      -- the C table, as 
   `ByTone`; "Kernel" in the name would suggest the public `Kernel`, which
   it isn't.
 
+### P7. Zhou–Fang: the threshold raise
+
+Proposed by Claude and agreed by the user, 2026-11-28 (the design check
+of plan step 5). Zhou–Fang is Ostromoukhov's mechanism with other
+weights and a random threshold, t = 128 + (r mod 128) · m(tone), where
+r is noise and m the modulation strength (the paper's Eq. 1). **No
+breaking change:** publicly it adds `zhouFang :: Diffusion`; the rest is
+internal.
+
+Each part lives where its information is:
+
+| Part | Needs | Lives in |
+| --- | --- | --- |
+| the strength m(tone) | the tone and the method's table | `WeightsByTone`, a column `strength` |
+| the noise r(x, y) | the position | the compiled diffusion, called in `step` |
+| raising the threshold | the levels around the value | the quantizer |
+
+```purescript
+-- Puregrain.Internal.WeightsByTone
+newtype WeightsByTone = WeightsByTone
+  { offsets  :: Array { dx :: Int, dy :: Int, column :: Array Number }  -- per offset, 256 weights by tone
+  , strength :: Array Number                                            -- 256, m(tone); 0 for Ostromoukhov
+  }
+
+-- Puregrain.Internal.Quantize: what a quantizer becomes once the driver has given it the
+-- gamma's conversion (its targets converted to light once, before the first pixel)
+type CompiledQuantize a =
+  { quantize ::
+         Context        -- the pixel's position in the image, { x, y } (Bayer maps and cells use it)
+      -> a              -- thresholdRaise: per channel, how far the threshold moves up towards the
+                        --   upper level, as a fraction of the interval between the two levels
+                        --   (0 = the usual threshold; Zhou–Fang: (r mod 128) · m(tone) / 255,
+                        --   so below one half); quantizers without a threshold (palettes,
+                        --   ordered) ignore it
+      -> a              -- the corrected value: the pixel plus its incoming error, in light
+      -> a              -- the written level: one of the quantizer's levels or colors, in light
+                        --   (the error is then corrected − written, outside the quantizer)
+  , tone ::
+         Context        -- the pixel's position (cells need it to find the pixel's cell)
+      -> a              -- the original pixel, before any error: as it entered `step`, in light
+      -> a              -- its tone per channel, 0..255 (P5)
+  }
+
+-- in step (sketch)
+let tone      = q.tone ctx pixel                    -- the original pixel picks the rows ...
+    raise     = compiled.thresholdRaise ctx tone    -- ... and the noise's strength
+    corrected = pixel + incomingError
+    written   = q.quantize ctx raise corrected
+    outErr    = corrected - written                 -- as in the paper and the Bayer hybrid
+```
+
+- **Names:** `quantize` is today's quantizer step (`Quantizer a`),
+  under the name the code uses; `thresholdRaise` says what moves and
+  where to ("gain" was rejected: the value isn't amplified, the threshold
+  moves); `strength` is the paper's "modulation strength".
+- **No noise, no cost:** fixed kernels have no `WeightsByTone`, and
+  Ostromoukhov's strength is 0 everywhere; compiling then picks a raise
+  of zero without the hash, and `quantize ctx zero corrected` decides
+  exactly as today's quantizer (a spec pins it for every constructor), so
+  their outputs stay byte-identical.
+- **Per quantizer:** `threshold` and `nearestLevel` move the threshold
+  from its usual place towards the upper level by raise × the interval's
+  width (black and white with `threshold 128`: 128 + r · m, Eq. 1
+  exactly; the code's 127 where m is 0 is not copied: it only decides
+  exact ties); `nearestInCell` the same along the cell's two colors.
+  Palettes ignore the raise: a nearest color in 3D has no threshold to
+  move, whatever the strength, so Zhou–Fang with a palette has its
+  weights without its noise; the CLI and the lab allow it (the weights
+  act, so it isn't an option that changes nothing) and the docs say so.
+  `ordered` and `orderedInCell` ignore it too, as they modulate the
+  threshold already; the CLI's `resolve` and the lab reject Zhou–Fang
+  with `--bayer`.
+- **With several levels** the raise is a fraction of the interval, so
+  between two levels Zhou–Fang is its black-and-white self scaled down,
+  as with the tone (P5); noise in gray steps would be four times too
+  strong in the intervals of 5 levels. Rejected: shifting the value
+  instead of the threshold (the same for black and white, but with
+  several levels right only because a raise stays below half an
+  interval, and cells would need geometry `step` lacks).
+- **The noise:** a hash of the pixel's image position (x, y), not a
+  sequence in scan order, so streaming, the stepper, the cells and
+  serpentine scanning all get the same noise at a pixel; r is 0..127, as
+  `rand() mod 128`; the paper lets any generator make it (its footnote 3).
+  Exact on every engine, with one trap: PureScript's `Int` multiplication
+  compiles to `a * b | 0`, which loses bits above 2^53, so it isn't
+  JavaScript's 32-bit `Math.imul`; the hash uses xor, shifts, additions
+  and products that stay exact, or builds its multiplications from 16-bit
+  halves; specs pin a few values.
+- **Per channel:** the raise has the pixel's type, one number per
+  channel, and they differ through m, each channel's own tone (in
+  (200, 30, 128), red and blue get strong noise, green little); r is
+  shared by the channels. So one RGB pass still equals three gray passes
+  (a gray pass can only know the shared r), the noise is in brightness
+  rather than hue, and `mapChannels` needs no channel index. Independent
+  r per channel: a later option, internal.
+- **The seed: fixed, no setter** (start closed): the same results
+  everywhere, byte-comparable checks, and no flicker between the frames
+  of an animation. A `withSeed` later would only add.
+- **The cost:** a few integer operations per pixel, against about
+  1,900 ns.
+- **When:** in the Zhou–Fang step, not in phase 0: internal, so adding it
+  later breaks nothing, and phase 0 stays the refactoring alone.
+
 ## Open decisions
 
 1. **Which table:** settled (2026-11-27), the author's C sample; see
@@ -453,8 +558,14 @@ ostromoukhov = ByTone ostromoukhovTable                      -- the C table, as 
      after "Like Floyd-Steinberg" and "Like Jarvis-Judice-Ninke", with one
      entry, "Ostromoukhov" (the user's idea, as "dynamic kernel"; the name
      Claude's, over "Variable weights", which doesn't say what they vary
-     with, and "dynamic", which suggests change over time). Another entry
-     is to be discussed.
+     with, and "dynamic", which suggests change over time).
+   - Zhou–Fang (agreed 2026-11-28): the library's `zhouFang :: Diffusion`,
+     the CLI's `--kernel zhou-fang`, the lab's "Zhou-Fang", second in the
+     "Weights by tone" group after "Ostromoukhov", on which it builds; the
+     report line "Zhou-Fang", the download name `zhou-fang`. Both authors
+     joined by a hyphen, as the CLI's `shiau-fan` and
+     `jarvis-judice-ninke`; an ASCII hyphen wherever users type or the code
+     shows it (the dash rule), "Zhou–Fang" only in the `.md` docs.
 4. **The scan:** settled (2026-11-27), see [Agreed](#agreed): forced.
 5. **Tones that aren't whole numbers:** settled (2026-11-27) by
    [measurement](#tones-that-arent-whole-numbers), see [Agreed](#agreed):
@@ -469,6 +580,7 @@ ostromoukhov = ByTone ostromoukhovTable                      -- the C table, as 
 | Eschbach 1993, input-dependent weights | not checked | two weight sets, highlights and shadows against the rest |
 | Ostromoukhov 2001 | 3 | the method here |
 | Zhou–Fang 2003, threshold modulation | the same 3 (libdither) | another table, and a randomly modulated threshold (`rand_scale` in libdither) |
+| Jodoin–Ostromoukhov 2003, hexagonal grid | the same 3, on a hexagonal lattice | the 2001 method with a table tuned for hexagonal pixels; on square pixels it's worse ([measured](#the-hexagonal-table-on-square-pixels)); for clustered-dot screens, error diffusion between cells (Fan's dot-to-dot) |
 | Jodoin–Ostromoukhov 2002, midtones | the same 3 | reuses the sets for 0–96, new ones for 96–127, and a threshold array |
 | Li–Allebach, tone-dependent (TDED) | Floyd–Steinberg's 4 | 4 weights per tone, and tone-dependent thresholds; Monga–Evans's color version trains filters per color plane, with input-dependent shapes ("four non-zero terms … variable locations") |
 | Chang–Alain–Ostromoukhov 2009, structure-aware | 3 and 12 | blends Zhou–Fang's 3-weight filters with a 12-weight Gaussian one, by local frequency; needs image analysis |
@@ -634,6 +746,24 @@ level 32 (20/10/19) stands and the C code's 36 (5/3/3), and there the C
 table is better. Which version is the later correction, the sources don't
 say.
 
+### The hexagonal table on square pixels
+
+2026-11-28, `scripts/spectra.mjs` and `scripts/patches.mjs` with
+`scripts/hex-table.txt` (Table 6 of Jodoin and Ostromoukhov, "Halftoning
+over a hexagonal grid", SPIE 5008, 2003; 128 rows summing to 10,000 ± 1,
+symmetric like the 2001 tables). Its offsets are the same in index space,
+but on the paper's sheared lattice (−1, 1) and (0, 1) are the two lower
+neighbours, half a pixel left and right; on square pixels they become a
+diagonal and straight down, a geometry the table wasn't tuned for. On
+square pixels, black and white: *low* 0.97% in the median, but 5.78% for
+90% of the levels (the C table 2.65%, Floyd–Steinberg 3.51%); direction
+3.9 dB in the median (the C table 2.0). At 85 it makes vertical stripes
+(`patches-hextable-2levels-fs-vs-ostro.png`). So it isn't a second entry:
+real hexagonal output would need an image type on a hexagonal lattice,
+resampling, and a serpentine mirror that isn't `dx → −dx` (on a sheared
+lattice the mirror of (−1, 1) is (0, 1)), none of which our square-pixel
+targets need.
+
 ### Tones that aren't whole numbers
 
 2026-11-27, `scripts/ramps-rounding.mjs`: slow horizontal ramps, 1024 ×
@@ -675,11 +805,96 @@ the 23 CLI configurations compared with `master` byte for byte.
    `scripts/measure-ostromoukhov.mjs` (the spectra of flat patches, with
    its purpose written in it), the looks on the test images (*seen
    here*), `docs/error-diffusion.md`.
+5. **Zhou–Fang** (the user, 2026-11-28): the second entry of the "Weights
+   by tone" group, right after Ostromoukhov, released with it in 0.4.0, so
+   that a breaking change its design may need lands in the same release.
+   Zhou and Fang, "Improving Mid-tone Quality of Variable-Coefficient
+   Error Diffusion Using Threshold Modulation", SIGGRAPH 2003 (ACM
+   Transactions on Graphics 22(3), 437–444; a copy in
+   `samples/ostromoukhov/docs/SIGGRAPH03_ZhouFang_ThresholdModulation.pdf`):
+   the same three neighbours with a table of its own (its Table 1, 18 key
+   levels, linearly interpolated, symmetric: data for `WeightsByTone`),
+   and a random threshold whose strength depends on the tone (its Eq. 1,
+   t(i) = 128 + (rand(x, y) mod 128) · m(i), with m(i) from its Table 2,
+   9 key levels, linearly interpolated).
+
+   **The paper against libdither** (2026-11-28; the paper's tables read
+   from the PDF at 300 dpi, libdither's from `dither_varerrdiff_data.h`):
+   - the one-sided threshold, from 128 upwards only, is the paper's own
+     Eq. 1, not a libdither quirk (libdither: `128 + rand() % 128`);
+   - libdither's coefficients equal Table 1 at 17 of its 18 key levels;
+     at 102 it has 35132/36059/28807 where the paper prints
+     35464/35049/29485 (the same sum, 99998);
+   - between the key levels it interpolates linearly, as the paper says,
+     but with one more key level, 40 (45959/24089/29950), which the paper
+     doesn't list: rows 33–43 differ from the paper's interpolation, by up
+     to 0.142 in one weight at row 40;
+   - its strengths (`rand_scale[128]`, in percent) follow Table 2 within a
+     point or two, except between 64 and 85: they reach 100 at 80 and
+     stay there to 85, where Table 2's interpolation rises evenly
+     (88 at 80).
+
+   So, as with Ostromoukhov, the paper and the implementation in use
+   differ. **The authors' code, looked for in the Wayback Machine**
+   (2026-11-28): their page `http://pccms.pku.edu.cn/~cczbf/TMErrorD/`
+   (paper footnote 4) was captured from June 2003 to June 2008; it offers
+   the paper (`TMErrorD.pdf`), two slide decks (`S2003.ppt`,
+   `FastForwardSiggraph2003.ppt`) and "its algorithm implementation",
+   `tmed.zip`, which the archive never captured (queried by its exact
+   address, in both spellings of `~`). The page's PDF is a later revision
+   ("Revision 44-finalized-7", June 2003; the local copy is "-6", April
+   2003) with Table 1 and Table 2 unchanged, read at 300 dpi. The slides'
+   text has the method's narrative but none of the tables' numbers.
+   libdither credits no source for its table, and a web search for its
+   divisors (1799499, 313758) and its extra row (45959/24089/29950) found
+   nothing. **The authors' code, found** (the user, 2026-11-28):
+   `https://github.com/cczbf/TMED`, uploaded in 2017 by `cczbf` (Bingfeng
+   Zhou's handle, as in his address `cczbf@pku.edu.cn`); `tmed.cpp` is
+   dated 2003-04-25 and names both authors, and the repository's name
+   matches the page's `tmed.zip`. Its 128 rows and 128 strengths equal
+   libdither's exactly, so libdither's three differences are the authors'
+   code against their paper, as with Ostromoukhov. The code also shows:
+   integer arithmetic, the remainder of the error given to the pixel
+   below; white when the pixel is above the threshold, 127 where m is 0;
+   the row and m from the original value, folded; serpentine, even rows
+   from the left; C's `rand()` after `srand(0)`, in scan order.
+
+   **Measured** (2026-11-28, `scripts/zf-measure.mjs`, as the two
+   Ostromoukhov tables were; black and white, both versions with the same
+   noise, a seeded hash of the position): on the 84 levels where they
+   differ, no level by more than 3 dB in direction, one by more than 0.5
+   points in *low* (80: 4.44% for the paper, 4.94% for the code, where its
+   strength is 1.00 against 0.88); by eye
+   (`patches-zhoufang-paper-vs-code.png`, grays 36, 40, 75, 80, 100, 104)
+   no difference. Zhou–Fang itself, against Ostromoukhov's C table: no
+   direction left (0.1 dB in the median against 2.0: the noise breaks the
+   regular patterns up), but more low-frequency power (*low* 1.69% in the
+   median, 8.05% for 90% of the levels, against 1.02% and 2.65%), the
+   grain that the noise brings.
+
+   **Its design check, done before phase 0** (2026-11-28): see
+   [P7](#p7-zhoufang-the-threshold-raise); no breaking change, and the
+   raise comes in this step, not in phase 0. Also settled in it:
+   - which values: **decided (2026-11-28), the authors' code's**
+     (= libdither's): measured alike (above), so by source; the user: the
+     code is what the authors executed, and libdither is the
+     implementation people already use. Recorded with the sources in
+     `docs/weights-by-tone/zhou-fang.md`, a page that stays after the
+     merge (the user's wish);
+   - the paper's random numbers: its footnote 3 lets "the program library
+     supplied with any programming languages" generate them, so a seeded
+     hash of the position is a faithful implementation, and no other
+     implementation's exact output can be matched anyway (libdither uses
+     C's `rand()`).
 
 ## Docs to update at the end
 
-`docs/error-diffusion.md` (a section of its own: the table, its sources,
-the two versions), `cli/README.md`, `web/README.md` and `web/ROADMAP.md`,
+`docs/weights-by-tone/` (begun 2026-11-28 with `zhou-fang.md`, which
+stays after the merge: a page per method, as in `docs/machine-screens/`;
+`ostromoukhov.md` with its table, sources and the two versions, and a
+`README.md` for what they share, the tone, several levels, the scan;
+each completed with puregrain's implementation), a link from
+`docs/error-diffusion.md`, `cli/README.md`, `web/README.md` and `web/ROADMAP.md`,
 `CHANGELOG.md` (0.4.0, the breaking constraint), `CLAUDE.md`
 (`DitherParams`, the kernel's compiled form), `TODO.md` (the item done),
 `docs/benchmarks-dithering.md` (a dated section).
@@ -692,9 +907,16 @@ the two versions), `cli/README.md`, `web/README.md` and `web/ROADMAP.md`,
   http://www.iro.umontreal.ca/~ostrom/varcoeffED/varcoeffED.tar
 - libdither: https://github.com/robertkist/libdither
 - dithr 0.3.0: https://docs.rs/crate/dithr/0.3.0
-- Zhou and Fang, "Improving mid-tone quality of variable-coefficient error
-  diffusion using threshold modulation", SIGGRAPH 2003:
-  https://history.siggraph.org/?p=115885
+- Zhou and Fang, "Improving Mid-tone Quality of Variable-Coefficient Error
+  Diffusion Using Threshold Modulation", SIGGRAPH 2003, ACM Transactions
+  on Graphics 22(3), 437–444: https://history.siggraph.org/?p=115885
+  (local copies: `samples/ostromoukhov/docs/SIGGRAPH03_ZhouFang_ThresholdModulation.pdf`,
+  and `…_rev7.pdf`, the later revision from the authors' archived page)
+- The authors' code, `tmed.cpp`: https://github.com/cczbf/TMED (local
+  copy in `samples/ostromoukhov/docs/`); their page in the Wayback
+  Machine: https://web.archive.org/web/20030618053525/http://pccms.pku.edu.cn:80/~cczbf/TMErrorD/
+- Jodoin and Ostromoukhov, "Halftoning over a hexagonal grid", SPIE 5008,
+  2003: https://perso.liris.cnrs.fr/victor.ostromoukhov/publications/pdf/SPIE03_Hexagonal.pdf
 - Jodoin and Ostromoukhov, midtones, SPIE 2002:
   https://perso.liris.cnrs.fr/victor.ostromoukhov/publications/pdf/SPIE02_midtones.pdf
 - Chang, Alain and Ostromoukhov, "Structure-Aware Error Diffusion",
