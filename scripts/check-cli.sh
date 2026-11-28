@@ -509,3 +509,38 @@ for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200"; do
   done
 done
 pass "--serpentine: changes the result in the gray pipeline, per channel and on a ZX Spectrum screen, and the report names it; a row alone unchanged; color:palette-exact, color:zx-cells and color:c64-cells unchanged"
+
+# 19. --kernel ostromoukhov: weights by the pixel's tone (the library's
+#     ostromoukhov). The library checks it against its reference
+#     (Test.Puregrain.OstromoukhovSpec); here, through the whole CLI:
+#     - it always scans serpentine: the same bytes with --serpentine and
+#       without, and the report line names the scan both times;
+#     - the tone reaches the weights in the gray pipeline and per channel:
+#       between two levels the method is its black-and-white self scaled
+#       down, so a flat v with three levels (0, 127.5 written as 128, 255)
+#       comes out as a flat 2v with two, 128 for 255, dot for dot.
+report1=$($cli $out/color-256x192.png $out/ostro.png --kernel ostromoukhov)
+report2=$($cli $out/color-256x192.png $out/ostro-serpentine.png --kernel ostromoukhov --serpentine)
+cmp -s $out/ostro.png $out/ostro-serpentine.png \
+  || fail "color composite at 256x192, --kernel ostromoukhov: --serpentine changes the result"
+for report in "$report1" "$report2"; do
+  [[ "$report" == *"(ostromoukhov, serpentine, "* ]] \
+    || fail "--kernel ostromoukhov: the report doesn't name serpentine: $report"
+done
+same_scaled() {  # three-level result, two-level result: 128 counts as 255
+  node -e '
+    const fs = require("fs"); const { PNG } = require("pngjs");
+    const [a, b] = process.argv.slice(1).map(f => PNG.sync.read(fs.readFileSync(f)).data);
+    const scaled = v => (v === 128 ? 255 : v);
+    process.exit(a.length === b.length && a.every((v, i) => scaled(v) === b[i]) ? 0 : 1);' "$@"
+}
+for colors in "10 10 10 20 20 20" "32 32 32 64 64 64" "64 64 64 128 128 128" "100 100 100 200 200 200" "10 32 100 20 64 200"; do
+  set -- $colors
+  flat 64 32 $1 $2 $3 $out/ostro-flat-v.png
+  flat 64 32 $4 $5 $6 $out/ostro-flat-2v.png
+  $cli $out/ostro-flat-v.png $out/ostro-levels3.png --kernel ostromoukhov --levels 3 >/dev/null
+  $cli $out/ostro-flat-2v.png $out/ostro-levels2.png --kernel ostromoukhov --levels 2 >/dev/null
+  same_scaled $out/ostro-levels3.png $out/ostro-levels2.png \
+    || fail "--kernel ostromoukhov: a flat ($1, $2, $3) with --levels 3 isn't a flat ($4, $5, $6) with --levels 2, scaled"
+done
+pass "--kernel ostromoukhov: always serpentine, and the report says so; a flat v with 3 levels is a flat 2v with 2, scaled, in gray and per channel"

@@ -24,7 +24,7 @@ import Node.FS.Sync (writeFile)
 import Node.Process (argv, exit', setExitCode)
 import Options.Applicative (ParserResult(..), handleParseResult, renderFailure)
 import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), Options, describeQuantizer, gammaName, kernelName, parseOptions, programName)
-import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, gammaOf, isNeutral, paramsOf, pipelineFor, programFile, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, gammaOf, isNeutral, paramsOf, pipelineFor, programFile, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
 import Puregrain.Cli.Png (readRgbRows, writeGrayRows, writeRgbRows)
 import Puregrain.Cli.Timing (timed)
 -- A specialty module, outside the facade, imported directly as an
@@ -127,7 +127,7 @@ run opts = do
           log $ "Wrote " <> opts.output <> " (Art Studio picture, " <> show (Array.length bytes) <> " bytes)"
   where
   report ms space = log $ "Dithered in " <> toStringWith (fixed 1) ms <> " ms ("
-    <> kernelName opts.kernel <> (if opts.serpentine then ", serpentine" else "") <> ", " <> describeQuantizer opts.quantizer <> gammaPart <> ", " <> space <> ")"
+    <> kernelName opts.kernel <> (if scansSerpentine opts then ", serpentine" else "") <> ", " <> describeQuantizer opts.quantizer <> gammaPart <> ", " <> space <> ")"
   -- Named only when it isn't off, so that the line stays as it was.
   gammaPart = if opts.gamma == GammaOff then "" else ", gamma " <> gammaName opts.gamma
 

@@ -14,7 +14,8 @@ module Puregrain.Cli.Pipeline
   , tapeName
   , screenSizeCheck
   , paramsOf
-  , kernelOf
+  , diffusionOf
+  , scansSerpentine
   , paletteOf
   , gammaOf
   , isNeutral
@@ -31,7 +32,7 @@ import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Show.Generic (genericShow)
 import Data.String.CodeUnits as CodeUnits
-import Puregrain (DitherParams, Gamma, Kernel, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withGamma, withKernel, withScan, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zxSpectrum)
 import Partial.Unsafe (unsafeCrashWith)
 -- The cells and the machines aren't in the facade (a specialty, "start
 -- closed"), so the CLI imports them directly, as any application would.
@@ -171,29 +172,38 @@ bayerOf side = case bayer side of
   Just m -> m
   Nothing -> unsafeCrashWith ("Puregrain.Cli.Pipeline.bayerOf: no Bayer map of side " <> show side)
 
--- | The library's settings for the options: the kernel, the gamma and the
--- | scan.
+-- | The library's settings for the options: the diffusion, the gamma and
+-- | the scan.
 paramsOf :: forall r. { kernel :: KernelName, gamma :: GammaName, serpentine :: Boolean | r } -> DitherParams
 paramsOf opts =
   defaults
-    # withKernel (kernelOf opts.kernel)
+    # withDiffusion (diffusionOf opts.kernel)
     # withGamma (gammaOf opts.gamma)
     # withScan (if opts.serpentine then serpentine else raster)
 
-kernelOf :: KernelName -> Kernel
-kernelOf = case _ of
-  FloydSteinberg -> floydSteinberg
-  Atkinson -> atkinson
-  JarvisJudiceNinke -> jarvisJudiceNinke
-  Stucki -> stucki
-  Burkes -> burkes
-  Sierra3 -> sierra3
-  Sierra2 -> sierra2
-  SierraLite -> sierraLite
-  Fan -> fan
-  ShiauFan -> shiauFan
-  ShiauFan2 -> shiauFan2
-  NoDiffusion -> noDiffusion
+-- | The library's diffusion for a kernel's name: a kernel, or Ostromoukhov's
+-- | weights by tone, which the CLI offers among the kernels.
+diffusionOf :: KernelName -> Diffusion
+diffusionOf = case _ of
+  FloydSteinberg -> fixedKernel floydSteinberg
+  Atkinson -> fixedKernel atkinson
+  JarvisJudiceNinke -> fixedKernel jarvisJudiceNinke
+  Stucki -> fixedKernel stucki
+  Burkes -> fixedKernel burkes
+  Sierra3 -> fixedKernel sierra3
+  Sierra2 -> fixedKernel sierra2
+  SierraLite -> fixedKernel sierraLite
+  Fan -> fixedKernel fan
+  ShiauFan -> fixedKernel shiauFan
+  ShiauFan2 -> fixedKernel shiauFan2
+  Ostromoukhov -> ostromoukhov
+  NoDiffusion -> fixedKernel noDiffusion
+
+-- | Whether the rows alternate: with `--serpentine`, and always with
+-- | Ostromoukhov, whose method scans so (the library forces it); for the
+-- | report line, which names the scan the result was made with.
+scansSerpentine :: forall r. { kernel :: KernelName, serpentine :: Boolean | r } -> Boolean
+scansSerpentine opts = opts.serpentine || opts.kernel == Ostromoukhov
 
 paletteOf :: PaletteName -> NonEmptyArray RGB
 paletteOf = case _ of

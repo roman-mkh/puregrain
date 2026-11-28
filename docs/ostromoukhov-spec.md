@@ -855,6 +855,24 @@ the 23 CLI configurations compared with `master` byte for byte.
    still byte-identical to `master`.
 2. **The CLI:** the option, `resolve`'s rules, the report line, specs, and
    `check:cli`'s checks.
+
+   **Implemented** (2026-11-28): `KernelName` gains `Ostromoukhov`
+   (`--kernel ostromoukhov`, in `allKernels` before `none`); `Pipeline`'s
+   `kernelOf` became `diffusionOf :: KernelName -> Diffusion`; the report
+   line names serpentine by `scansSerpentine` (with `--serpentine`, and
+   always for Ostromoukhov); `resolve` unchanged (`--serpentine` with it
+   accepted, `--bayer`, palettes and machines allowed); the help and
+   `cli/README.md` (the options table, a row in the kernels table, the
+   scan) name it; CHANGELOG. Checked: the specs (the names to the
+   library's values by their results, `scansSerpentine`), `check:cli`'s
+   new check 19 (the same bytes with and without `--serpentine`, the
+   report line, a flat v with `--levels 3` equal to a flat 2v with
+   `--levels 2`, scaled, in gray and per channel; mutation-checked), its
+   checks 2 and 6 over every kernel, Ostromoukhov included; the CLI equal,
+   byte for byte, to the scratch engine of the 2026-11-27 pictures (the C
+   table, rows by position): the gray composite with 2 levels and the
+   sample picture with 5 per channel; `npm run check` whole; the 25
+   configurations still byte-identical to `master`.
 3. **The lab:** the menu entry, the worker's message, the download name,
    `RunSpec` and `check:web` against the CLI.
 4. **Measurements and docs:** the benchmark (a kernels-suite entry), and

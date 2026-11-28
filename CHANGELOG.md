@@ -34,6 +34,13 @@ raises the minor version (0.1 → 0.2).
   one's own without a `MapChannels` instance, must add them. The results
   of every kernel stay the same.
 
+### Command-line tool
+
+- `--kernel ostromoukhov`: Ostromoukhov's variable-coefficient error
+  diffusion, with every mode, machine screens included. It always scans
+  serpentine, and the report line says so; `--serpentine` with it changes
+  nothing and is accepted.
+
 ## 0.3.1 - 2026-11-23
 
 ### Added

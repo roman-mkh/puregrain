@@ -58,6 +58,7 @@ data KernelName
   | Fan
   | ShiauFan
   | ShiauFan2
+  | Ostromoukhov
   | NoDiffusion
 
 derive instance Eq KernelName
@@ -155,7 +156,7 @@ data Command = CheckEngine | Dither Options
 -- | it can't check these lists, so a new constructor must be added here.)
 allKernels :: Array KernelName
 allKernels =
-  [ FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, NoDiffusion ]
+  [ FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov, NoDiffusion ]
 
 allPalettes :: Array PaletteName
 allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum ]
@@ -209,6 +210,7 @@ kernelName = case _ of
   Fan -> "fan"
   ShiauFan -> "shiau-fan"
   ShiauFan2 -> "shiau-fan-2"
+  Ostromoukhov -> "ostromoukhov"
   NoDiffusion -> "none"
 
 paletteName :: PaletteName -> String
@@ -344,7 +346,7 @@ rawOptions = ado
   kernel <- optional $ option (oneOf "kernel" kernels)
     ( long "kernel" <> short 'k' <> metavar "NAME"
         <> help
-          ( "error-diffusion kernel (none: no diffusion): " <> orList (map fst kernels) <> " (default: "
+          ( "error-diffusion kernel (none: no diffusion; " <> kernelName Ostromoukhov <> ": weights by the pixel's tone, always serpentine): " <> orList (map fst kernels) <> " (default: "
               <> kernelName FloydSteinberg <> "; " <> kernelName NoDiffusion <> " with --bayer)"
           )
     )

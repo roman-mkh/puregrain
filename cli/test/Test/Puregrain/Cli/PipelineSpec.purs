@@ -10,12 +10,12 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Ord (abs)
 import Data.Tuple (Tuple(..))
-import Puregrain (Context, Gamma, defaults, ditherImageBy, ditherImageWith, serpentine, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
+import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, ditherImageWith, fixedKernel, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
 import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..))
-import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ditherScreen, gammaOf, isNeutral, kernelOf, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), diffusionOf, ditherScreen, gammaOf, isNeutral, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.ZxSpectrum as Zx
 import Test.Spec (Spec, describe, it)
@@ -96,6 +96,27 @@ withBayer side check = case bayer side of
 
 approx :: Number -> Number -> Boolean
 approx expected actual = abs (actual - expected) < 1.0e-9
+
+-- | A small image whose results tell the kernels and the scans apart.
+kernelProbe :: Array (Array Number)
+kernelProbe = map (\y -> map (\x -> toNumber ((37 * x + 61 * y) `mod` 256)) (0 .. 11)) (0 .. 7)
+
+-- | The library's value for each kernel name, written out here.
+libraryValue :: KernelName -> Diffusion
+libraryValue = case _ of
+  FloydSteinberg -> fixedKernel floydSteinberg
+  Atkinson -> fixedKernel atkinson
+  JarvisJudiceNinke -> fixedKernel jarvisJudiceNinke
+  Stucki -> fixedKernel stucki
+  Burkes -> fixedKernel burkes
+  Sierra3 -> fixedKernel sierra3
+  Sierra2 -> fixedKernel sierra2
+  SierraLite -> fixedKernel sierraLite
+  Fan -> fixedKernel fan
+  ShiauFan -> fixedKernel shiauFan
+  ShiauFan2 -> fixedKernel shiauFan2
+  Ostromoukhov -> ostromoukhov
+  NoDiffusion -> fixedKernel noDiffusion
 
 spec :: Spec Unit
 spec = describe "Puregrain.Cli.Pipeline" do
@@ -224,19 +245,15 @@ spec = describe "Puregrain.Cli.Pipeline" do
       screenSizeCheck Art C64HiresScreen 320 199 `shouldSatisfy` isLeft
 
   describe "names -> library values" do
-    it "each kernel name maps to the library's kernel" do
-      kernelOf FloydSteinberg `shouldEqual` floydSteinberg
-      kernelOf Atkinson `shouldEqual` atkinson
-      kernelOf JarvisJudiceNinke `shouldEqual` jarvisJudiceNinke
-      kernelOf Stucki `shouldEqual` stucki
-      kernelOf Burkes `shouldEqual` burkes
-      kernelOf Sierra3 `shouldEqual` sierra3
-      kernelOf Sierra2 `shouldEqual` sierra2
-      kernelOf SierraLite `shouldEqual` sierraLite
-      kernelOf Fan `shouldEqual` fan
-      kernelOf ShiauFan `shouldEqual` shiauFan
-      kernelOf ShiauFan2 `shouldEqual` shiauFan2
-      kernelOf NoDiffusion `shouldEqual` noDiffusion
+    -- A Diffusion can't be compared directly; what it dithers can.
+    it "each kernel name maps to the library's diffusion" do
+      for_ allKernels \k ->
+        ditherImageBy (defaults # withDiffusion (diffusionOf k)) (threshold 128.0) kernelProbe
+          `shouldEqual` ditherImageBy (defaults # withDiffusion (libraryValue k)) (threshold 128.0) kernelProbe
+      -- the probe tells the kernels apart, so the lines above can't pass
+      -- with every name mapped to one diffusion
+      ditherImageBy (defaults # withDiffusion (diffusionOf Ostromoukhov)) (threshold 128.0) kernelProbe
+        `shouldNotEqual` ditherImage floydSteinberg (threshold 128.0) kernelProbe
 
     it "each palette name maps to the library's palette" do
       paletteOf BlackWhite `shouldEqual` blackWhite
@@ -251,18 +268,24 @@ spec = describe "Puregrain.Cli.Pipeline" do
     -- DitherParams can't be compared directly; what they dither can.
     it "holds the options' kernel, gamma and scan" do
       let
-        image = map (\y -> map (\x -> toNumber ((37 * x + 61 * y) `mod` 256)) (0 .. 11)) (0 .. 7)
+        image = kernelProbe
         q = threshold 128.0
-        serpentineFor k g = defaults # withKernel (kernelOf k) # withGamma (gammaOf g) # withScan serpentine
+        settingsFor k g = defaults # withDiffusion (libraryValue k) # withGamma (gammaOf g)
       for_ allKernels \k -> for_ allGammas \g -> do
         ditherImageBy (paramsOf { kernel: k, gamma: g, serpentine: false }) q image
-          `shouldEqual` ditherImageWith (gammaOf g) (kernelOf k) q image
+          `shouldEqual` ditherImageBy (settingsFor k g) q image
         ditherImageBy (paramsOf { kernel: k, gamma: g, serpentine: true }) q image
-          `shouldEqual` ditherImageBy (serpentineFor k g) q image
+          `shouldEqual` ditherImageBy (settingsFor k g # withScan serpentine) q image
       -- The probe tells the two scans apart, so the lines above can't pass
       -- with the scan ignored.
       ditherImageBy (paramsOf { kernel: FloydSteinberg, gamma: GammaOff, serpentine: true }) q image
         `shouldNotEqual` ditherImageWith gammaOff floydSteinberg q image
+
+  describe "scansSerpentine (the report line's scan)" do
+    it "with --serpentine, and always with ostromoukhov, which scans so" do
+      for_ allKernels \k -> do
+        scansSerpentine { kernel: k, serpentine: true } `shouldEqual` true
+        scansSerpentine { kernel: k, serpentine: false } `shouldEqual` (k == Ostromoukhov)
 
   describe "gammaOf" do
     -- A Gamma can't be compared directly; its light on a few values can.
