@@ -20,12 +20,13 @@ import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Dither (ditherImage)
+import Puregrain.Gamma (gammaOff)
 import Puregrain.Kernel (noDiffusion)
 import Puregrain.Ordered (ThresholdMap, bayer, bayerMatrix, compileThresholdMap, ordered, thresholdAt)
 import Puregrain.Pixel (RGB(..))
 import Puregrain.Quantize (Quantize, evenRamp, nearestLevel, perChannel, runQuantize)
 import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestLevelsRGBImage(..), TestRGBImage(..), TestRanks(..), TestSample(..))
-import Test.Puregrain.Util (bayerMap, compiledMap, neutral)
+import Test.Puregrain.Util (bayerMap, compiledMap, curves, neutral, toneAt)
 
 -- | Cell (row, column) of a matrix, for indices the test knows are valid.
 at :: forall a. Array (Array a) -> Int -> Int -> a
@@ -192,6 +193,14 @@ spec = describe "Puregrain.Ordered" do
           ( runQuantize (ordered (bayerMap 1) levels) position v
               === runQuantize (nearestLevel (NEA.sort levels)) position v
           )
+
+  describe "tone" do
+    -- Both choose between the same levels, so the patterns between two of
+    -- them are the same patterns, whatever map places the dots.
+    it "is nearestLevel's for the same levels, under every gamma" do
+      for_ (Array.cons gammaOff (map _.gamma curves)) \gamma ->
+        quickCheck \(TestRanks ranks) (TestLevels levels) (TestSample v) ->
+          toneAt gamma (ordered (compiledMap ranks) levels) v === toneAt gamma (nearestLevel levels) v
 
   describe "whole images" do
     it "the empty kernel quantizes each pixel on its own, at its position" do

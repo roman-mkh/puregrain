@@ -17,7 +17,9 @@ import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Internal.Params (CompiledParams, Scan, compileParams, defaults, raster, serpentine, withKernel, withScan)
 import Puregrain.Kernel (Kernel, floydSteinberg, noDiffusion)
-import Puregrain.Quantize (quantize, runQuantize)
+import Puregrain.Internal.Gamma (noConversion)
+import Puregrain.Internal.Quantize (compileQuantize)
+import Puregrain.Quantize (quantize)
 import Puregrain.Internal.Row (stepRow)
 import Puregrain.Internal.State (DitherState, initState)
 import Puregrain.Internal.Util (safeRange)
@@ -33,7 +35,7 @@ rowOk :: forall a. Either String a -> a
 rowOk = either unsafeCrashWith identity
 
 -- | The settings compiled, for a kernel and a scan.
-compiledFor :: Scan -> Kernel -> CompiledParams
+compiledFor :: Scan -> Kernel -> CompiledParams Number
 compiledFor scan kernel = compileParams (defaults # withKernel kernel # withScan scan)
 
 -- | Both scans; `alternates` says, independently of the library, that
@@ -49,7 +51,7 @@ scans =
 -- | resulting state, the input row, the output row). True only if
 -- | `check` held after every single row, not just the last one.
 foldRows
-  :: CompiledParams
+  :: CompiledParams Number
   -> (DitherState LL.List Number -> Array Number -> Array Number -> Boolean)
   -> Array (Array Number)
   -> Boolean
@@ -57,7 +59,7 @@ foldRows compiled check rows =
   snd (Array.foldl go (Tuple (initState compiled.kernel) true) rows)
   where
   go (Tuple state okSoFar) row =
-    let Tuple state' outRow = rowOk (stepRow compiled (runQuantize (quantize quantizeThreshold)) state row)
+    let Tuple state' outRow = rowOk (stepRow compiled (compileQuantize noConversion (quantize quantizeThreshold)) state row)
     in Tuple state' (okSoFar && check state' row outRow)
 
 spec :: Spec Unit
@@ -75,7 +77,7 @@ spec = describe "Puregrain.Internal.Row" do
           compiled = compiledFor s.scan kernel
           counts = Array.foldl
             ( \(Tuple state acc) row ->
-                let Tuple state' _ = rowOk (stepRow compiled (runQuantize (quantize quantizeThreshold)) state row)
+                let Tuple state' _ = rowOk (stepRow compiled (compileQuantize noConversion (quantize quantizeThreshold)) state row)
                 in Tuple state' (Array.snoc acc state'.nextRow)
             )
             (Tuple (initState compiled.kernel :: DitherState LL.List Number) [])
@@ -89,7 +91,7 @@ spec = describe "Puregrain.Internal.Row" do
           start = initState compiled.kernel :: DitherState LL.List Number
           widths = Array.foldl
             ( \(Tuple state acc) row ->
-                let Tuple state' _ = rowOk (stepRow compiled (runQuantize (quantize quantizeThreshold)) state row)
+                let Tuple state' _ = rowOk (stepRow compiled (compileQuantize noConversion (quantize quantizeThreshold)) state row)
                 in Tuple state' (Array.snoc acc state'.width)
             )
             (Tuple start [])
@@ -138,7 +140,7 @@ spec = describe "Puregrain.Internal.Row" do
         state0 :: DitherState LL.List Number
         state0 = initState compiled.kernel
         row = [ 100.0, 200.0, 50.0 ]
-        Tuple _state1 quantizedRow = rowOk (stepRow compiled (runQuantize (quantize quantizeThreshold)) state0 row)
+        Tuple _state1 quantizedRow = rowOk (stepRow compiled (compileQuantize noConversion (quantize quantizeThreshold)) state0 row)
 
       Array.length quantizedRow `shouldEqual` Array.length row
       Array.all (\p -> p == 0.0 || p == 255.0) quantizedRow `shouldEqual` true

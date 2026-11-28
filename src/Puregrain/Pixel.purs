@@ -48,8 +48,8 @@ newtype RGB = RGB { r :: Number, g :: Number, b :: Number }
 derive newtype instance Eq RGB
 derive newtype instance Show RGB
 
--- | Channel by channel, `mul` and `one` too, though error diffusion uses
--- | only `add`, `zero` and `sub`.
+-- | Channel by channel, `mul` and `one` too: error diffusion multiplies
+-- | each channel's error by its weight.
 instance Semiring RGB where
   add (RGB a) (RGB b) = RGB { r: a.r + b.r, g: a.g + b.g, b: a.b + b.b }
   zero = RGB { r: 0.0, g: 0.0, b: 0.0 }

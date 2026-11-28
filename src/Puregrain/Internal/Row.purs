@@ -24,13 +24,11 @@ import Data.Traversable (mapAccumL, mapAccumR)
 import Data.Tuple (Tuple(..), fst, snd)
 import Partial.Unsafe (unsafeCrashWith)
 import Puregrain.Internal.Fifo (class Fifo, dequeue, replace, reverse)
-import Puregrain.Internal.Kernel (CompiledKernel, paddingFor, skipFor)
+import Puregrain.Internal.Kernel (CompiledKernel, CompiledOffset, paddingFor, skipFor)
 import Puregrain.Internal.Params (CompiledParams, rightToLeft)
-import Puregrain.Internal.Quantize (Quantizer)
+import Puregrain.Internal.Quantize (CompiledQuantize)
 import Puregrain.Internal.State (DelayLine, DitherState, RowLayer, RowState, freshLayer)
 import Puregrain.Internal.Step (step)
-import Puregrain.Kernel (Offset)
-import Puregrain.Pixel (class Scalable)
 
 extractMatured :: forall f a. Array (DelayLine f a) -> Tuple (Array (RowLayer f a)) (Array (DelayLine f a))
 extractMatured delayLines =
@@ -41,7 +39,7 @@ extractMatured delayLines =
       Nothing -> unsafeCrashWith "Puregrain.Internal.Row.extractMatured: delayLine unexpectedly empty - padding invariant violated"
       Just { head, tail } -> Tuple head tail
 
-initBuilding :: forall f a. Fifo f => Ring a => CompiledKernel -> Array (RowLayer f a)
+initBuilding :: forall f a. Fifo f => Ring a => CompiledKernel a -> Array (RowLayer f a)
 initBuilding compiled = map freshLayer compiled.futureLayers
 
 -- | Hands a finished row's queues over to the rows below: each later
@@ -51,7 +49,7 @@ commitBuilding
   :: forall f a
    . Fifo f
   => Ring a
-  => CompiledKernel
+  => CompiledKernel a
   -> (Int -> Boolean)
   -> Array (RowLayer f a)
   -> Array (DelayLine f a)
@@ -78,7 +76,7 @@ commitBuilding compiled turns building shortenedDelayLines =
 -- | first, one per column. (A row narrower than `-dx` gets `-dx` zeros,
 -- | more than it reads, in either case: all its error went past the left
 -- | edge, and `replace` drops everything.)
-handOver :: forall f a. Fifo f => Ring a => Boolean -> Offset -> f a -> f a
+handOver :: forall f a. Fifo f => Ring a => Boolean -> CompiledOffset a -> f a -> f a
 handOver turned o fifo =
   let
     aligned = replace (skipFor o) fifo
@@ -105,16 +103,15 @@ dropFront n fifo
 -- | rather than reading past the queued error or leaving it misaligned
 -- | for the rows below. The state isn't touched, so the caller can retry.
 -- |
--- | The quantizer comes resolved (`Puregrain.Internal.Quantize.quantizerFor`),
+-- | The quantizer comes resolved (`Puregrain.Internal.Quantize.compileQuantize`),
 -- | once per run by the caller, not once per row or pixel. The row's
 -- | direction comes from the scan and the row's index, `state.nextRow`.
 stepRow
   :: forall f a
    . Fifo f
   => Ring a
-  => Scalable a
-  => CompiledParams
-  -> Quantizer a
+  => CompiledParams a
+  -> CompiledQuantize a
   -> DitherState f a
   -> Array a
   -> Either String (Tuple (DitherState f a) (Array a))

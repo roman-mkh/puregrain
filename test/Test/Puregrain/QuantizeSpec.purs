@@ -6,7 +6,9 @@ import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Int (toNumber)
+import Data.Foldable (foldl, for_)
 import Data.Maybe (Maybe(..))
+import Data.Number (infinity, round)
 import Data.Ord (abs)
 import Test.QuickCheck (Result(..), arbitrary, (===))
 import Test.QuickCheck.Gen (choose, chooseInt)
@@ -16,9 +18,11 @@ import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Dither (ditherImage)
 import Puregrain.Pixel (RGB(..), RGBA(..))
-import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, quantizeWith, runQuantize, threshold)
+import Puregrain.Gamma (gammaOff)
+import Puregrain.Internal.Gamma (toLightValue)
+import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, quantize, quantizeInLight, quantizeWith, runQuantize, threshold)
 import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestLevelsRGBImage(..), TestRGB(..), TestRGBAImage(..), TestRGBImage(..), TestSample(..))
-import Test.Puregrain.Util (approxEqual, neutral, nonNeutralCount, runAtOrigin)
+import Test.Puregrain.Util (approxEqual, curves, neutral, nonNeutralCount, runAtOrigin, toneAt)
 
 -- | An independent reference for `nearestLevel`, written as the
 -- | specification itself rather than as another fold: "the FIRST level
@@ -33,6 +37,24 @@ referenceNearestLevel levels x =
     Nothing -> x -- unreachable: minDist is attained by some level
   where
   minDist = NEA.foldl1 min (map (\l -> abs (x - l)) levels)
+
+-- | An independent reference for a quantizer's tone, as the definition
+-- | reads: 0 with fewer than two distinct levels, at or below the lowest
+-- | and 255 at or above the highest; else, with `lo` the highest level at
+-- | or below the value and `hi` the lowest above it, (v − lo) × 255 /
+-- | (hi − lo). The levels in any order, duplicates allowed.
+referenceTone :: Array Number -> Number -> Number
+referenceTone levels v =
+  case Array.nub levels of
+    distinct | Array.length distinct < 2 -> 0.0
+    distinct ->
+      let
+        lowest = foldl min infinity distinct
+        highest = foldl max (-infinity) distinct
+        lo = foldl max (-infinity) (Array.filter (_ <= v) distinct)
+        hi = foldl min infinity (Array.filter (_ > v) distinct)
+      in
+        if v <= lowest then 0.0 else if v >= highest then 255.0 else (v - lo) * 255.0 / (hi - lo)
 
 red :: RGB -> Number
 red (RGB p) = p.r
@@ -225,3 +247,47 @@ spec = describe "Puregrain.Quantize" do
         else runAtOrigin (threshold 127.5) x === runAtOrigin (nearestLevel (evenRamp 2)) x
       runAtOrigin (threshold 127.5) 127.5 `shouldEqual` 255.0
       runAtOrigin (nearestLevel (evenRamp 2)) 127.5 `shouldEqual` 0.0
+
+  describe "tone (where an original value lies between the levels around it)" do
+    it "is the value itself for a quantizer that knows no levels, under any gamma" do
+      quickCheck \(TestSample v) (TestSample t) ->
+        let
+          quantizers =
+            [ threshold t
+            , quantize (\x -> x)
+            , quantizeWith (\_ x -> x)
+            , quantizeInLight (\_ _ x -> x)
+            ]
+          plain gamma = Array.all (\q -> toneAt gamma q v == v) quantizers
+        in
+          Array.all plain (Array.cons gammaOff (map _.gamma curves)) === true
+
+    it "nearestLevel: the position between the two levels around the value, scaled to 0..255" do
+      quickCheck \(TestLevels levels) (TestSample v) ->
+        toneAt gammaOff (nearestLevel levels) v === referenceTone (NEA.toArray levels) v
+
+    it "nearestLevel: worked examples" do
+      let tone levels = toneAt gammaOff (nearestLevel levels)
+      -- 3 levels: 64 is halfway from 0 to 127.5, the 50% pattern's row
+      tone (evenRamp 3) 64.0 `shouldEqual` 128.0
+      tone (evenRamp 3) 191.25 `shouldEqual` 127.5
+      -- at a level: the start of the interval above
+      tone (evenRamp 3) 127.5 `shouldEqual` 0.0
+      -- 2 levels, 0 and 255: the value itself, exactly
+      map (tone (evenRamp 2)) [ 0.0, 1.0, 100.0, 127.5, 254.0, 255.0 ] `shouldEqual` [ 0.0, 1.0, 100.0, 127.5, 254.0, 255.0 ]
+      -- 5 levels: four times the distance to the level below
+      map (tone (evenRamp 5)) [ 64.0, 70.0, 200.0 ] `shouldEqual` [ 1.0, 25.0, 35.0 ]
+      -- outside the levels, and a single level
+      map (tone (evenRamp 3)) [ -5.0, 300.0 ] `shouldEqual` [ 0.0, 255.0 ]
+      tone (evenRamp 1) 30.0 `shouldEqual` 0.0
+
+    it "nearestLevel under a curve: between the levels in light, rounded to whole bytes as it writes them" do
+      for_ curves \c ->
+        quickCheck \(TestLevels levels) (TestSample v) ->
+          toneAt c.gamma (nearestLevel levels) v
+            === referenceTone (map (toLightValue c.gamma <<< round) (NEA.toArray levels)) v
+
+    it "perChannel: each channel's tone, from its own value" do
+      quickCheck \(TestLevels levels) (TestRGB p@(RGB c)) ->
+        let t = referenceTone (NEA.toArray levels)
+        in toneAt gammaOff (perChannel (nearestLevel levels)) p === RGB { r: t c.r, g: t c.g, b: t c.b }

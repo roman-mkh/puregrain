@@ -209,7 +209,8 @@ withKernel    :: Kernel -> DitherParams -> DitherParams   -- kept: withDiffusion
 ditherImageBy
   :: forall a. Ring a => Scalable a => MapChannels a => ColorChannels a
   => DitherParams -> Quantize a -> Array (Array a) -> Array (Array a)
--- ditherRowsBy alike; initDitheringBy gains Ring, Scalable and MapChannels
+-- ditherRowsBy alike; initDitheringBy gains Ring, Scalable and MapChannels,
+-- initDithering and initDitheringWith gain Ring and Scalable
 ```
 
 - **What each name is for:** `DitherParams` holds one field for how the
@@ -254,13 +255,21 @@ ditherImageBy
   chosen at compile time: every driver that takes `DitherParams` must hold
   `MapChannels a` for the case it's chosen. Code generic in `a` that calls a
   `…By` driver stops compiling until it adds the constraint, and a custom
-  pixel type needs a `MapChannels` instance. `initDitheringBy` also gains
-  `Ring` and `Scalable` (so far only `ditherRow` needed them), since the
-  compiled kernel now depends on the pixel type.
+  pixel type needs a `MapChannels` instance. The stepper's three
+  constructors, `initDitheringBy`, `initDithering` and `initDitheringWith`,
+  also gain `Ring` and `Scalable` (so far only `ditherRow` needed them),
+  since the compiled kernel, which the stepper's state holds, now depends
+  on the pixel type: in phase 0 already (corrected 2026-11-28, the user's
+  choice: the first draft named `initDitheringBy` only; the alternative,
+  compiling the settings in `ditherRow` for every row, would rebuild a
+  table by tone per row). Who breaks there: only code that creates a
+  `Dithering a` while generic in `a` without these constraints; whoever
+  then calls `ditherRow` has them anyway.
 - **What doesn't:** callers with `Number`, `RGB` or `RGBA` (the CLI and
-  the lab among them); the plain drivers and the `…With` twins (a `Kernel`
-  only, compiled with `fixed`); `ditherCellsBy` and `ditherBandsBy`
-  (always `RGB`).
+  the lab among them); `ditherImage`, `ditherRows` and their `…With`
+  twins (a `Kernel` only, compiled with `fixed`; they had `Ring` and
+  `Scalable` already); `ditherCellsBy` and `ditherBandsBy` (always
+  `RGB`).
 - **Rejected:** `ColorChannels` in place of `MapChannels` (it skips alpha,
   whose error needs weights too); `MapChannels` as a superclass of
   `ColorChannels` (as breaking); drivers of Ostromoukhov's own (not
@@ -563,8 +572,9 @@ let tone      = q.tone ctx pixel                    -- the original pixel picks 
      the CLI's `--kernel zhou-fang`, the lab's "Zhou-Fang", second in the
      "Weights by tone" group after "Ostromoukhov", on which it builds; the
      report line "Zhou-Fang", the download name `zhou-fang`. Both authors
-     joined by a hyphen, as the CLI's `shiau-fan` and
-     `jarvis-judice-ninke`; an ASCII hyphen wherever users type or the code
+     joined by a hyphen, as the CLI's `shiau-fan` (Jarvis–Judice–Ninke's
+     is the abbreviation `jjn`; corrected 2026-11-28); an ASCII hyphen
+     wherever users type or the code
      shows it (the dash rule), "Zhou–Fang" only in the `.md` docs.
 4. **The scan:** settled (2026-11-27), see [Agreed](#agreed): forced.
 5. **Tones that aren't whole numbers:** settled (2026-11-27) by
@@ -787,6 +797,27 @@ the 23 CLI configurations compared with `master` byte for byte.
    `CompiledQuantize` (P5), computed by every constructor but read by
    nobody yet, with its own specs. No new feature. Byte-identical outputs,
    and the benchmark against `master`.
+
+   **Implemented** (2026-11-28): `Quantize a` wraps `Conversion a -> CompiledQuantize a`, the
+   record `{ quantize, tone }`; the tone by `toneBetween` (multiplied
+   first, so 2 levels give the value itself exactly), 0 below the lowest
+   level and 255 above the highest, 0 with a single level; the cells'
+   `CellPalette` and `cellTone` moved to `Puregrain.Internal.Cells`,
+   re-exported opaquely (the user's choice, so the tone has specs of its
+   own); the stepper's three constructors gain `Ring` and `Scalable` (P4,
+   corrected). Checked: the strict build from scratch, the suites (13 new
+   specs: the tone of every constructor against an independent reference,
+   under every curve; the cells' tone; the weights equal to
+   `scale w err` bit for bit), three mutations caught, the whole
+   `npm run check` (`check:cli`, `check:npm`, `check:web`), and 25 CLI
+   configurations byte-identical to `master`. Benchmarked against
+   `master`, interleaved, all three default suites (`samples/bench/phase0.*`,
+   recorded in phase 4): by the rounds' pairs ×0.98 at 1024², the steady
+   configurations within ±2%; at 256² ×1.08, about 20 ms in several
+   configurations, about as much at 512² and 1024², so a cost per run,
+   not per pixel (V8's optimizing, probably; the serpentine comparison
+   showed the same at 256²); websafe216 at 512² and RGB at 1024² looked
+   like V8's two speeds, in both directions.
 1. **The library:** `WeightsByTone` (P6, internal) and Ostromoukhov's
    table as its value (in a module of its own, the integers as printed),
    `Diffusion` and `withDiffusion`, the scan rule, the constraints, `step`
@@ -801,7 +832,10 @@ the 23 CLI configurations compared with `master` byte for byte.
    `check:cli`'s checks.
 3. **The lab:** the menu entry, the worker's message, the download name,
    `RunSpec` and `check:web` against the CLI.
-4. **Measurements and docs:** the benchmark (a kernels-suite entry),
+4. **Measurements and docs:** the benchmark (a kernels-suite entry), and
+   phase 0's run against `master` (`samples/bench/phase0.*`, 2026-11-28)
+   as a dated section of `docs/benchmarks-dithering.md` (the user's
+   choice, to be recorded with Ostromoukhov's cost),
    `scripts/measure-ostromoukhov.mjs` (the spectra of flat patches, with
    its purpose written in it), the looks on the test images (*seen
    here*), `docs/error-diffusion.md`.

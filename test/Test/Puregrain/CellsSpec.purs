@@ -14,7 +14,7 @@ import Data.Tuple (Tuple(..), fst, snd)
 import Effect.Class (liftEffect)
 import Partial.Unsafe (unsafeCrashWith)
 import Test.QuickCheck (class Arbitrary, arbitrary, (===))
-import Test.QuickCheck.Gen (Gen, chooseInt, elements, vectorOf)
+import Test.QuickCheck.Gen (Gen, choose, chooseInt, elements, vectorOf)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
@@ -22,12 +22,13 @@ import Test.Spec.QuickCheck (quickCheck)
 import Puregrain.Cells (CellMode, CellPalette, CellSize, cellColors, colorPair, ditherBands, ditherBandsBy, ditherBandsWith, ditherCells, ditherCellsBy, ditherCellsWith, nearestInCell, orderedInCell, singleColor)
 import Puregrain.Dither (defaults, serpentine, withKernel, withScan)
 import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
+import Puregrain.Internal.Cells (cellTone)
 import Puregrain.Internal.Util (safeRange)
 import Puregrain.Kernel (floydSteinberg, noDiffusion)
 import Puregrain.Ordered (ThresholdMap, thresholdAt)
-import Puregrain.Pixel (RGB(..))
+import Puregrain.Pixel (RGB(..), scale)
 import Test.Puregrain.Arbitrary (TestCellQuantizer(..), TestKernel(..), TestRanks(..), genByteRGB, genRGB)
-import Test.Puregrain.Util (bayerMap, compiledMap, curves, errorOf, mentions)
+import Test.Puregrain.Util (approxEqual, bayerMap, compiledMap, curves, errorOf, mentions)
 
 black :: RGB
 black = RGB { r: 0.0, g: 0.0, b: 0.0 }
@@ -189,6 +190,21 @@ naiveError (Tuple (RGB a) (RGB b)) (RGB p) =
   in
     sum (map (\e -> e * e) (Array.zipWith (\vi di -> vi - t * di) v d))
 
+-- | Two colors at least 1 apart, so that the line between them has a
+-- | direction to measure along.
+genDistinctColors :: Gen (Tuple RGB RGB)
+genDistinctColors = do
+  a <- genRGB
+  b <- genRGB
+  if dotRGB (b - a) (b - a) < 1.0 then genDistinctColors else pure (Tuple a b)
+
+-- | The point a share `s` of the way from `a` to `b`.
+along :: RGB -> RGB -> Number -> RGB
+along a b s = a + scale s (b - a)
+
+dotRGB :: RGB -> RGB -> Number
+dotRGB (RGB p) (RGB q) = p.r * q.r + p.g * q.g + p.b * q.b
+
 spec :: Spec Unit
 spec = describe "Puregrain.Cells" do
 
@@ -197,6 +213,53 @@ spec = describe "Puregrain.Cells" do
       cellColors (colorPair black white) `shouldEqual` NEA.cons' black [ white ]
       cellColors (colorPair white white) `shouldEqual` NEA.singleton white
       cellColors (singleColor gray) `shouldEqual` NEA.singleton gray
+
+  -- The tone a method by tone looks its weights up by: inside a cell, the
+  -- share of the second color in the mix of the two.
+  describe "cellTone (Puregrain.Internal.Cells)" do
+    it "is the share of the way from the first color to the second, times 255, the same in every channel" do
+      quickCheck do
+        Tuple a b <- genDistinctColors
+        s <- choose 0.0 1.0
+        let RGB t = cellTone (colorPair a b) (along a b s)
+        pure ((approxEqual t.r (s * 255.0) && t.g == t.r && t.b == t.r) === true)
+
+    it "counts a pixel off the line by its nearest point on it" do
+      quickCheck do
+        Tuple a b <- genDistinctColors
+        s <- choose 0.0 1.0
+        v <- genRGB
+        let
+          d = b - a
+          -- v without its part along the line: a step at right angles to it
+          offLine = v - scale (dotRGB v d / dotRGB d d) d
+          RGB onLine = cellTone (colorPair a b) (along a b s)
+          RGB off = cellTone (colorPair a b) (along a b s + offLine)
+        pure (approxEqual off.r onLine.r === true)
+
+    it "is 0 before the first color and 255 past the second, exactly" do
+      quickCheck do
+        Tuple a b <- genDistinctColors
+        k <- choose 0.01 2.0
+        pure
+          ( [ cellTone (colorPair a b) (along a b (-k)), cellTone (colorPair a b) (along a b (1.0 + k)) ]
+              === [ RGB { r: 0.0, g: 0.0, b: 0.0 }, RGB { r: 255.0, g: 255.0, b: 255.0 } ]
+          )
+
+    it "is 0 for a single color, whatever the pixel" do
+      quickCheck do
+        c <- genRGB
+        p <- genRGB
+        pure ([ cellTone (singleColor c) p, cellTone (colorPair c c) p ] === [ RGB { r: 0.0, g: 0.0, b: 0.0 }, RGB { r: 0.0, g: 0.0, b: 0.0 } ])
+
+    it "swapping the colors gives the complement, which picks the same row of a symmetric table" do
+      quickCheck do
+        Tuple a b <- genDistinctColors
+        s <- choose 0.0 1.0
+        let
+          RGB forward = cellTone (colorPair a b) (along a b s)
+          RGB backward = cellTone (colorPair b a) (along a b s)
+        pure (approxEqual backward.r (255.0 - forward.r) === true)
 
   describe "the choice of cells" do
     it "prefers the pair a gray can be mixed from: black and white, not blue and white" do

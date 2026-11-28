@@ -19,10 +19,13 @@ module Puregrain.Internal.Params
   , rightToLeft
   ) where
 
+import Prelude (class Semiring)
+
 import Data.Int (odd)
 import Puregrain.Internal.Gamma (Gamma(..))
 import Puregrain.Internal.Kernel (CompiledKernel, compileKernel)
 import Puregrain.Kernel (Kernel, noDiffusion)
+import Puregrain.Pixel (class Scalable)
 
 -- | How an image is dithered, apart from the quantizer: the kernel, where
 -- | each pixel's error goes; the gamma, in which light; and the scan, the
@@ -126,12 +129,14 @@ gammaOf (DitherParams p) = p.gamma
 -- | kernel's offsets sorted by row (`CompiledKernel`), and the scan. The
 -- | kernel's compiled form stays apart from the scan, since the scan isn't
 -- | a property of the kernel: the per-pixel `step` needs only the kernel.
-type CompiledParams =
-  { kernel :: CompiledKernel
+-- | Typed by the pixel, since the compiled kernel's weights are pixels
+-- | (one weight per channel).
+type CompiledParams a =
+  { kernel :: CompiledKernel a
   , scan :: Scan
   }
 
-compileParams :: DitherParams -> CompiledParams
+compileParams :: forall a. Semiring a => Scalable a => DitherParams -> CompiledParams a
 compileParams (DitherParams p) = { kernel: compileKernel p.kernel, scan: p.scan }
 
 -- | Whether row `y` (counted from 0, the image's top) is scanned right to

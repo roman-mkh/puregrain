@@ -8,6 +8,16 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `initDitheringBy`, `initDithering` and `initDitheringWith`
+  (`Puregrain.Dither`, also in the facade) now need `Ring a` and
+  `Scalable a`, the constraints `ditherRow` has always had: the stepper's
+  state now holds the kernel compiled for its pixel type. Code with
+  `Number`, `RGB` or `RGBA` pixels is unaffected; only code that builds a
+  `Dithering a` while generic in `a`, without these constraints, must add
+  them. Results don't change.
+
 ## 0.3.1 - 2026-11-23
 
 ### Added

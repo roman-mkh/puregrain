@@ -16,9 +16,11 @@ import Data.List.Lazy as LL
 import Partial.Unsafe (unsafePartial)
 
 import Puregrain.Gamma (Gamma, gamma1p2, gamma1p5, gamma1p8, gammaSrgb)
+import Puregrain.Internal.Gamma (conversionFor)
+import Puregrain.Internal.Quantize (compileQuantize)
 import Puregrain.Kernel (Kernel, Offset, fromOffsets)
 import Puregrain.Ordered (ThresholdMap, bayer, compileThresholdMap)
-import Puregrain.Pixel (RGB(..))
+import Puregrain.Pixel (class ColorChannels, RGB(..))
 import Puregrain.Quantize (Quantize, runQuantize)
 import Puregrain.Internal.State (RowLayer)
 
@@ -56,6 +58,11 @@ websafeSteps = NEA.cons' 0.0 [ 51.0, 102.0, 153.0, 204.0, 255.0 ]
 -- | which give the same answer everywhere — PixelSpec checks that they do.
 runAtOrigin :: forall a. Quantize a -> a -> a
 runAtOrigin q = runQuantize q { x: 0, y: 0 }
+
+-- | A quantizer's tone of an original pixel (in light), resolved as the
+-- | drivers resolve it under the gamma, at position (0, 0).
+toneAt :: forall a. ColorChannels a => Gamma -> Quantize a -> a -> a
+toneAt gamma q = (compileQuantize (conversionFor gamma) q).tone { x: 0, y: 0 }
 
 -- | A neutral (gray) RGB pixel: the same value in every channel.
 neutral :: Number -> RGB

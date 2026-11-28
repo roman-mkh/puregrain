@@ -68,7 +68,7 @@ import Puregrain.Internal.Gamma (Conversion, Gamma, conversionFor, noConversion)
 import Puregrain.Internal.Image (ditherImageVia, ditherRowsVia, rowsIn, rowsOut)
 import Puregrain.Internal.Params (DitherParams, Scan, defaults, raster, serpentine, withGamma, withKernel, withScan) as Exports
 import Puregrain.Internal.Params (CompiledParams, DitherParams, compileParams, defaults, gammaOf, withGamma, withKernel)
-import Puregrain.Internal.Quantize (Quantizer, quantizerFor)
+import Puregrain.Internal.Quantize (CompiledQuantize, compileQuantize)
 import Puregrain.Internal.Row (stepRow)
 import Puregrain.Internal.State (DitherState, initState)
 import Puregrain.Kernel (Kernel)
@@ -218,8 +218,8 @@ ditherRowsWith gamma kernel = ditherRowsBy (defaults # withKernel kernel # withG
 -- The quantizer is kept resolved, once for the whole image, with the
 -- conversion that brings each row to light and back.
 newtype Dithering a = Dithering
-  { compiled :: CompiledParams
-  , quantizer :: Quantizer a
+  { compiled :: CompiledParams a
+  , quantizer :: CompiledQuantize a
   , conversion :: Conversion a
   , state :: DitherState CatQueue a
   }
@@ -231,16 +231,16 @@ newtype Dithering a = Dithering
 -- |
 -- | Dithers nothing yet; the first row fixes the image's width. `ditherRow`
 -- | then gives the same rows as `ditherImageBy`, each as stored values.
-initDitheringBy :: forall a. ColorChannels a => DitherParams -> Quantize a -> Dithering a
+initDitheringBy :: forall a. Ring a => Scalable a => ColorChannels a => DitherParams -> Quantize a -> Dithering a
 initDitheringBy params = initDitheringVia (conversionFor (gammaOf params)) (compileParams params)
 
 -- | The state before the first row, for `ditherRow`, with a kernel and no
 -- | other setting.
 -- |
--- | - `Kernel` and `Quantize a`: as for `ditherImage`.
+-- | - `a`, `Kernel` and `Quantize a`: as for `ditherImage`.
 -- |
 -- | Returns what `initDitheringBy (defaults # withKernel kernel)` returns.
-initDithering :: forall a. Kernel -> Quantize a -> Dithering a
+initDithering :: forall a. Ring a => Scalable a => Kernel -> Quantize a -> Dithering a
 initDithering kernel = initDitheringVia noConversion (compileParams (defaults # withKernel kernel))
 
 -- | The state before the first row, for `ditherRow`, with a gamma and a
@@ -251,12 +251,12 @@ initDithering kernel = initDitheringVia noConversion (compileParams (defaults # 
 -- |
 -- | Returns what `initDitheringBy (defaults # withKernel kernel # withGamma
 -- | gamma)` returns.
-initDitheringWith :: forall a. ColorChannels a => Gamma -> Kernel -> Quantize a -> Dithering a
+initDitheringWith :: forall a. Ring a => Scalable a => ColorChannels a => Gamma -> Kernel -> Quantize a -> Dithering a
 initDitheringWith gamma kernel = initDitheringBy (defaults # withKernel kernel # withGamma gamma)
 
-initDitheringVia :: forall a. Conversion a -> CompiledParams -> Quantize a -> Dithering a
+initDitheringVia :: forall a. Conversion a -> CompiledParams a -> Quantize a -> Dithering a
 initDitheringVia conversion compiled quantize =
-  Dithering { compiled, quantizer: quantizerFor conversion quantize, conversion, state: initState compiled.kernel }
+  Dithering { compiled, quantizer: compileQuantize conversion quantize, conversion, state: initState compiled.kernel }
 
 -- | Dithers the next row.
 -- |
