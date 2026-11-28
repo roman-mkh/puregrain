@@ -32,7 +32,7 @@ import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Show.Generic (genericShow)
 import Data.String.CodeUnits as CodeUnits
-import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
 import Partial.Unsafe (unsafeCrashWith)
 -- The cells and the machines aren't in the facade (a specialty, "start
 -- closed"), so the CLI imports them directly, as any application would.
@@ -181,8 +181,9 @@ paramsOf opts =
     # withGamma (gammaOf opts.gamma)
     # withScan (if opts.serpentine then serpentine else raster)
 
--- | The library's diffusion for a kernel's name: a kernel, or Ostromoukhov's
--- | weights by tone, which the CLI offers among the kernels.
+-- | The library's diffusion for a kernel's name: a kernel, or a method by
+-- | tone (Ostromoukhov's, Zhou-Fang's), which the CLI offers among the
+-- | kernels.
 diffusionOf :: KernelName -> Diffusion
 diffusionOf = case _ of
   FloydSteinberg -> fixedKernel floydSteinberg
@@ -197,13 +198,15 @@ diffusionOf = case _ of
   ShiauFan -> fixedKernel shiauFan
   ShiauFan2 -> fixedKernel shiauFan2
   Ostromoukhov -> ostromoukhov
+  ZhouFang -> zhouFang
   NoDiffusion -> fixedKernel noDiffusion
 
--- | Whether the rows alternate: with `--serpentine`, and always with
--- | Ostromoukhov, whose method scans so (the library forces it); for the
--- | report line, which names the scan the result was made with.
+-- | Whether the rows alternate: with `--serpentine`, and always with the
+-- | methods by tone, Ostromoukhov's and Zhou-Fang's, which scan so (the
+-- | library forces it); for the report line, which names the scan the
+-- | result was made with.
 scansSerpentine :: forall r. { kernel :: KernelName, serpentine :: Boolean | r } -> Boolean
-scansSerpentine opts = opts.serpentine || opts.kernel == Ostromoukhov
+scansSerpentine opts = opts.serpentine || opts.kernel == Ostromoukhov || opts.kernel == ZhouFang
 
 paletteOf :: PaletteName -> NonEmptyArray RGB
 paletteOf = case _ of

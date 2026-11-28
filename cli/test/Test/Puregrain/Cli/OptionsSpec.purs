@@ -102,7 +102,7 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
 
     it "the documented kernel, palette, machine and format names are exactly the ones in the README" do
       map kernelName allKernels `shouldEqual`
-        [ "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2", "ostromoukhov", "none" ]
+        [ "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2", "ostromoukhov", "zhou-fang", "none" ]
       map paletteName allPalettes `shouldEqual` [ "bw", "websafe216", "cga16", "ansi16", "ansi256", "c64", "zx15" ]
       map machineName allMachines `shouldEqual` [ "zx-spectrum", "c64-hires" ]
       map formatName allFormats `shouldEqual` [ "png", "scr", "tap", "prg", "art" ]
@@ -280,6 +280,23 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
 
     it "is in the help" do
       helpText `shouldSatisfy` contains (Pattern "--serpentine")
+
+  describe "--kernel zhou-fang" do
+    it "works with every mode without --bayer: the threshold, levels, palettes, machines, --gray, --gamma, --serpentine" do
+      for_
+        [ [ "--threshold", "100" ], [ "--levels", "4" ], [ "--palette", "cga16" ], [ "--machine", "zx-spectrum" ], [ "--machine", "c64-hires" ]
+        , [ "--gray" ], [ "--gamma", "srgb" ], [ "--serpentine" ]
+        ]
+        \mode -> map _.kernel (parse (files <> [ "--kernel", "zhou-fang" ] <> mode)) `shouldEqual` Right ZhouFang
+
+    it "is rejected with --bayer, over levels or in a machine's cells, saying why" do
+      for_ [ [ "--bayer", "4" ], [ "--bayer", "8", "--levels", "4" ], [ "--machine", "zx-spectrum", "--bayer", "2" ], [ "--machine", "c64-hires", "--bayer", "4", "--serpentine" ] ] \mode ->
+        parse (files <> mode <> [ "--kernel", "zhou-fang" ])
+          `shouldSatisfy` failsWith "--kernel zhou-fang can't be combined with --bayer: the Bayer map sets the threshold already, so Zhou-Fang's noise would be ignored; --kernel ostromoukhov gives the hybrid with weights by tone"
+
+    it "leaves every other kernel with --bayer as it was" do
+      for_ (Array.filter (_ /= ZhouFang) allKernels) \k ->
+        map _.kernel (parse (files <> [ "--bayer", "4", "--kernel", kernelName k ])) `shouldEqual` Right k
 
   describe "--gamma" do
     it "takes each gamma's name, and 1.0 and 1 for off" do

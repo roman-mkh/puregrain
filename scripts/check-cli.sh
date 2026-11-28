@@ -544,3 +544,47 @@ for colors in "10 10 10 20 20 20" "32 32 32 64 64 64" "64 64 64 128 128 128" "10
     || fail "--kernel ostromoukhov: a flat ($1, $2, $3) with --levels 3 isn't a flat ($4, $5, $6) with --levels 2, scaled"
 done
 pass "--kernel ostromoukhov: always serpentine, and the report says so; a flat v with 3 levels is a flat 2v with 2, scaled, in gray and per channel"
+
+# 20. --kernel zhou-fang: Ostromoukhov's neighbours with weights of its
+#     own, and a threshold raised by noise (the library's zhouFang; checked
+#     against its reference in Test.Puregrain.ZhouFangSpec). Here, through
+#     the whole CLI:
+#     - it always scans serpentine, and the report line says so; and it
+#       isn't Ostromoukhov's result;
+#     - it's rejected with --bayer, over levels and in a machine's cells
+#       (exit 1, the reason on standard error, no file): the map sets the
+#       threshold already, so the noise would be ignored;
+#     - the raise is a fraction of the interval between two levels, so a
+#       flat v with three levels comes out as a flat 2v with two, scaled,
+#       in gray and per channel, as for check 19.
+#     Checks 2 and 6 run it too: an exact image stays exact, since the
+#     raise only moves the threshold up from between two levels.
+report1=$($cli $out/color-256x192.png $out/zf.png --kernel zhou-fang)
+report2=$($cli $out/color-256x192.png $out/zf-serpentine.png --kernel zhou-fang --serpentine)
+cmp -s $out/zf.png $out/zf-serpentine.png \
+  || fail "color composite at 256x192, --kernel zhou-fang: --serpentine changes the result"
+# check 19's ostro.png, from the same picture: the CLI must run Zhou-Fang's
+# own method, not Ostromoukhov's
+! cmp -s $out/zf.png $out/ostro.png \
+  || fail "color composite at 256x192: --kernel zhou-fang gives --kernel ostromoukhov's result"
+for report in "$report1" "$report2"; do
+  [[ "$report" == *"(zhou-fang, serpentine, "* ]] \
+    || fail "--kernel zhou-fang: the report doesn't name serpentine: $report"
+done
+for mode in "--bayer 4" "--bayer 8 --levels 4" "--machine zx-spectrum --bayer 2"; do
+  rm -f $out/zf-bayer.png
+  code=0
+  $cli $out/color-256x192.png $out/zf-bayer.png --kernel zhou-fang $mode >/dev/null 2>$out/zf-bayer.err || code=$?
+  [ "$code" -eq 1 ] && [ ! -e $out/zf-bayer.png ] && grep -q "can't be combined with --bayer" $out/zf-bayer.err \
+    || fail "--kernel zhou-fang $mode: exit code $code (expected 1), or a file written, or no reason given: $(head -3 $out/zf-bayer.err)"
+done
+for colors in "10 10 10 20 20 20" "32 32 32 64 64 64" "64 64 64 128 128 128" "100 100 100 200 200 200" "10 32 100 20 64 200"; do
+  set -- $colors
+  flat 64 32 $1 $2 $3 $out/zf-flat-v.png
+  flat 64 32 $4 $5 $6 $out/zf-flat-2v.png
+  $cli $out/zf-flat-v.png $out/zf-levels3.png --kernel zhou-fang --levels 3 >/dev/null
+  $cli $out/zf-flat-2v.png $out/zf-levels2.png --kernel zhou-fang --levels 2 >/dev/null
+  same_scaled $out/zf-levels3.png $out/zf-levels2.png \
+    || fail "--kernel zhou-fang: a flat ($1, $2, $3) with --levels 3 isn't a flat ($4, $5, $6) with --levels 2, scaled"
+done
+pass "--kernel zhou-fang: always serpentine, and the report says so; not Ostromoukhov's result; rejected with --bayer; a flat v with 3 levels is a flat 2v with 2, scaled, in gray and per channel"

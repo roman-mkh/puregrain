@@ -1035,6 +1035,20 @@ the 23 CLI configurations compared with `master` byte for byte.
    the strengths not mirrored; the seed; `zipChannels` swapping two
    channels; Zhou–Fang not forced serpentine).
 
+   **Implemented, the CLI** (2026-11-28): `--kernel zhou-fang`
+   (`ZhouFang`, after `Ostromoukhov` in `allKernels`, so checks 2 and 6
+   run it: exact images stay exact, since the raise only moves a cut up
+   from between two levels). `resolve` rejects it with `--bayer`, over
+   levels and in cells, pointing to `--kernel ostromoukhov` for the hybrid
+   with weights by tone; allowed with `--palette` (its weights alone),
+   `--threshold`, `--levels`, `--machine`, `--serpentine` (accepted, as
+   for Ostromoukhov). `scansSerpentine` names the scan for both methods.
+   `check:cli`'s check 20: serpentine and its report, not Ostromoukhov's
+   result, the rejection (exit 1, the reason, no file), and a flat v at 3
+   levels = a flat 2v at 2, scaled, in gray and per channel. Three
+   mutations (no rejection, the report without the scan, `zhou-fang`
+   mapped to Ostromoukhov), each caught by the CLI specs and check 20.
+
 ## Docs to update at the end
 
 `docs/weights-by-tone/` (begun 2026-11-28 with `zhou-fang.md`, which

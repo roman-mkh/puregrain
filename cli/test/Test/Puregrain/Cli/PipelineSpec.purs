@@ -10,7 +10,7 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Ord (abs)
 import Data.Tuple (Tuple(..))
-import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, ditherImageWith, fixedKernel, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
+import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, ditherImageWith, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
 import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
@@ -116,6 +116,7 @@ libraryValue = case _ of
   ShiauFan -> fixedKernel shiauFan
   ShiauFan2 -> fixedKernel shiauFan2
   Ostromoukhov -> ostromoukhov
+  ZhouFang -> zhouFang
   NoDiffusion -> fixedKernel noDiffusion
 
 spec :: Spec Unit
@@ -254,6 +255,8 @@ spec = describe "Puregrain.Cli.Pipeline" do
       -- with every name mapped to one diffusion
       ditherImageBy (defaults # withDiffusion (diffusionOf Ostromoukhov)) (threshold 128.0) kernelProbe
         `shouldNotEqual` ditherImage floydSteinberg (threshold 128.0) kernelProbe
+      ditherImageBy (defaults # withDiffusion (diffusionOf ZhouFang)) (threshold 128.0) kernelProbe
+        `shouldNotEqual` ditherImageBy (defaults # withDiffusion ostromoukhov) (threshold 128.0) kernelProbe
 
     it "each palette name maps to the library's palette" do
       paletteOf BlackWhite `shouldEqual` blackWhite
@@ -282,10 +285,10 @@ spec = describe "Puregrain.Cli.Pipeline" do
         `shouldNotEqual` ditherImageWith gammaOff floydSteinberg q image
 
   describe "scansSerpentine (the report line's scan)" do
-    it "with --serpentine, and always with ostromoukhov, which scans so" do
+    it "with --serpentine, and always with ostromoukhov and zhou-fang, which scan so" do
       for_ allKernels \k -> do
         scansSerpentine { kernel: k, serpentine: true } `shouldEqual` true
-        scansSerpentine { kernel: k, serpentine: false } `shouldEqual` (k == Ostromoukhov)
+        scansSerpentine { kernel: k, serpentine: false } `shouldEqual` (k == Ostromoukhov || k == ZhouFang)
 
   describe "gammaOf" do
     -- A Gamma can't be compared directly; its light on a few values can.

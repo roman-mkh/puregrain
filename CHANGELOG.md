@@ -54,6 +54,11 @@ raises the minor version (0.1 → 0.2).
   diffusion, with every mode, machine screens included. It always scans
   serpentine, and the report line says so; `--serpentine` with it changes
   nothing and is accepted.
+- `--kernel zhou-fang`: Zhou and Fang's error diffusion with threshold
+  modulation, with every mode but `--bayer` (rejected: the Bayer map sets
+  the threshold already, so the noise would be ignored). With `--palette`,
+  its weights alone, as a palette has no threshold to raise. It always
+  scans serpentine, and the report line says so.
 
 ## 0.3.1 - 2026-11-23
 
