@@ -19,7 +19,7 @@ import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Prepare (backgroundHex, backgroundShows)
-import Puregrain.Web.Settings (Colors(..), KernelName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, screenSizeOf, serpentineAllowed)
+import Puregrain.Web.Settings (Colors(..), KernelName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, scansSerpentine, screenSizeOf, serpentineAllowed, serpentineFixed)
 import Puregrain.Web.State (Action(..), Load(..), Prepared, State, chooserRef, targetRef)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.View.Controls (cardMenu, fileButton, keysAfter, mainLink, note, segments, step, stepper, toggleSwitch)
@@ -205,10 +205,11 @@ methodStep s gammaIdle =
           ( map kernelOption kernelMenu.main
               <> [ kernelGroup texts.kernelsLikeFloydSteinberg kernelMenu.likeFloydSteinberg
                  , kernelGroup texts.kernelsLikeJarvisJudiceNinke kernelMenu.likeJarvisJudiceNinke
+                 , kernelGroup texts.kernelsWeightsByTone kernelMenu.weightsByTone
                  ]
           )
       ]
-  , toggleSwitch { label: texts.serpentine, checked: s.serpentine, disabled: not (serpentineAllowed s), toggle: SerpentineChosen }
+  , toggleSwitch { label: texts.serpentine, checked: scansSerpentine s, disabled: not (serpentineAllowed s) || serpentineFixed s, toggle: SerpentineChosen }
   , HH.div [ HP.class_ (H.ClassName "field") ]
       [ HH.span [ HP.id "bayer-label", HP.class_ (H.ClassName "label") ] [ HH.text texts.bayer ]
       , segments

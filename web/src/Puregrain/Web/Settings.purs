@@ -32,6 +32,8 @@ module Puregrain.Web.Settings
   , bayerAllowed
   , flatCells
   , serpentineAllowed
+  , serpentineFixed
+  , scansSerpentine
   , gammaActs
   , chooseTarget
   , chooseColors
@@ -68,6 +70,7 @@ data KernelName
   | Fan
   | ShiauFan
   | ShiauFan2
+  | Ostromoukhov
 
 derive instance Eq KernelName
 derive instance Generic KernelName _
@@ -150,21 +153,25 @@ initial = { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine
 -- | ROADMAP.md).
 allKernels :: Array KernelName
 allKernels =
-  [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2 ]
+  [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov ]
 
 -- | The kernel menu (the user's choice, 2026-11-15; ROADMAP.md, "Between
 -- | v2 and v3"): None and the three originals first, then the others in
 -- | two groups, by the original each derives from, as its sources say
--- | (docs/error-diffusion.md). Every kernel once.
+-- | (docs/error-diffusion.md), and the methods whose weights depend on
+-- | the pixel's tone, "Weights by tone" (v2.7, decision 38). Every kernel
+-- | once.
 kernelMenu
   :: { main :: Array KernelName
      , likeFloydSteinberg :: Array KernelName
      , likeJarvisJudiceNinke :: Array KernelName
+     , weightsByTone :: Array KernelName
      }
 kernelMenu =
   { main: [ NoDiffusion, FloydSteinberg, Atkinson, JarvisJudiceNinke ]
   , likeFloydSteinberg: [ SierraLite, Fan, ShiauFan, ShiauFan2 ]
   , likeJarvisJudiceNinke: [ Stucki, Burkes, Sierra3, Sierra2 ]
+  , weightsByTone: [ Ostromoukhov ]
   }
 
 allPalettes :: Array PaletteName
@@ -200,6 +207,7 @@ kernelId = case _ of
   Fan -> "fan"
   ShiauFan -> "shiau-fan"
   ShiauFan2 -> "shiau-fan-2"
+  Ostromoukhov -> "ostromoukhov"
 
 paletteId :: PaletteName -> String
 paletteId = case _ of
@@ -280,6 +288,20 @@ flatCells s = case s.colors of
 serpentineAllowed :: Settings -> Boolean
 serpentineAllowed s = s.kernel /= NoDiffusion && not (isOriginal s)
 
+-- | Whether the method decides the scan itself: Ostromoukhov always scans
+-- | serpentine (the library forces it). The page then shows the switch on
+-- | and disabled, and keeps the user's own choice for the other kernels
+-- | (decision 38).
+serpentineFixed :: Settings -> Boolean
+serpentineFixed s = s.kernel == Ostromoukhov
+
+-- | Whether the rows alternate in the result: serpentine chosen, or a
+-- | method that scans so, and only where scanning acts. What the switch
+-- | shows, and what the result's name and the download's say, as the
+-- | CLI's report line.
+scansSerpentine :: Settings -> Boolean
+scansSerpentine s = serpentineAllowed s && (s.serpentine || serpentineFixed s)
+
 -- | Whether the gamma can change the picture: where light is spread, by a
 -- | kernel passing the error on or a Bayer map placing dots, and in the
 -- | gray that "gray first" makes, all only once there are colors to
@@ -316,10 +338,12 @@ chooseKernel :: KernelName -> Settings -> Settings
 chooseKernel kernel s = fitSerpentine (withColors (s { kernel = kernel }))
 
 -- | Serpentine scanning on or off. Turning it on is ignored where it
--- | wouldn't act (`serpentineAllowed`), where the page disables its switch.
+-- | wouldn't act (`serpentineAllowed`), and any change while the method
+-- | decides the scan (`serpentineFixed`), where the page disables its
+-- | switch.
 chooseSerpentine :: Boolean -> Settings -> Settings
 chooseSerpentine on s =
-  if on && not (serpentineAllowed s) then s
+  if (on && not (serpentineAllowed s)) || serpentineFixed s then s
   else s { serpentine = on }
 
 -- | Serpentine scanning turned off where it no longer acts: after the

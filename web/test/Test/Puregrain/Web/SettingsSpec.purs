@@ -5,7 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, kernelMenu, machinePalettesOf, serpentineAllowed, toMessage)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, kernelMenu, machinePalettesOf, scansSerpentine, serpentineAllowed, serpentineFixed, toMessage)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -103,6 +103,22 @@ spec = describe "Puregrain.Web.Settings" do
       (chooseGray true on).serpentine `shouldEqual` true
       (chooseTarget (Machine C64HiresScreen) on).serpentine `shouldEqual` true
 
+    -- Ostromoukhov scans serpentine whatever the switch (decision 38):
+    -- the switch shows it on and can't change it, and the user's own
+    -- choice comes back with another kernel.
+    it "is always on with Ostromoukhov, which keeps the user's own choice for the other kernels" do
+      let ostro = chooseKernel Ostromoukhov withAtkinson
+      { fixed: serpentineFixed ostro, scans: scansSerpentine ostro, stored: ostro.serpentine }
+        `shouldEqual` { fixed: true, scans: true, stored: false }
+      (chooseSerpentine true ostro).serpentine `shouldEqual` false
+      scansSerpentine (chooseKernel Atkinson (chooseSerpentine true ostro)) `shouldEqual` false
+      let chosenFirst = chooseKernel Ostromoukhov (chooseSerpentine true withAtkinson)
+      (chooseSerpentine false chosenFirst).serpentine `shouldEqual` true
+      scansSerpentine (chooseKernel Atkinson chosenFirst) `shouldEqual` true
+      -- with the colors at none, nothing is dithered, nor scanned
+      scansSerpentine (chooseColors Original ostro) `shouldEqual` false
+      serpentineFixed withAtkinson `shouldEqual` false
+
   describe "a machine as the target" do
     let zx = chooseTarget (Machine ZxSpectrumScreen) initial
 
@@ -144,15 +160,16 @@ spec = describe "Puregrain.Web.Settings" do
     -- the CLI's. The menu shows the kernels in this order.
     it "names the kernels as the CLI does, in the CLI's order with none first" do
       map kernelId allKernels `shouldEqual`
-        [ "none", "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2" ]
+        [ "none", "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2", "ostromoukhov" ]
 
     -- The menu's structure (the user's choice, 2026-11-15), written out;
     -- and no kernel lost from it, or shown twice.
-    it "shows None and the three originals first, then the others grouped by the original they derive from" do
+    it "shows None and the three originals first, then the others grouped by the original they derive from, then the weights by tone" do
       map kernelId kernelMenu.main `shouldEqual` [ "none", "floyd-steinberg", "atkinson", "jjn" ]
       map kernelId kernelMenu.likeFloydSteinberg `shouldEqual` [ "sierra-lite", "fan", "shiau-fan", "shiau-fan-2" ]
       map kernelId kernelMenu.likeJarvisJudiceNinke `shouldEqual` [ "stucki", "burkes", "sierra-3", "sierra-2" ]
-      Array.sort (map kernelId (kernelMenu.main <> kernelMenu.likeFloydSteinberg <> kernelMenu.likeJarvisJudiceNinke))
+      map kernelId kernelMenu.weightsByTone `shouldEqual` [ "ostromoukhov" ]
+      Array.sort (map kernelId (kernelMenu.main <> kernelMenu.likeFloydSteinberg <> kernelMenu.likeJarvisJudiceNinke <> kernelMenu.weightsByTone))
         `shouldEqual` Array.sort (map kernelId allKernels)
 
     it "names the gammas as the CLI's --gamma does, off first" do

@@ -27,12 +27,14 @@ spec = describe "Puregrain.Web.Text" do
 
   it "names serpentine scanning after the kernel" do
     texts.describe (chooseSerpentine true (initial { colors = Levels 4, kernel = Atkinson })) `shouldEqual` "4 levels, Atkinson, serpentine"
+    -- Ostromoukhov scans so, switch or not
+    texts.describe (initial { colors = Levels 4, kernel = Ostromoukhov }) `shouldEqual` "4 levels, Ostromoukhov, serpentine"
     texts.describe (chooseGray true (chooseGamma GammaSrgb (chooseSerpentine true (chooseKernel FloydSteinberg (chooseBayer (Just 8) (chooseColors (Levels 4) initial))))))
       `shouldEqual` "4 levels, Floyd-Steinberg, serpentine, ordered dithering 8×8, gamma sRGB, gray first"
 
   it "names the lab's version, and the library's that powers it when the build gives it" do
-    texts.versions "0.2.1" `shouldEqual` [ "puregrain lab v2.6,", "powered by puregrain 0.2.1" ]
-    texts.versions "" `shouldEqual` [ "puregrain lab v2.6" ]
+    texts.versions "0.2.1" `shouldEqual` [ "puregrain lab v2.7,", "powered by puregrain 0.2.1" ]
+    texts.versions "" `shouldEqual` [ "puregrain lab v2.7" ]
 
   it "names the engine check's states for screen readers, and says each in a sentence" do
     map texts.engineName [ EngineChecking, EnginePassed, EngineFailed [ "x" ], EngineNotRun ]

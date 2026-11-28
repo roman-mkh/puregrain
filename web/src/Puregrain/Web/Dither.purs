@@ -7,7 +7,7 @@ module Puregrain.Web.Dither
   ( Pipeline(..)
   , pipelineFor
   , paramsOf
-  , kernelOf
+  , diffusionOf
   , paletteOf
   , zxModeOf
   , gammaOf
@@ -21,7 +21,7 @@ import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Partial.Unsafe (unsafeCrashWith)
-import Puregrain (DitherParams, Gamma, Kernel, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withGamma, withKernel, withScan, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zxSpectrum)
 import Puregrain.Cells (CellMode, CellQuantizer, nearestInCell, orderedInCell)
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName, MachinePaletteName(..), PaletteName(..), Settings, Target(..))
@@ -63,24 +63,27 @@ pipelineFor s grayPicture = case s.colors of
 paramsOf :: forall r. { kernel :: KernelName, gamma :: GammaName, serpentine :: Boolean | r } -> DitherParams
 paramsOf s =
   defaults
-    # withKernel (kernelOf s.kernel)
+    # withDiffusion (diffusionOf s.kernel)
     # withGamma (gammaOf s.gamma)
     # withScan (if s.serpentine then serpentine else raster)
 
-kernelOf :: KernelName -> Kernel
-kernelOf = case _ of
-  NoDiffusion -> noDiffusion
-  FloydSteinberg -> floydSteinberg
-  Atkinson -> atkinson
-  JarvisJudiceNinke -> jarvisJudiceNinke
-  Stucki -> stucki
-  Burkes -> burkes
-  Sierra3 -> sierra3
-  Sierra2 -> sierra2
-  SierraLite -> sierraLite
-  Fan -> fan
-  ShiauFan -> shiauFan
-  ShiauFan2 -> shiauFan2
+-- | The library's diffusion for a kernel's name, as the CLI's
+-- | `diffusionOf`: a kernel, or Ostromoukhov's weights by tone.
+diffusionOf :: KernelName -> Diffusion
+diffusionOf = case _ of
+  NoDiffusion -> fixedKernel noDiffusion
+  FloydSteinberg -> fixedKernel floydSteinberg
+  Atkinson -> fixedKernel atkinson
+  JarvisJudiceNinke -> fixedKernel jarvisJudiceNinke
+  Stucki -> fixedKernel stucki
+  Burkes -> fixedKernel burkes
+  Sierra3 -> fixedKernel sierra3
+  Sierra2 -> fixedKernel sierra2
+  SierraLite -> fixedKernel sierraLite
+  Fan -> fixedKernel fan
+  ShiauFan -> fixedKernel shiauFan
+  ShiauFan2 -> fixedKernel shiauFan2
+  Ostromoukhov -> ostromoukhov
 
 paletteOf :: PaletteName -> NonEmptyArray RGB
 paletteOf = case _ of

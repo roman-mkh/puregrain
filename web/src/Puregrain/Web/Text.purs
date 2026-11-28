@@ -9,7 +9,7 @@ import Data.String.Common (joinWith)
 import Puregrain.Web.Download (Format(..))
 import Puregrain.Web.Estimate (TimeLeft)
 import Puregrain.Web.Prepare (Placement, isCropped, isScaledDown, leavesBackground)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), screenSizeOf)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), scansSerpentine, screenSizeOf)
 import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..))
 
 texts
@@ -48,6 +48,7 @@ texts
      , palettesGroup :: String
      , kernelsLikeFloydSteinberg :: String
      , kernelsLikeJarvisJudiceNinke :: String
+     , kernelsWeightsByTone :: String
      , fewerLevels :: String
      , moreLevels :: String
      , method :: String
@@ -174,14 +175,14 @@ texts =
                     AnyScreen -> []
               )
             <> (if settings.kernel == NoDiffusion then [] else [ texts.kernelName settings.kernel ])
-            <> (if settings.serpentine then [ "serpentine" ] else [])
+            <> (if scansSerpentine settings then [ "serpentine" ] else [])
             <> maybe [] (\side -> [ "ordered dithering " <> texts.bayerSide side ]) settings.bayer
             <> (if settings.gamma == GammaOff then [] else [ "gamma " <> texts.gammaName settings.gamma ])
             <> (if settings.gray then [ "gray first" ] else [])
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.6" ] else [ "puregrain lab v2.6,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.7" ] else [ "puregrain lab v2.7,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -211,6 +212,7 @@ texts =
   -- The kernel menu's groups, by the original each kernel derives from.
   , kernelsLikeFloydSteinberg: "Like Floyd-Steinberg"
   , kernelsLikeJarvisJudiceNinke: "Like Jarvis-Judice-Ninke"
+  , kernelsWeightsByTone: "Weights by tone"
   , fewerLevels: "Fewer levels"
   , moreLevels: "More levels"
   , method: "Method"
@@ -302,6 +304,7 @@ texts =
       Fan -> "Fan"
       ShiauFan -> "Shiau-Fan"
       ShiauFan2 -> "Shiau-Fan 2"
+      Ostromoukhov -> "Ostromoukhov"
   , bayer: "Ordered dithering (Bayer map)"
   , bayerOff: "None"
   , bayerSide: \side -> show side <> "×" <> show side

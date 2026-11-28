@@ -188,6 +188,12 @@ users is a separate task, see TODO.md.)
     the user's own request, from the browser itself, and the README's
     "Privacy" says so: the site sees the request, and that it comes from
     puregrain lab.
+- **v2.7, weights by tone** (2026-11-28, on the branch `ostromoukhov`,
+  with the library's `ostromoukhov` and the CLI's `--kernel
+  ostromoukhov`; decision 38): Ostromoukhov's variable-coefficient error
+  diffusion, in a new group of the kernel's menu, "Weights by tone";
+  Zhou–Fang is to join it. `check:web` compares a run with the CLI's, and
+  the serpentine switch on and disabled.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -880,6 +886,31 @@ these decisions are phase 6's reference (the user).
       following each choice, in all three engines; the target is now
       chosen with `selectOption`, and the menus are found by their
       names.
+
+38. **Weights by tone** (2026-11-28, v2.7; the user's choices; the
+    library's design in `docs/ostromoukhov-spec.md` until the merge, then
+    `docs/weights-by-tone/`).
+    - **A group of its own in the kernel's menu, "Weights by tone"**,
+      after "Like Floyd-Steinberg" and "Like Jarvis-Judice-Ninke", with
+      "Ostromoukhov" (the user's idea, as "dynamic kernel"; the name over
+      "Variable weights", which doesn't say what they vary with). Zhou–Fang
+      is to join it as "Zhou-Fang".
+    - **The serpentine switch on and disabled** while Ostromoukhov is
+      chosen (the user's choice over off and disabled): the method always
+      scans serpentine, so the switch shows what happens and can't change
+      it (`Settings.serpentineFixed`); the result's name and the
+      download's say "serpentine" (`scansSerpentine`), as the CLI's
+      report line does. The setting keeps the user's own choice, which
+      comes back with another kernel; the worker's message carries it,
+      and the library forces the scan anyway.
+    - **v2.7** (the user's choice over v3, which stays the styled UI's).
+    - **Checked:** `RunSpec` against the CLI's path for 6 settings with
+      Ostromoukhov and 3 machine settings (its tone in the cells the share
+      along their two colors); `SettingsSpec` for the switch's rule;
+      `check:web` for a run, the download's name and the switch, in three
+      engines. Two deliberate breakages caught: Ostromoukhov mapped to
+      Floyd–Steinberg (`RunSpec`, `DitherSpec`), the switch showing the
+      stored choice (`check:web`).
 
 ## v1 in detail
 

@@ -16,7 +16,7 @@ import Data.String.Pattern (Pattern(..))
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Puregrain.Web.Prepare (Background, backgroundHex)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachinePaletteName(..), Settings, Target(..), kernelId, machineId, machinePaletteId, paletteId)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachinePaletteName(..), Settings, Target(..), kernelId, machineId, machinePaletteId, paletteId, scansSerpentine)
 import Web.HTML.HTMLElement (HTMLElement)
 
 -- | A pasted picture's name (v2.6): `pasted.png` for a picture from the
@@ -57,7 +57,7 @@ fileName name s prepared extension =
     MachineColors FullPalette -> []
     MachineColors p -> [ machinePaletteId p ]
   kernel = if s.kernel == NoDiffusion then [] else [ kernelId s.kernel ]
-  scan = if s.serpentine then [ "serpentine" ] else []
+  scan = if scansSerpentine s then [ "serpentine" ] else []
   bayer = maybe [] (\side -> [ "bayer" <> show side ]) s.bayer
   -- `gamma1.5`, like `levels4`, but sRGB's curve as `srgb` alone (the
   -- user's choice); nothing for off.

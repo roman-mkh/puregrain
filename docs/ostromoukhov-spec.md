@@ -875,6 +875,19 @@ the 23 CLI configurations compared with `master` byte for byte.
    configurations still byte-identical to `master`.
 3. **The lab:** the menu entry, the worker's message, the download name,
    `RunSpec` and `check:web` against the CLI.
+
+   **Implemented** (2026-11-28; lab v2.7, decision 38 in
+   `web/ROADMAP.md`): `KernelName`'s `Ostromoukhov` in the menu's new
+   group "Weights by tone"; `Web.Dither.diffusionOf`; the serpentine
+   switch on and disabled with it (the user's choice:
+   `serpentineFixed`, `scansSerpentine` for the switch, the result's name
+   and the download's; the setting keeps the user's own choice for the
+   other kernels); `web/README.md`, `web/ROADMAP.md`, `web/CLAUDE.md`.
+   Checked: the lab's suite (`RunSpec` with 6 settings and 3 machine
+   settings with Ostromoukhov, against the library's own functions; the
+   switch's rule), `check:web` (a run equal to the CLI's, its download's
+   name, the switch on and disabled, in three engines), two mutations
+   caught.
 4. **Measurements and docs:** the benchmark (a kernels-suite entry), and
    phase 0's run against `master` (`samples/bench/phase0.*`, 2026-11-28)
    as a dated section of `docs/benchmarks-dithering.md` (the user's

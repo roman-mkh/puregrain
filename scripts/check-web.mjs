@@ -66,6 +66,10 @@ const SETTINGS = [
   // kernel is chosen, as the CLI rejects --serpentine with none.
   { what: '4 levels, Floyd-Steinberg, serpentine', colors: 'levels', levels: '4', kernel: 'floyd-steinberg', serpentine: true,
     cli: ['--levels', '4', '--kernel', 'floyd-steinberg', '--serpentine'], name: 'levels4-floyd-steinberg-serpentine' },
+  // Ostromoukhov (decision 38): always serpentine, so its switch shows on
+  // and can't be changed, and the download's name says serpentine.
+  { what: '4 levels, Ostromoukhov', colors: 'levels', levels: '4', kernel: 'ostromoukhov', fixedScan: true,
+    cli: ['--levels', '4', '--kernel', 'ostromoukhov'], name: 'levels4-ostromoukhov-serpentine' },
 ];
 // The page's two switches, by their names.
 const GRAY_SWITCH = { name: 'Turn the picture gray first' };
@@ -687,6 +691,10 @@ const checksIn = async (engine, page) => {
     const serpentineFirst = s.serpentine ? await page.getByRole('switch', SERPENTINE_SWITCH).isDisabled() : true;
     if (s.kernel) await kernelMenu.selectOption(s.kernel);
     if (s.serpentine) await page.getByRole('switch', SERPENTINE_SWITCH).evaluate((toggle) => toggle.click());
+    // A method that scans serpentine itself: the switch on, and disabled.
+    const fixedScan = s.fixedScan
+      ? (await page.getByRole('switch', SERPENTINE_SWITCH).isChecked()) && (await page.getByRole('switch', SERPENTINE_SWITCH).isDisabled())
+      : true;
     if (s.bayer) await pick('bayer', s.bayer);
     if (s.gamma) await pick('gamma', s.gamma);
     if (s.gray) await page.getByRole('switch', GRAY_SWITCH).evaluate((toggle) => toggle.click());
@@ -694,9 +702,10 @@ const checksIn = async (engine, page) => {
     const expected = `${PICTURE}-${s.name}.png`;
     const file = await download(() => page.locator('.downloads button').first().click());
     const diff = differing(pixelsOf(file.bytes), pixelsOf(fs.readFileSync(`${out}/cli-${s.name}.png`)));
-    report(file.name === expected && diff === 0 && serpentineFirst,
+    report(file.name === expected && diff === 0 && serpentineFirst && fixedScan,
       `${engine}: ${s.what}: ${file.name}${file.name === expected ? '' : ` (not ${expected})`}, ${diff === 0 ? "the CLI's pixels" : `${diff} pixels differ from the CLI's`}` +
-      (s.serpentine ? `; its switch ${serpentineFirst ? 'disabled' : 'NOT disabled'} until a kernel` : ''));
+      (s.serpentine ? `; its switch ${serpentineFirst ? 'disabled' : 'NOT disabled'} until a kernel` : '') +
+      (s.fixedScan ? `; the serpentine switch ${fixedScan ? 'on and disabled' : 'NOT on and disabled'}` : ''));
     if (s.name === 'levels4-atkinson') {
       const original = pixelsOf(fs.readFileSync(`${out}/${PICTURE}.png`));
       const result = pixelsOf(fs.readFileSync(`${out}/cli-${s.name}.png`));
