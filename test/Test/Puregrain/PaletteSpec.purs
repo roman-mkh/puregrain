@@ -4,7 +4,8 @@ import Prelude
 
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
-import Data.Foldable (minimumBy)
+import Data.Array as Array
+import Data.Foldable (for_, minimumBy)
 import Data.Maybe (Maybe(..), isJust, isNothing)
 import Test.QuickCheck ((===))
 import Test.Spec (Spec, describe, it)
@@ -12,12 +13,13 @@ import Test.Spec.Assertions (fail, shouldEqual)
 import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Dither (ditherImage)
+import Puregrain.Gamma (gammaOff)
 import Puregrain.Palette (compilePalette, compilePaletteFromArray, distance2, nearestColor, nearestColorFast, paletteColors)
 import Puregrain.Palette.Presets (websafe216)
 import Puregrain.Pixel (RGB(..))
 import Puregrain.Quantize (nearestLevel, perChannel)
 import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestPalette(..), TestPaletteImage(..), TestRGB(..), TestRGBImage(..))
-import Test.Puregrain.Util (neutral, nonNeutralCount, websafeSteps)
+import Test.Puregrain.Util (curves, neutral, nonNeutralCount, toneAt, websafeSteps)
 
 black :: RGB
 black = RGB { r: 0.0, g: 0.0, b: 0.0 }
@@ -106,3 +108,15 @@ spec = describe "Puregrain.Palette" do
     it "a neutral image stays exactly neutral under websafe216, for any kernel" do
       quickCheck \(TestKernel kernel) (TestImage gray) ->
         nonNeutralCount (ditherImage kernel (nearestColor websafe216) (map (map neutral) gray)) === 0
+
+  describe "tone" do
+    -- A palette's colors have no order, so there are no two levels for a
+    -- value to lie between; it decides on the whole pixel, so the whole
+    -- pixel gets one tone: the mean of its channels, in each. (Per channel,
+    -- with bw, the error's growing color part leaked into the gray part
+    -- that decides: long runs of black and white, 2026-11-29.)
+    it "nearestColor's is the pixel's mean in every channel, under every gamma" do
+      for_ (Array.cons gammaOff (map _.gamma curves)) \gamma ->
+        quickCheck \(TestPalette palette) (TestRGB p@(RGB c)) ->
+          let m = (c.r + c.g + c.b) / 3.0
+          in toneAt gamma (nearestColor palette) p === RGB { r: m, g: m, b: m }

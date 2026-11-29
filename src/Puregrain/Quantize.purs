@@ -35,9 +35,9 @@ import Data.Tuple (Tuple(..), fst)
 import Partial.Unsafe (unsafePartial)
 import Puregrain.Internal.Gamma (Gamma, conversionFor, isOff, noConversion, toLightValue)
 import Puregrain.Internal.Quantize (Context, Quantize) as Exports
-import Puregrain.Internal.Quantize (Context, Quantize(..), quantizerFor)
+import Puregrain.Internal.Quantize (Context, Quantize(..), compileQuantize, ignoresRaise, levelsAndCutsInLight, levelsInLight, plainTone, raisedBetween, toneBetween)
 import Puregrain.Internal.Util (safeRange)
-import Puregrain.Pixel (class ColorChannels, class MapChannels, mapChannels)
+import Puregrain.Pixel (class ColorChannels, class MapChannels, mapChannels, zipChannels)
 
 -- | A quantizer that ignores the pixel's position, the common case.
 -- |
@@ -55,8 +55,11 @@ import Puregrain.Pixel (class ColorChannels, class MapChannels, mapChannels)
 -- | quantizer built with `quantizeInLight` needs none.
 quantize :: forall a. (a -> a) -> Quantize a
 quantize f = Quantize \conversion ->
-  if isOff conversion.gamma then \_ -> f
-  else \_ x -> conversion.toLight (f (conversion.fromLight x))
+  let
+    q = if isOff conversion.gamma then \_ -> f
+      else \_ x -> conversion.toLight (f (conversion.fromLight x))
+  in
+    { quantize: q, quantizeRaised: ignoresRaise q, tone: plainTone }
 
 -- | A quantizer that also gets the pixel's position: ordered or noise
 -- | dithering, say, or a lookup in per-pixel data such as a mask.
@@ -74,8 +77,11 @@ quantize f = Quantize \conversion ->
 -- | still sees stored values, at two conversions per pixel.
 quantizeWith :: forall a. (Context -> a -> a) -> Quantize a
 quantizeWith f = Quantize \conversion ->
-  if isOff conversion.gamma then f
-  else \context x -> conversion.toLight (f context (conversion.fromLight x))
+  let
+    q = if isOff conversion.gamma then f
+      else \context x -> conversion.toLight (f context (conversion.fromLight x))
+  in
+    { quantize: q, quantizeRaised: ignoresRaise q, tone: plainTone }
 
 -- | A quantizer that works in light, the way the ready-made ones are built.
 -- |
@@ -101,7 +107,9 @@ quantizeWith f = Quantize \conversion ->
 -- |   in \_ v -> if v < lo then 0.0 else if v < hi then gray else 255.0
 -- | ```
 quantizeInLight :: forall a. (Gamma -> Context -> a -> a) -> Quantize a
-quantizeInLight f = Quantize \conversion -> f conversion.gamma
+quantizeInLight f = Quantize \conversion ->
+  let q = f conversion.gamma
+  in { quantize: q, quantizeRaised: ignoresRaise q, tone: plainTone }
 
 -- | Runs a quantizer.
 -- |
@@ -113,7 +121,7 @@ quantizeInLight f = Quantize \conversion -> f conversion.gamma
 -- | once and keep the result, `let q = runQuantize quantizer`, then call
 -- | `q` for each pixel: some quantizers prepare things first.
 runQuantize :: forall a. Quantize a -> Context -> a -> a
-runQuantize = quantizerFor noConversion
+runQuantize q = (compileQuantize noConversion q).quantize
 
 -- | Runs a quantizer as `ditherImageWith` does with a gamma, for a stored
 -- | value.
@@ -131,7 +139,7 @@ runQuantizeWith :: forall a. ColorChannels a => Gamma -> Quantize a -> Context -
 runQuantizeWith gamma q =
   let
     conversion = conversionFor gamma
-    quantizer = quantizerFor conversion q
+    quantizer = (compileQuantize conversion q).quantize
   in
     \context value -> conversion.fromLight (quantizer context (conversion.toLight value))
 
@@ -157,7 +165,10 @@ perChannel (Quantize q) = Quantize \conversion ->
     -- conversion of single values
     channel = q (conversionFor conversion.gamma)
   in
-    \context -> mapChannels (channel context)
+    { quantize: \context -> mapChannels (channel.quantize context)
+    , quantizeRaised: \context -> zipChannels (channel.quantizeRaised context)
+    , tone: \context -> mapChannels (channel.tone context)
+    }
 
 -- | The classic 1-bit quantizer: 0 (black) below the threshold, 255
 -- | (white) at or above it.
@@ -169,11 +180,15 @@ perChannel (Quantize q) = Quantize \conversion ->
 -- | With a gamma (`ditherImageWith`), the cut stays at the stored value:
 -- | it's converted to light once, so a gray below it still goes to black.
 threshold :: Number -> Quantize Number
-threshold t = quantizeInLight \gamma ->
+threshold t = Quantize \conversion ->
   let
-    cut = toLightValue gamma t
+    cut = toLightValue conversion.gamma t
   in
-    \_ x -> if x < cut then 0.0 else 255.0
+    { quantize: \_ x -> if x < cut then 0.0 else 255.0
+    -- the cut raised by a fraction of the interval from 0 to 255
+    , quantizeRaised: \_ raise x -> if x < cut + raise * 255.0 then 0.0 else 255.0
+    , tone: plainTone
+    }
 
 -- | Snaps a value to the nearest of the given levels: the one-channel
 -- | sibling of `Puregrain.Palette.nearestColor`.
@@ -206,13 +221,25 @@ threshold t = quantizeInLight \gamma ->
 -- of a plain threshold (docs/benchmarks-dithering.md). Benchmark again
 -- before changing it.
 nearestLevel :: NonEmptyArray Number -> Quantize Number
-nearestLevel levels = quantizeInLight \gamma ->
-  if isOff gamma then \_ x -> fst (NEA.foldl1 closer (map (\l -> Tuple l (abs (x - l))) levels))
-  else
-    let
-      nearest = nearestInLight gamma levels
-    in
-      \_ x -> nearest x
+nearestLevel levels = Quantize \conversion ->
+  let
+    gamma = conversion.gamma
+  in
+    { quantize:
+        if isOff gamma then \_ x -> fst (NEA.foldl1 closer (map (\l -> Tuple l (abs (x - l))) levels))
+        else
+          let
+            nearest = nearestInLight gamma levels
+          in
+            \_ x -> nearest x
+    , quantizeRaised:
+        let
+          { levels: sorted, cuts } = levelsAndCutsInLight gamma levels
+          raised = raisedBetween sorted cuts
+        in
+          \_ raise x -> raised raise x
+    , tone: let between = toneBetween (levelsInLight gamma levels) in \_ x -> between x
+    }
   where
   closer t1@(Tuple _ d1) t2@(Tuple _ d2) = if d1 <= d2 then t1 else t2
 

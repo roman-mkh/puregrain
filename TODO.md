@@ -16,6 +16,11 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 - [ ] **RGB arithmetic:** `--levels 6` takes ×2.3 of a gray threshold, and even `--palette bw` ×1.9. Look at
       how `RGB` values are added and scaled per pixel (each operation allocates a new record).
 - [ ] **Palette search** (`nearestColorFast`): websafe216 takes ×2.1–2.3 of `--levels 6`, for the same output.
+      And its time switches between two speeds from one process to the next (at 1024² about 7.5 s or 10.5 s),
+      seen in five runs since 2026-11-15, probably V8 compiling the search two ways; on the branch
+      `ostromoukhov` (2026-11-28) more runs landed on the slow one, with no work added per pixel
+      (docs/benchmarks-dithering.md). A focused run would show the odds per build: `--suite modes --sizes 512
+      --runs 15` with both builds; worth it before optimizing the search, whose gains the two speeds would hide.
 - [ ] **ST-based diffusion:** a ring buffer in mutable arrays instead of the `Fifo` queues. It needs one
       `runST` per row or per image, a different shape from the `Fifo` class (see CLAUDE.md, "`ST` doesn't fit
       the `Fifo` abstraction"). First check, 2026-10-10 (single runs): the test reference
@@ -116,12 +121,9 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 - [ ] **White-noise (random) dithering:** thresholds from a seeded hash of the pixel's position, a `Quantize`
       over `Context` with no state, combinable with any kernel like `Puregrain.Ordered`. Needs a seed (closed
       over by the quantizer, or in `Context`) and a deterministic hash. Blue noise is already covered: a
-      blue-noise mask is a custom threshold map (`Puregrain.Ordered.compileThresholdMap`).
-- [ ] **Ostromoukhov's variable error diffusion:** the kernel's weights depend on the pixel's input value.
-      The step uses fixed weights per kernel today, so this needs per-pixel weights in `Puregrain.Internal.Step`.
-      It scans serpentine (Wikipedia, "Error diffusion"): with `DitherParams` it would be a method of its own,
-      `withOstromoukhov`, that always scans so, the rule applied where the drivers read the settings
-      (`compileParams`; CLAUDE.md, "`DitherParams`").
+      blue-noise mask is a custom threshold map (`Puregrain.Ordered.compileThresholdMap`). The hash exists
+      since 2026-11-28, for Zhou–Fang's threshold (`Puregrain.Internal.Noise`, 0 to 127 with a fixed seed; a
+      seed of the user's would be new).
 - [ ] **Riemersma dithering** (an idea): the error travels along a Hilbert curve, a path that fills the image
       in nested U-shapes, and each pixel gets the last ~16 visited pixels' errors with exponentially falling
       weights. Not a kernel, but a different traversal: the whole image in memory (no streaming or stepper),
@@ -190,6 +192,16 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       (`Puregrain.Web.Settings`, `.Dither`, `.Run`: settings to library values to rows of RGBA bytes); moved
       to a shared place, the lab and the API stay alike by construction. Once the CLI is on npm, the web UI can
       show its settings as the CLI's command, with Copy (web/ROADMAP.md, decision 31).
+
+      After it (ideas, the user, 2026-11-29):
+      - **A JavaScript and TypeScript example** of the API in an online playground (CodePen, JSFiddle or
+        another that loads npm packages), linked from the README: a picture in, dithered out, a setting or
+        two to change.
+      - **A web component** (`<puregrain-dither>`, say) on top of the API: a picture dithered in the page by
+        a tag and its attributes, with a very well-thought-out interface (which attributes, events, how a
+        picture gets in, the work in a worker), documentation and examples in a playground.
+      - **An Elm example on Ellie:** Elm calls JavaScript only through ports or custom elements, so the web
+        component is probably its way in.
 - [ ] **Quality metrics** (PSNR/SSIM) to compare the algorithms.
 - [ ] **The eight kernels of 0.2.1, measured and compared** (2026-11-05): their times, so far only expected from
       their neighbour counts (the benchmark's kernels suite has Floyd–Steinberg, Atkinson and JJN), and their

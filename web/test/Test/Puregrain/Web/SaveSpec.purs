@@ -59,6 +59,11 @@ spec = describe "Puregrain.Web.Save" do
         `shouldEqual` "photo-levels4-atkinson-serpentine-bayer8.png"
       fileName "photo.jpg" (chooseSerpentine true (chooseKernel FloydSteinberg (chooseTarget (Machine ZxSpectrumScreen) initial))) asIs "scr"
         `shouldEqual` "photo-zx-spectrum-floyd-steinberg-serpentine.scr"
+      -- Ostromoukhov scans so, switch or not
+      fileName "photo.jpg" (initial { colors = Levels 4, kernel = Ostromoukhov }) asIs "png"
+        `shouldEqual` "photo-levels4-ostromoukhov-serpentine.png"
+      fileName "photo.jpg" (initial { colors = Levels 4, kernel = ZhouFang }) asIs "png"
+        `shouldEqual` "photo-levels4-zhou-fang-serpentine.png"
 
     it "leaves out the settings at none" do
       fileName "photo.jpg" (initial { colors = Threshold 128 }) asIs "png" `shouldEqual` "photo-threshold128.png"

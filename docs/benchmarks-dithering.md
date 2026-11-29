@@ -100,8 +100,10 @@ samples/output-master`) and give `--builds samples/output-master,output`
   - **Modes:** five quantizer modes, all with Floyd–Steinberg. RGB uses
     `--levels 6` so it compares directly with `--palette websafe216`: the
     two produce byte-identical output.
-  - **Kernels:** the three kernels, all on the default `--threshold 128`
-    with the gray composite.
+  - **Kernels:** Floyd–Steinberg, Atkinson and JJN, and since 2026-11-28
+    Ostromoukhov, and since 2026-11-29 Zhou–Fang (both always scan
+    serpentine), all on the default
+    `--threshold 128` with the gray composite.
   - **Ordered** (since 2026-10-04): `--bayer 8` on the gray composite,
     without diffusion (`--kernel none`) and with Floyd–Steinberg, against
     Floyd–Steinberg with `--threshold 128`.
@@ -1122,3 +1124,163 @@ as with the old (2.1 s on 2026-11-15, 2.0 s on 2026-10-10).
 - **Differences below 5%** between two builds would need more runs of fewer
   configurations, for example `--suite kernels --sizes 1024 --runs 15`:
   worth it only for a change that aims at a few percent.
+
+---
+
+## 2026-11-28 — Weights as pixels, and Ostromoukhov's cost
+
+Three runs, on the branch `ostromoukhov`. The first, phase 0 of that work
+(weights became pixels, given by a function of the tone; the quantizer
+got a tone), against `master`'s build, all three default suites. Then,
+after phases 1 to 3 (Ostromoukhov's variable-coefficient error diffusion,
+`--kernel ostromoukhov`; the step asks the quantizer for the tone only
+when the weights need it), its cost in the kernels suite, and the quantizer
+modes against `master` again, since every kernel's step now checks whether
+it needs the tone.
+
+**Environment:**
+
+- Date: 2026-11-28; the first run at commit 1282b04 plus phase 0's
+  uncommitted code (then committed as 4fe6993), the other two at 71a624e,
+  plus the uncommitted kernels suite in `scripts/benchmark.mjs` and docs;
+  `master`'s build from fb1fe5f in a git worktree, linked as
+  `samples/output-master`
+- CPU: Intel(R) Core(TM) Ultra 9 185H (11 logical cores); memory: 26 to 35 GiB
+- Power: mains (AC)
+- OS: Linux 6.8.0-1073-azure (the first run), 6.8.0-1074-azure (the
+  others, after a restart)
+- Node v22.23.5; purs 0.15.17; spago 1.0.4
+- 5 runs per configuration, interleaved; median reported; against `master`,
+  each configuration with both builds back to back, the order alternating
+  by round
+
+### Results
+
+**Phase 0 against `master`** (all three suites; the median of each round's
+back-to-back pair, branch ÷ master):
+
+| Size | Median over the 9 configurations | The steadiest configurations |
+| --- | ---: | --- |
+| 1024² | ×0.98 | Floyd-Steinberg ×1.02, levels 4 ×1.00, Atkinson ×0.98, JJN ×1.02, the Bayer hybrid ×0.98 |
+| 512² | ×1.03 | ×0.97 to ×1.06 |
+| 256² | ×1.08 | Floyd-Steinberg ×1.21, JJN ×1.17 |
+
+**Ostromoukhov's cost** (the kernels suite, this branch; median ms):
+
+| Side N | floyd-steinberg | atkinson | jjn | ostromoukhov | atkinson ÷ FS | jjn ÷ FS | ostromoukhov ÷ FS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 33.0 | 26.8 | 42.6 | 41.1 | ×0.81 | ×1.29 | ×1.25 |
+| 128 | 53.1 | 53.1 | 70.7 | 63.3 | ×1.00 | ×1.33 | ×1.19 |
+| 256 | 117 | 158 | 235 | 141 | ×1.35 | ×2.02 | ×1.21 |
+| 512 | 449 | 669 | 921 | 552 | ×1.49 | ×2.05 | ×1.23 |
+| 1024 | 2,041 | 2,842 | 4,806 | 2,287 | ×1.39 | ×2.35 | ×1.12 |
+| per doubling, 256²→1024² | ×4.18 | ×4.24 | ×4.52 | ×4.03 |  |  |  |
+
+Run-to-run spread from 256² up: median 18%; slowest run by round 1 / 1 /
+4 / 3 / 3, no round standing out.
+
+**The quantizer modes against `master`, after phases 1 to 3** (the median of
+each round's pair, branch ÷ master):
+
+| Configuration | 256² | 512² | 1024² |
+| ---: | ---: | ---: | ---: |
+| Floyd-Steinberg, threshold 128 | ×1.00 | ×1.02 | ×1.03 |
+| Floyd-Steinberg, levels 4 (gray) | ×1.02 | ×0.98 | ×1.03 |
+| Floyd-Steinberg, levels 6 (RGB) | ×1.08 | ×0.96 | ×0.85 |
+| Floyd-Steinberg, websafe216 | ×1.33 | ×1.34 | ×1.42 |
+| Floyd-Steinberg, bw | ×1.01 | ×0.98 | ×0.95 |
+
+In `master`'s runs, round 4 was the slowest for 8 of 15 configurations
+from 256² up, likely an outside disturbance; the medians and the pairs'
+medians absorb one round.
+
+### Analysis
+
+**Weights as pixels cost nothing measurable per pixel.** At 1024² the
+steady configurations are within 2% of `master` after phase 0, and within
+3% after phases 1 to 3, when every kernel's step also checks whether it
+needs the tone: within what one build varies by between two runs (about
+5%, 2026-11-23). At 256², phase 0's run showed about 20 ms more in
+several configurations, about as much at 512² and 1024² in absolute terms:
+a cost per run, not per pixel, probably V8 taking longer to optimize the
+step's new calls; the serpentine comparison on 2026-11-23 showed the same
+at 256². The later run doesn't show it (×1.00 to ×1.08 at 256²).
+
+**Ostromoukhov takes ×1.12 to ×1.23 of Floyd–Steinberg's time** from 256²
+up, about 0.24 µs more per pixel at 1024² (2.18 against 1.95 µs). It sends
+the error to three neighbours, one fewer, but looks its weights up by the
+tone for each of them, through the quantizer's tone, every pixel. Cheaper
+than Atkinson (×1.35 to ×1.49) and JJN (×2.0 to ×2.35). Its time grows
+with the pixel count, ×4.03 per doubling.
+
+**websafe216's two speeds again, leaning to the slow one on this branch.**
+Both builds took either about 7.3 s or about 10.5 s at 1024², and 1.5 or
+2.3 s at 512², from one process to the next; this branch's runs landed on
+the slow speed more often (at 1024² three of five against one, at 512²
+all five against two, at 256² four against two), as at 512² in phase 0's run
+(four against none). The other configurations, `levels 6` (RGB) included,
+which makes the same picture, don't lean that way (×0.85 to ×1.08). So it
+looks like the odds of V8's two compilations of the palette search shifted
+with the code around it, not like work added per pixel, which would show at
+one speed too; five runs can't say more.
+
+### Next steps
+
+- **websafe216's two speeds** have now shown in five runs, and lean this
+  way since phase 0: worth the look the large-image suite was to give them
+  ([TODO.md](../TODO.md)), with more runs of fewer configurations, for
+  example `--suite modes --sizes 512 --runs 15` with both builds.
+
+---
+
+## 2026-11-29 — Zhou–Fang's cost
+
+The kernels suite with Zhou–Fang's error diffusion with threshold
+modulation (`--kernel zhou-fang`), which joined it in this run: Ostromoukhov's
+three neighbours with weights of its own by tone, and a threshold raised
+per pixel by a hash of the position times a strength by tone.
+
+**Environment:**
+
+- Date: 2026-11-29; commit 2755cc9 (branch `ostromoukhov`), plus zhou-fang added to the kernels suite in `scripts/benchmark.mjs`
+- CPU: Intel(R) Core(TM) Ultra 9 185H (11 logical cores); memory: 27 GiB
+- Power: mains (AC)
+- OS: Linux 6.8.0-1074-azure (x64)
+- Node v22.23.5; purs 0.15.17; spago 1.0.4
+- 5 runs per configuration, interleaved; median reported
+
+### Results
+
+**Kernels** (threshold 128, gray; median ms):
+
+| Side N | floyd-steinberg | atkinson | jjn | ostromoukhov | zhou-fang | atkinson ÷ FS | jjn ÷ FS | ostromoukhov ÷ FS | zhou-fang ÷ FS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 23.4 | 25.2 | 32.8 | 27.0 | 30.7 | ×1.08 | ×1.40 | ×1.15 | ×1.31 |
+| 128 | 46.2 | 57.3 | 78.7 | 61.6 | 63.8 | ×1.24 | ×1.70 | ×1.33 | ×1.38 |
+| 256 | 124 | 175 | 277 | 154 | 166 | ×1.41 | ×2.23 | ×1.24 | ×1.34 |
+| 512 | 498 | 698 | 1,161 | 554 | 618 | ×1.40 | ×2.33 | ×1.11 | ×1.24 |
+| 1024 | 2,108 | 3,148 | 5,348 | 2,499 | 2,647 | ×1.49 | ×2.54 | ×1.19 | ×1.26 |
+| per doubling, 256²→1024² | ×4.13 | ×4.24 | ×4.40 | ×4.03 | ×4.00 |  |  |  |  |
+
+**Run-to-run spread** ((max − min) ÷ median): median 20% for sizes 256²
+to 1024² (largest 60%, Atkinson at 1024²). **Slowest run by round**
+(256² to 1024², rounds 1–5): 1 / 2 / 4 / 4 / 4: no round stands out.
+
+### Analysis
+
+**Zhou–Fang takes ×1.24 to ×1.34 of Floyd–Steinberg's time** from 256²
+up, and ×1.06 to ×1.12 of Ostromoukhov's, whose diffusion it shares: at
+1024², about 0.14 µs more per pixel (2.52 against 2.38 µs), the hash of
+the position, the strength looked up by the tone, and the raised
+decision. Still cheaper than Atkinson (×1.40 to ×1.49) and JJN (×2.2 to
+×2.5); its time grows with the pixel count, ×4.00 per doubling.
+
+**The other kernels ran about 5% slower than on 2026-11-28** (Floyd–Steinberg
+2,108 against 2,041 ms at 1024², Ostromoukhov 2,499 against 2,287):
+within what two runs of the same build differ by. The step's code for
+them is unchanged since then (the raise is a separate path, taken only
+when a method has one); compare the ratios within a run.
+
+### Next steps
+
+- Nothing to do about Zhou–Fang's cost.

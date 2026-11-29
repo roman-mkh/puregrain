@@ -66,6 +66,15 @@ const SETTINGS = [
   // kernel is chosen, as the CLI rejects --serpentine with none.
   { what: '4 levels, Floyd-Steinberg, serpentine', colors: 'levels', levels: '4', kernel: 'floyd-steinberg', serpentine: true,
     cli: ['--levels', '4', '--kernel', 'floyd-steinberg', '--serpentine'], name: 'levels4-floyd-steinberg-serpentine' },
+  // Ostromoukhov (decision 38): always serpentine, so its switch shows on
+  // and can't be changed, and the download's name says serpentine.
+  { what: '4 levels, Ostromoukhov', colors: 'levels', levels: '4', kernel: 'ostromoukhov', fixedScan: true,
+    cli: ['--levels', '4', '--kernel', 'ostromoukhov'], name: 'levels4-ostromoukhov-serpentine' },
+  // Zhou-Fang (decision 39): always serpentine, and never with a Bayer map,
+  // as the CLI rejects --bayer with it: chosen after a map, it turns the
+  // map off, and the map's segments are disabled, with a note saying why.
+  { what: '4 levels, Bayer 4, then Zhou-Fang', colors: 'levels', levels: '4', bayerFirst: '4', kernel: 'zhou-fang', fixedScan: true,
+    cli: ['--levels', '4', '--kernel', 'zhou-fang'], name: 'levels4-zhou-fang-serpentine' },
 ];
 // The page's two switches, by their names.
 const GRAY_SWITCH = { name: 'Turn the picture gray first' };
@@ -685,8 +694,20 @@ const checksIn = async (engine, page) => {
     if (s.levels) await page.locator('.stepper input[type=number]').fill(s.levels);
     // With colors but no kernel yet, serpentine scanning can't act.
     const serpentineFirst = s.serpentine ? await page.getByRole('switch', SERPENTINE_SWITCH).isDisabled() : true;
+    if (s.bayerFirst) await pick('bayer', s.bayerFirst);
     if (s.kernel) await kernelMenu.selectOption(s.kernel);
+    // A kernel that a Bayer map doesn't go with: the map off, its segments
+    // disabled, and the note.
+    const bayerOff = s.bayerFirst
+      ? (await page.locator('input[name="bayer"][value="none"]').isChecked())
+        && (await page.locator(`input[name="bayer"][value="${s.bayerFirst}"]`).isDisabled())
+        && (await page.getByText('Zhou-Fang sets its own threshold').isVisible())
+      : true;
     if (s.serpentine) await page.getByRole('switch', SERPENTINE_SWITCH).evaluate((toggle) => toggle.click());
+    // A method that scans serpentine itself: the switch on, and disabled.
+    const fixedScan = s.fixedScan
+      ? (await page.getByRole('switch', SERPENTINE_SWITCH).isChecked()) && (await page.getByRole('switch', SERPENTINE_SWITCH).isDisabled())
+      : true;
     if (s.bayer) await pick('bayer', s.bayer);
     if (s.gamma) await pick('gamma', s.gamma);
     if (s.gray) await page.getByRole('switch', GRAY_SWITCH).evaluate((toggle) => toggle.click());
@@ -694,9 +715,11 @@ const checksIn = async (engine, page) => {
     const expected = `${PICTURE}-${s.name}.png`;
     const file = await download(() => page.locator('.downloads button').first().click());
     const diff = differing(pixelsOf(file.bytes), pixelsOf(fs.readFileSync(`${out}/cli-${s.name}.png`)));
-    report(file.name === expected && diff === 0 && serpentineFirst,
+    report(file.name === expected && diff === 0 && serpentineFirst && fixedScan && bayerOff,
       `${engine}: ${s.what}: ${file.name}${file.name === expected ? '' : ` (not ${expected})`}, ${diff === 0 ? "the CLI's pixels" : `${diff} pixels differ from the CLI's`}` +
-      (s.serpentine ? `; its switch ${serpentineFirst ? 'disabled' : 'NOT disabled'} until a kernel` : ''));
+      (s.serpentine ? `; its switch ${serpentineFirst ? 'disabled' : 'NOT disabled'} until a kernel` : '') +
+      (s.fixedScan ? `; the serpentine switch ${fixedScan ? 'on and disabled' : 'NOT on and disabled'}` : '') +
+      (s.bayerFirst ? `; the Bayer map ${bayerOff ? 'off, disabled, with the note' : 'NOT off, disabled, with the note'}` : ''));
     if (s.name === 'levels4-atkinson') {
       const original = pixelsOf(fs.readFileSync(`${out}/${PICTURE}.png`));
       const result = pixelsOf(fs.readFileSync(`${out}/cli-${s.name}.png`));

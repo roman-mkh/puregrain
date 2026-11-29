@@ -40,7 +40,7 @@
 -- | with the rows dithered in light.
 module Puregrain.Cells
   ( CellSize
-  , CellPalette
+  , module Exports
   , singleColor
   , colorPair
   , cellColors
@@ -81,24 +81,13 @@ import Puregrain.Kernel (Kernel)
 import Puregrain.Ordered (ThresholdMap, thresholdAt)
 import Puregrain.Palette (distance2)
 import Puregrain.Pixel (RGB(..))
-import Puregrain.Internal.Quantize (Quantizer)
+import Puregrain.Internal.Quantize (CompiledQuantize, ignoresRaise)
+import Puregrain.Internal.Cells (CellPalette) as Exports
+import Puregrain.Internal.Cells (CellPalette(..), cellTone, raisedInCell)
 
 -- | The size of a cell in pixels, for `CellMode`. A width or height below
 -- | 1 counts as 1.
 type CellSize = { width :: Int, height :: Int }
-
--- | The colors one cell may use: one color, or two that dithering mixes.
--- | Build it with `singleColor` or `colorPair`. The order of two colors
--- | doesn't change which cells choose them, nor what `nearestInCell`
--- | gives; with `orderedInCell` it sets the pattern's direction.
-newtype CellPalette = CellPalette
-  { first :: RGB
-  , second :: RGB
-  -- Precomputed for the score: second − first, and its squared length
-  -- (0 for a single color).
-  , direction :: { r :: Number, g :: Number, b :: Number }
-  , length2 :: Number
-  }
 
 -- | A cell palette of one color.
 singleColor :: RGB -> CellPalette
@@ -258,7 +247,7 @@ ditherCellsWith gamma kernel = ditherCellsBy (defaults # withKernel kernel # wit
 ditherCellsVia
   :: forall c
    . Conversion RGB
-  -> CompiledParams
+  -> CompiledParams RGB
   -> CellQuantizer
   -> CellMode c
   -> Array (Array RGB)
@@ -338,7 +327,7 @@ ditherBandsWith gamma kernel = ditherBandsBy (defaults # withKernel kernel # wit
 ditherBandsVia
   :: forall c
    . Conversion RGB
-  -> CompiledParams
+  -> CompiledParams RGB
   -> CellQuantizer
   -> CellMode c
   -> LL.List (Array RGB)
@@ -366,14 +355,14 @@ ditherBandsVia conversion compiled rule mode input = go (initState setup.compile
 -- | least 1 × 1), and each candidate with its palette.
 type Setup c =
   { conversion :: Conversion RGB
-  , compiled :: CompiledParams
+  , compiled :: CompiledParams RGB
   , rule :: CellQuantizer
   , cellWidth :: Int
   , cellHeight :: Int
   , candidates :: NonEmptyArray (Tuple c CellPalette)
   }
 
-bandSetup :: forall c. Conversion RGB -> CompiledParams -> CellQuantizer -> CellMode c -> Setup c
+bandSetup :: forall c. Conversion RGB -> CompiledParams RGB -> CellQuantizer -> CellMode c -> Setup c
 bandSetup conversion compiled rule mode =
   { conversion
   , compiled
@@ -420,19 +409,32 @@ bandCells setup rows = map (\cx -> bestCandidate setup.candidates (cellPixels cx
 -- | light: `nearestInCell` compares on stored values, bringing each pixel
 -- | back (table first) and taking the chosen color to light; `orderedInCell`
 -- | measures between the cell's colors taken to light, once per band.
-bandQuantize :: Conversion RGB -> CellQuantizer -> Int -> Array CellPalette -> Quantizer RGB
+-- |
+-- | Its tone (`cellTone`) is measured in light too, between the cell's
+-- | colors taken to light.
+bandQuantize :: Conversion RGB -> CellQuantizer -> Int -> Array CellPalette -> CompiledQuantize RGB
 bandQuantize conversion rule cellWidth palettes =
-  if isOff conversion.gamma then case rule of
-    NearestRule -> \position v -> nearest (paletteAt palettes position.x) v
-    OrderedRule m -> \position v -> ordered (thresholdAt m position) (paletteAt palettes position.x) v
-  else case rule of
-    NearestRule -> \position v -> conversion.toLight (nearest (paletteAt palettes position.x) (conversion.fromLight v))
-    OrderedRule m ->
-      let
-        lightPalettes = map (paletteInLight conversion) palettes
-      in
-        \position v -> ordered (thresholdAt m position) (paletteAt lightPalettes position.x) v
+  { quantize: decide
+  -- Zhou–Fang's raise moves nearestInCell's cut along the cell's two colors
+  -- (the raise is the same in every channel, as the cell's tone is);
+  -- orderedInCell's map modulates the threshold already.
+  , quantizeRaised: case rule of
+      NearestRule -> \position (RGB raise) v ->
+        if raise.r == 0.0 then decide position v
+        else raisedInCell raise.r (paletteAt lightPalettes position.x) v
+      OrderedRule _ -> ignoresRaise decide
+  , tone: \position v -> cellTone (paletteAt lightPalettes position.x) v
+  }
   where
+  -- the cells' colors in light, once per band (as stored with `gammaOff`)
+  lightPalettes = if isOff conversion.gamma then palettes else map (paletteInLight conversion) palettes
+  decide =
+    if isOff conversion.gamma then case rule of
+      NearestRule -> \position v -> nearest (paletteAt palettes position.x) v
+      OrderedRule m -> \position v -> ordered (thresholdAt m position) (paletteAt palettes position.x) v
+    else case rule of
+      NearestRule -> \position v -> conversion.toLight (nearest (paletteAt palettes position.x) (conversion.fromLight v))
+      OrderedRule m -> \position v -> ordered (thresholdAt m position) (paletteAt lightPalettes position.x) v
   paletteAt cellPalettes x = case Array.index cellPalettes (x / cellWidth) of
     Just palette -> palette
     -- `stepRow` rejects a row of a different length before quantizing it,

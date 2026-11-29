@@ -58,6 +58,8 @@ data KernelName
   | Fan
   | ShiauFan
   | ShiauFan2
+  | Ostromoukhov
+  | ZhouFang
   | NoDiffusion
 
 derive instance Eq KernelName
@@ -155,7 +157,7 @@ data Command = CheckEngine | Dither Options
 -- | it can't check these lists, so a new constructor must be added here.)
 allKernels :: Array KernelName
 allKernels =
-  [ FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, NoDiffusion ]
+  [ FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov, ZhouFang, NoDiffusion ]
 
 allPalettes :: Array PaletteName
 allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum ]
@@ -209,6 +211,8 @@ kernelName = case _ of
   Fan -> "fan"
   ShiauFan -> "shiau-fan"
   ShiauFan2 -> "shiau-fan-2"
+  Ostromoukhov -> "ostromoukhov"
+  ZhouFang -> "zhou-fang"
   NoDiffusion -> "none"
 
 paletteName :: PaletteName -> String
@@ -344,7 +348,8 @@ rawOptions = ado
   kernel <- optional $ option (oneOf "kernel" kernels)
     ( long "kernel" <> short 'k' <> metavar "NAME"
         <> help
-          ( "error-diffusion kernel (none: no diffusion): " <> orList (map fst kernels) <> " (default: "
+          ( "error-diffusion kernel (none: no diffusion; " <> kernelName Ostromoukhov <> ": weights by the pixel's tone, always serpentine; "
+              <> kernelName ZhouFang <> ": weights by tone and a threshold raised by noise, always serpentine, not with --bayer): " <> orList (map fst kernels) <> " (default: "
               <> kernelName FloydSteinberg <> "; " <> kernelName NoDiffusion <> " with --bayer)"
           )
     )
@@ -467,7 +472,9 @@ versionOption = infoOption (programName <> " " <> version)
 -- | default of its own. `--serpentine` changes the direction the error
 -- | travels in, so it needs a kernel that passes some on: not `none`,
 -- | which is also `--bayer`'s default; without one it would silently
--- | change nothing.
+-- | change nothing. Zhou-Fang raises the threshold by noise, which
+-- | ordered dithering would ignore, since its map sets the threshold
+-- | already: so not with `--bayer`, in levels or in cells.
 resolve :: RawOptions -> Either String Options
 resolve raw = ado
   quantizer <- case raw.machine of
@@ -477,10 +484,15 @@ resolve raw = ado
       else quantizerChoice
   format <- formatOf raw.format raw.output >>= formatChoice
   serpentine <- serpentineChoice
+  _ <- kernelChoice
   in { input: raw.input, output: raw.output, kernel, serpentine, quantizer, format, gray: raw.gray, gamma: raw.gamma }
   where
   defaultKernel = if isJust raw.bayer then NoDiffusion else FloydSteinberg
   kernel = fromMaybe defaultKernel raw.kernel
+  kernelChoice
+    | kernel == ZhouFang && isJust raw.bayer =
+        Left ("--kernel " <> kernelName ZhouFang <> " can't be combined with --bayer: the Bayer map sets the threshold already, so Zhou-Fang's noise would be ignored; --kernel " <> kernelName Ostromoukhov <> " gives the hybrid with weights by tone")
+    | otherwise = Right unit
   serpentineChoice
     | not raw.serpentine || kernel /= NoDiffusion = Right raw.serpentine
     | isJust raw.kernel = Left ("--serpentine needs error diffusion: with --kernel " <> kernelName NoDiffusion <> ", no error is passed on, so the rows' direction changes nothing")

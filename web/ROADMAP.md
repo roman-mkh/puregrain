@@ -188,6 +188,17 @@ users is a separate task, see TODO.md.)
     the user's own request, from the browser itself, and the README's
     "Privacy" says so: the site sees the request, and that it comes from
     puregrain lab.
+- **v2.7, weights by tone** (2026-11-28, on the branch `ostromoukhov`,
+  with the library's `ostromoukhov` and the CLI's `--kernel
+  ostromoukhov`; decision 38): Ostromoukhov's variable-coefficient error
+  diffusion, in a new group of the kernel's menu, "Weights by tone";
+  Zhou–Fang is to join it. `check:web` compares a run with the CLI's, and
+  the serpentine switch on and disabled.
+- **v2.8, Zhou–Fang** (2026-11-29, on the branch `ostromoukhov`, with the
+  library's `zhouFang` and the CLI's `--kernel zhou-fang`; decision 39):
+  Zhou and Fang's error diffusion with threshold modulation, second in
+  "Weights by tone"; never with a Bayer map. `check:web` compares a run
+  with the CLI's, the map turned off and disabled with a note.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -880,6 +891,61 @@ these decisions are phase 6's reference (the user).
       following each choice, in all three engines; the target is now
       chosen with `selectOption`, and the menus are found by their
       names.
+
+38. **Weights by tone** (2026-11-28, v2.7; the user's choices; the
+    library's design in `docs/weights-by-tone/` and CLAUDE.md, "Weights by
+    tone"; the spec in git history: `git show
+    1642784:docs/ostromoukhov-spec.md`).
+    - **A group of its own in the kernel's menu, "Weights by tone"**,
+      after "Like Floyd-Steinberg" and "Like Jarvis-Judice-Ninke", with
+      "Ostromoukhov" (the user's idea, as "dynamic kernel"; the name over
+      "Variable weights", which doesn't say what they vary with). Zhou–Fang
+      is to join it as "Zhou-Fang".
+    - **The serpentine switch on and disabled** while Ostromoukhov is
+      chosen (the user's choice over off and disabled): the method always
+      scans serpentine, so the switch shows what happens and can't change
+      it (`Settings.serpentineFixed`); the result's name and the
+      download's say "serpentine" (`scansSerpentine`), as the CLI's
+      report line does. The setting keeps the user's own choice, which
+      comes back with another kernel; the worker's message carries it,
+      and the library forces the scan anyway.
+    - **v2.7** (the user's choice over v3, which stays the styled UI's).
+    - **Checked:** `RunSpec` against the CLI's path for 6 settings with
+      Ostromoukhov and 3 machine settings (its tone in the cells the share
+      along their two colors); `SettingsSpec` for the switch's rule;
+      `check:web` for a run, the download's name and the switch, in three
+      engines. Two deliberate breakages caught: Ostromoukhov mapped to
+      Floyd–Steinberg (`RunSpec`, `DitherSpec`), the switch showing the
+      stored choice (`check:web`).
+
+39. **Zhou–Fang** (2026-11-29, v2.8; the user's choices).
+    - **"Zhou-Fang", second in "Weights by tone"**, after Ostromoukhov;
+      the serpentine switch on and disabled with it, as with Ostromoukhov
+      (`serpentineFixed`).
+    - **Never with a Bayer map,** as the CLI rejects `--bayer` with
+      `--kernel zhou-fang` (P7 in the spec, `git show 1642784:docs/ostromoukhov-spec.md`, kept by the
+      user on 2026-11-29): Zhou–Fang raises the threshold by noise, and a
+      map would replace that threshold, so the pair would be Zhou–Fang's
+      weights without its noise under Zhou–Fang's name. A palette, where
+      the noise has no threshold to raise either, stays allowed: there the
+      user asked for no other threshold, and the weights act (the docs say
+      so). The lab keeps the two apart as it keeps a Bayer map from a
+      palette: choosing Zhou–Fang turns a map off (`fitBayer`), the map's
+      segments are disabled while it's chosen (`bayerAllowed` now takes the
+      settings; the colors' part is `bayerTakesColors`), a note says why
+      and points to Ostromoukhov for ordered dithering with weights by
+      tone, and the worker rejects such a message.
+    - **v2.8** (the user's choice over folding it into v2.7, unreleased
+      too).
+    - **Checked:** `RunSpec` against the CLI's path for 6 settings with
+      Zhou–Fang (a palette, a threshold of 100 and gray first among them)
+      and 3 machine settings; `SettingsSpec` for the Bayer rule and the
+      worker's message; `check:web` for a run after a Bayer map was chosen,
+      the download's name, the map off and disabled with its note, and the
+      serpentine switch, in three engines. Five deliberate breakages caught
+      by the lab's suite (Zhou–Fang keeping the map, the map allowed with
+      it, its scan not fixed, the worker taking the pair, Zhou–Fang mapped
+      to Ostromoukhov).
 
 ## v1 in detail
 

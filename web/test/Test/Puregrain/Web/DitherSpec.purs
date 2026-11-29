@@ -7,12 +7,12 @@ import Data.Foldable (for_)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
-import Puregrain (Gamma, Quantize, defaults, ditherImageBy, ditherImageWith, serpentine, withGamma, withKernel, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216)
+import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Gamma (toLight)
-import Puregrain.Web.Dither (Pipeline(..), gammaOf, kernelOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
+import Puregrain.Web.Dither (Pipeline(..), diffusionOf, gammaOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
 import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseTarget, initial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual)
@@ -73,6 +73,29 @@ shouldBeScreen pipeline machine palette expected = case pipeline of
   Just _ -> fail "expected a machine's screen"
   Nothing -> fail "expected a machine's screen, got nothing"
 
+-- | A small image whose results tell the kernels apart.
+kernelProbe :: Array (Array Number)
+kernelProbe = map (\y -> map (\x -> toNumber ((37 * x + 61 * y) `mod` 256)) (0 .. 11)) (0 .. 7)
+
+-- | The library's diffusion for each kernel's name, written out here,
+-- | independently of the lab's `diffusionOf`.
+libraryDiffusion :: KernelName -> Diffusion
+libraryDiffusion = case _ of
+  NoDiffusion -> fixedKernel noDiffusion
+  FloydSteinberg -> fixedKernel floydSteinberg
+  Atkinson -> fixedKernel atkinson
+  JarvisJudiceNinke -> fixedKernel jarvisJudiceNinke
+  Stucki -> fixedKernel stucki
+  Burkes -> fixedKernel burkes
+  Sierra3 -> fixedKernel sierra3
+  Sierra2 -> fixedKernel sierra2
+  SierraLite -> fixedKernel sierraLite
+  Fan -> fixedKernel fan
+  ShiauFan -> fixedKernel shiauFan
+  ShiauFan2 -> fixedKernel shiauFan2
+  Ostromoukhov -> ostromoukhov
+  ZhouFang -> zhouFang
+
 spec :: Spec Unit
 spec = describe "Puregrain.Web.Dither" do
   describe "pipelineFor, as the CLI chooses" do
@@ -120,19 +143,16 @@ spec = describe "Puregrain.Web.Dither" do
         Just _ -> fail "expected nothing"
 
   describe "names -> library values" do
+    -- A Diffusion can't be compared directly; what it dithers can.
     it "maps each kernel to the library's" do
-      kernelOf NoDiffusion `shouldEqual` noDiffusion
-      kernelOf FloydSteinberg `shouldEqual` floydSteinberg
-      kernelOf Atkinson `shouldEqual` atkinson
-      kernelOf JarvisJudiceNinke `shouldEqual` jarvisJudiceNinke
-      kernelOf Stucki `shouldEqual` stucki
-      kernelOf Burkes `shouldEqual` burkes
-      kernelOf Sierra3 `shouldEqual` sierra3
-      kernelOf Sierra2 `shouldEqual` sierra2
-      kernelOf SierraLite `shouldEqual` sierraLite
-      kernelOf Fan `shouldEqual` fan
-      kernelOf ShiauFan `shouldEqual` shiauFan
-      kernelOf ShiauFan2 `shouldEqual` shiauFan2
+      for_ allKernels \k ->
+        ditherImageBy (defaults # withDiffusion (diffusionOf k)) (threshold 128.0) kernelProbe
+          `shouldEqual` ditherImageBy (defaults # withDiffusion (libraryDiffusion k)) (threshold 128.0) kernelProbe
+      -- the probe tells the kernels apart
+      ditherImageBy (defaults # withDiffusion (diffusionOf Ostromoukhov)) (threshold 128.0) kernelProbe
+        `shouldNotEqual` ditherImage floydSteinberg (threshold 128.0) kernelProbe
+      ditherImageBy (defaults # withDiffusion (diffusionOf ZhouFang)) (threshold 128.0) kernelProbe
+        `shouldNotEqual` ditherImageBy (defaults # withDiffusion ostromoukhov) (threshold 128.0) kernelProbe
 
     it "maps each of the Spectrum's palettes to the library's screen mode" do
       -- A mode holds a function, so it's compared by its cell size and candidates.
@@ -147,16 +167,16 @@ spec = describe "Puregrain.Web.Dither" do
       let
         image = map (\y -> map (\x -> toNumber ((37 * x + 61 * y) `mod` 256)) (0 .. 11)) (0 .. 7)
         q = threshold 128.0
-        serpentineFor k g = defaults # withKernel (kernelOf k) # withGamma (gammaOf g) # withScan serpentine
+        settingsFor k g = defaults # withDiffusion (libraryDiffusion k) # withGamma (gammaOf g)
       for_ allKernels \k -> for_ allGammas \g -> do
         ditherImageBy (paramsOf (initial { kernel = k, gamma = g })) q image
-          `shouldEqual` ditherImageWith (gammaOf g) (kernelOf k) q image
+          `shouldEqual` ditherImageBy (settingsFor k g) q image
         ditherImageBy (paramsOf (initial { kernel = k, gamma = g, serpentine = true })) q image
-          `shouldEqual` ditherImageBy (serpentineFor k g) q image
+          `shouldEqual` ditherImageBy (settingsFor k g # withScan serpentine) q image
       -- The probe tells the two scans apart, so the lines above can't pass
       -- with the scan ignored.
       ditherImageBy (paramsOf (initial { kernel = FloydSteinberg, serpentine = true })) q image
-        `shouldNotEqual` ditherImageWith (gammaOf GammaOff) (kernelOf FloydSteinberg) q image
+        `shouldNotEqual` ditherImage floydSteinberg q image
 
   describe "gammaOf" do
     -- A Gamma can't be compared directly; its light on a few values can.

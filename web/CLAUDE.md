@@ -79,12 +79,15 @@ checklist in step.
   only modules that don't touch the browser at load (FFI that only uses
   the browser when called is fine). `RunSpec` pins the worker's row loop
   to the CLI's path: the same bytes as `ditherImageBy` on the whole
-  picture, with the CLI's gray conversion and rounding, for 17 settings,
-  6 of them under a curve, 4 with serpentine scanning; and the band
-  loop: the same pixels and files as `ditherCellsBy` and the machines'
-  writers, for 12 machine settings, 4 under a curve, 3 serpentine, with
-  progress after each band. The CLI's side builds its settings with the
-  library's own functions (`cliParams`), not the lab's `paramsOf`; a
+  picture, with the CLI's gray conversion and rounding, for 29 settings,
+  8 of them under a curve, 4 with serpentine scanning, 6 with
+  Ostromoukhov, 6 with Zhou-Fang; and the band loop: the same pixels and
+  files as `ditherCellsBy` and the machines' writers, for 18 machine
+  settings, 6 under a curve, 3 serpentine, 3 with Ostromoukhov, 3 with
+  Zhou-Fang, with progress after
+  each band. The CLI's side builds its settings with the library's own
+  functions (`cliParams`, the kernels by its own table,
+  `libraryDiffusion`), not the lab's `paramsOf`; a
   first test checks that the serpentine settings compared really have it
   on, since turning it on is ignored where it wouldn't act. Leaving the
   scan out of `paramsOf` was caught (v2.5). Dropping the

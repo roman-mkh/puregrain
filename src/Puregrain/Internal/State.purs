@@ -16,7 +16,6 @@ import Data.Maybe (Maybe(..))
 import Puregrain.Internal.Fifo (class Fifo, replicate)
 import Puregrain.Internal.Kernel (CompiledKernel, paddingFor)
 import Puregrain.Internal.Util (safeRange)
-import Puregrain.Kernel (Offset)
 
 -- | One queue per kernel offset of one row: the error fractions on their
 -- | way to the pixels of a later row (or, for the current row's offsets,
@@ -62,10 +61,12 @@ type RowState (f :: Type -> Type) a =
   , y :: Int
   }
 
-freshLayer :: forall f a. Fifo f => Ring a => Array Offset -> RowLayer f a
+-- | A row's queues before its first pixel: each starts with its offset's
+-- | padding of zeros (`paddingFor`).
+freshLayer :: forall f a r. Fifo f => Ring a => Array { dx :: Int | r } -> RowLayer f a
 freshLayer = map (\o -> replicate (paddingFor o) zero)
 
-initState :: forall f a. CompiledKernel -> DitherState f a
+initState :: forall f a. CompiledKernel a -> DitherState f a
 initState compiled =
   { delayLines: map (\dy -> Array.replicate dy ([] :: RowLayer f a)) (safeRange 1 compiled.maxDepth)
   , nextRow: 0

@@ -25,10 +25,9 @@ import Data.Tuple (Tuple(..))
 import Puregrain.Internal.Fifo (class Fifo)
 import Puregrain.Internal.Gamma (Conversion, isOff)
 import Puregrain.Internal.Params (CompiledParams)
-import Puregrain.Internal.Quantize (Quantize, quantizerFor)
+import Puregrain.Internal.Quantize (Quantize, compileQuantize)
 import Puregrain.Internal.Row (orStop, stepRow)
 import Puregrain.Internal.State (DitherState, initState)
-import Puregrain.Pixel (class Scalable)
 import Type.Proxy (Proxy)
 
 -- | A row converted to light before it's dithered, or left as it is when
@@ -46,10 +45,9 @@ ditherImageVia
   :: forall f a
    . Fifo f
   => Ring a
-  => Scalable a
   => Proxy f
   -> Conversion a
-  -> CompiledParams
+  -> CompiledParams a
   -> Quantize a
   -> Array (Array a)
   -> Array (Array a)
@@ -57,7 +55,7 @@ ditherImageVia _ conversion compiled quantize rows =
   (mapAccumL next (initState compiled.kernel :: DitherState f a) rows).value
   where
     -- resolved once, here, for every pixel of the image
-    quantizer = quantizerFor conversion quantize
+    quantizer = compileQuantize conversion quantize
     toLight = rowsIn conversion
     fromLight = rowsOut conversion
 
@@ -70,10 +68,9 @@ ditherRowsVia
   :: forall f a
    . Fifo f
   => Ring a
-  => Scalable a
   => Proxy f
   -> Conversion a
-  -> CompiledParams
+  -> CompiledParams a
   -> Quantize a
   -> LL.List (Array a)
   -> LL.List (Array a)
@@ -82,7 +79,7 @@ ditherRowsVia _ conversion compiled quantize rows =
   where
     -- resolved once, when the stream is set up, as the settings are compiled;
     -- neither reads a row
-    quantizer = quantizerFor conversion quantize
+    quantizer = compileQuantize conversion quantize
     toLight = rowsIn conversion
     fromLight = rowsOut conversion
 

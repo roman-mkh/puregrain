@@ -19,7 +19,7 @@ import Test.Spec.QuickCheck (quickCheck)
 import Puregrain.Dither (Dithering, defaults, ditherImage, ditherImageBy, ditherImageWith, ditherRow, ditherRowsWith, initDitheringWith, serpentine, withGamma, withKernel, withScan)
 import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
 import Puregrain.Internal.Gamma (conversionFor)
-import Puregrain.Internal.Quantize (quantizerFor)
+import Puregrain.Internal.Quantize (compileQuantize)
 import Puregrain.Kernel (floydSteinberg, noDiffusion)
 import Puregrain.Ordered (ordered)
 import Puregrain.Palette (nearestColor)
@@ -90,7 +90,7 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         q <- genGrayQuantizer
         let
           inLight = map (map (toLight c.gamma)) image
-          expected = map (map (fromLight c.gamma)) (referenceDitherResolved kernel (quantizerFor (conversionFor c.gamma) q) inLight)
+          expected = map (map (fromLight c.gamma)) (referenceDitherResolved kernel (compileQuantize (conversionFor c.gamma) q).quantize inLight)
         pure (ditherImageWith c.gamma kernel q image === expected)
 
     it "scans serpentine as the independent reference does, on rows taken to light and back" do
@@ -101,7 +101,7 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         let
           params = defaults # withKernel kernel # withGamma c.gamma # withScan serpentine
           inLight = map (map (toLight c.gamma)) image
-          expected = map (map (fromLight c.gamma)) (referenceDitherIn Alternating kernel (quantizerFor (conversionFor c.gamma) q) inLight)
+          expected = map (map (fromLight c.gamma)) (referenceDitherIn Alternating kernel (compileQuantize (conversionFor c.gamma) q).quantize inLight)
         pure (ditherImageBy params q image === expected)
 
     it "gives the same rows through the stream and the stepper" do

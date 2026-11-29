@@ -74,8 +74,8 @@ puregrain --version
 |---|---|---|---|
 | `INPUT.png` | path | required | The image to dither: any PNG pngjs can decode (grayscale, RGB, indexed, with or without alpha). Alpha is ignored. |
 | `OUTPUT` | path | required | Where to write the result. Its extension picks the format: `.png`, `.scr`, `.tap`, `.prg` or `.art`, in any case; `--format` overrides it. An existing file is overwritten; the directory must already exist. |
-| `-k`, `--kernel` | `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `none` | `floyd-steinberg`; `none` with `--bayer` | The error-diffusion kernel; `none` passes no error on. See [Kernels](#kernels). |
-| `--serpentine` | | off | Serpentine scanning: every other row runs right to left, starting with the second, with the kernel mirrored on those rows. Needs error diffusion. See [Kernels](#kernels). |
+| `-k`, `--kernel` | `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`, `none` | `floyd-steinberg`; `none` with `--bayer` | The error-diffusion kernel; `none` passes no error on. `zhou-fang` doesn't combine with `--bayer`. See [Kernels](#kernels). |
+| `--serpentine` | | off | Serpentine scanning: every other row runs right to left, starting with the second, with the kernel mirrored on those rows. Needs error diffusion. `ostromoukhov` and `zhou-fang` always scan so. See [Kernels](#kernels). |
 | `--threshold` | number `T` | `128` | 1-bit gray: a pixel, with the error diffused into it, becomes black below `T` and white otherwise. |
 | `--levels` | whole number `N` ≥ 2 | | `N` evenly spaced levels from 0 to 255. Gray input gets `N` grays; color input gets `N` levels per channel (up to `N`³ colors). |
 | `--palette` | `bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15` | | Each pixel becomes the nearest palette color, with all three channels chosen together. See [Palettes](#palettes). |
@@ -97,7 +97,9 @@ dithering. Every other mode uses Floyd–Steinberg unless `--kernel` says
 otherwise. `--machine` defines all the colors itself, so it combines
 with none of `--threshold`, `--levels` and `--palette`; with `--bayer`,
 it uses ordered dithering inside the cells. `--machine-palette` needs
-`--machine`. `--kernel`, `--gray` and `--gamma` work with every mode.
+`--machine`. `--kernel`, `--gray` and `--gamma` work with every mode,
+except `--kernel zhou-fang` with `--bayer`: Zhou–Fang raises the
+threshold by noise, and the Bayer map sets it already.
 `--serpentine` works with every mode that diffuses error; with
 `--kernel none`, or `--bayer` without `--kernel`, no error is passed on,
 so the rows' direction would change nothing, and it's rejected. A `.scr` or `.tap` output, or `--format scr` or `tap`,
@@ -185,10 +187,15 @@ error.
 | `fan` | 4 neighbours: 1 to the right, 3 in the row below | Floyd–Steinberg with one weight moved: its 1/16 from below-right to two columns left. |
 | `shiau-fan` | 4 neighbours: 1 to the right, 3 in the row below | Made to reduce Floyd–Steinberg's worms, with weights in eighths. |
 | `shiau-fan-2` | 5 neighbours: 1 to the right, 4 in the row below | The same aim, reaching three columns to the left. |
+| `ostromoukhov` | 3 neighbours: 1 to the right, 2 in the row below, with weights that depend on the pixel's tone | Ostromoukhov's variable-coefficient error diffusion: one set of weights per gray, tuned so that flat areas come out as even patterns, without the lines and lattices Floyd–Steinberg draws in its worst grays. With more than two levels, a pixel's weights follow where its value lies between the two levels around it. Always scans serpentine, as the method is defined. See [docs/weights-by-tone/ostromoukhov.md](../docs/weights-by-tone/ostromoukhov.md). |
+| `zhou-fang` | the same 3, with weights of its own by tone | Zhou and Fang's error diffusion with threshold modulation: Ostromoukhov's method with its own weights, and a threshold raised at random by a strength that depends on the tone. The noise breaks up the regular patterns Ostromoukhov's method still shows in the mid-tones, for a little more grain. With more than two levels, the threshold between two levels is raised by a share of their interval; per channel, by each channel's tone; in machine cells, along the cell's two colors. A palette has no threshold to raise, so with `--palette` it diffuses with its weights alone. The noise comes from the pixel's position, so the same picture comes out the same every time. Always scans serpentine. Not with `--bayer`, whose map sets the threshold already. See [docs/weights-by-tone/zhou-fang.md](../docs/weights-by-tone/zhou-fang.md). |
 | `none` | nowhere | No error diffusion: each pixel is decided on its own. With `--bayer`, that's pure ordered dithering, and the default there. With `--threshold` or `--levels`, each pixel is just rounded to a level (posterization). |
 
 For `stucki` to `shiau-fan-2`, the character is as their sources
 describe it; they haven't been compared here yet.
+
+`ostromoukhov` and `zhou-fang` always scan serpentine, with or without
+`--serpentine`, and the report line says so.
 
 Rows run left to right by default. With `--serpentine`, every other row
 runs right to left, starting with the second, and the kernel is mirrored
@@ -215,6 +222,7 @@ position, taken from the `N`×`N` Bayer matrix repeated across the image.
 - **Combined with a kernel,** named with `--kernel`: the Bayer pattern
   decides where the dots land, and error diffusion keeps the tones right.
   The texture is the Bayer one, broken up where diffusion moves a dot.
+  Every kernel but `zhou-fang`, whose noise the map would override.
 - **Levels and color** work as for `--levels`: `--bayer 4 --levels 4` gives
   4 grays, or 4 levels per channel on color input.
 - **Inside a machine's cells:** `--machine NAME --bayer N` puts each

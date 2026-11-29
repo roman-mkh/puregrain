@@ -15,11 +15,9 @@ import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..), fst, snd)
 import Partial.Unsafe (unsafeCrashWith)
 import Puregrain.Internal.Fifo (class Fifo, dequeue, enqueue)
-import Puregrain.Internal.Kernel (CompiledKernel)
+import Puregrain.Internal.Kernel (CompiledKernel, CompiledOffset)
 import Puregrain.Internal.State (RowLayer, RowState)
-import Puregrain.Kernel (Offset)
-import Puregrain.Internal.Quantize (Quantizer)
-import Puregrain.Pixel (class Scalable, scale)
+import Puregrain.Internal.Quantize (CompiledQuantize)
 
 dequeueOne :: forall f a. Fifo f => f a -> Tuple a (f a)
 dequeueOne fifo = case dequeue fifo of
@@ -34,16 +32,17 @@ dequeueAllLayer fifos = Tuple (map fst results) (map snd results)
 sumErrors :: forall a. Ring a => Array a -> a
 sumErrors = Array.foldl (+) zero
 
-enqueueWeighted :: forall f a. Fifo f => Scalable a => a -> Offset -> f a -> f a
-enqueueWeighted err offset fifo = enqueue fifo (scale offset.weight err)
+-- | An offset's share of the error, sent to its queue: the offset's weights
+-- | for the tone, multiplied by the error channel by channel.
+enqueueWeighted :: forall f a. Fifo f => Semiring a => a -> a -> CompiledOffset a -> f a -> f a
+enqueueWeighted tone err offset fifo = enqueue fifo (offset.weightFor tone * err)
 
 step
   :: forall f a
    . Fifo f
   => Ring a
-  => Scalable a
-  => CompiledKernel
-  -> Quantizer a
+  => CompiledKernel a
+  -> CompiledQuantize a
   -> RowState f a
   -> a
   -> Tuple (RowState f a) a
@@ -61,13 +60,22 @@ step compiled quantizer { current, matured, building, x, xStep, y } pixel =
         + Array.foldl (\acc errs -> acc + sumErrors errs) zero maturedErrs
 
     corrected = pixel + incomingError
-    quantized = quantizer { x, y } corrected
+    -- with a threshold's raise (Zhou–Fang), the raised decision; without,
+    -- the plain one, exactly as before
+    quantized = case compiled.thresholdRaise of
+      Nothing -> quantizer.quantize { x, y } corrected
+      Just raise -> quantizer.quantizeRaised { x, y } (raise { x, y } tone) corrected
     outErr    = corrected - quantized
 
-    current'' = Array.zipWith (enqueueWeighted outErr) compiled.currentOffsets current'
+    -- The weights' tone: the quantizer's, from the original pixel, for a
+    -- method by tone; for a kernel, whose weights ignore it (`fixed`), the
+    -- pixel itself, so the tone costs nothing there.
+    tone = if compiled.needsTone then quantizer.tone { x, y } pixel else pixel
+
+    current'' = Array.zipWith (enqueueWeighted tone outErr) compiled.currentOffsets current'
 
     building' = Array.zipWith enqueueLayer compiled.futureLayers building
       where
-        enqueueLayer offsets layer = Array.zipWith (enqueueWeighted outErr) offsets layer
+        enqueueLayer offsets layer = Array.zipWith (enqueueWeighted tone outErr) offsets layer
   in
     Tuple { current: current'', matured: matured', building: building', x: x + xStep, xStep, y } quantized

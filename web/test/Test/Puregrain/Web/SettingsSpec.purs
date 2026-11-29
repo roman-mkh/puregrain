@@ -5,7 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, kernelMenu, machinePalettesOf, serpentineAllowed, toMessage)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerAllowed, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, kernelMenu, machinePalettesOf, scansSerpentine, serpentineAllowed, serpentineFixed, toMessage)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -103,6 +103,50 @@ spec = describe "Puregrain.Web.Settings" do
       (chooseGray true on).serpentine `shouldEqual` true
       (chooseTarget (Machine C64HiresScreen) on).serpentine `shouldEqual` true
 
+    -- Ostromoukhov scans serpentine whatever the switch (decision 38):
+    -- the switch shows it on and can't change it, and the user's own
+    -- choice comes back with another kernel.
+    it "is always on with Ostromoukhov, which keeps the user's own choice for the other kernels" do
+      let ostro = chooseKernel Ostromoukhov withAtkinson
+      { fixed: serpentineFixed ostro, scans: scansSerpentine ostro, stored: ostro.serpentine }
+        `shouldEqual` { fixed: true, scans: true, stored: false }
+      (chooseSerpentine true ostro).serpentine `shouldEqual` false
+      scansSerpentine (chooseKernel Atkinson (chooseSerpentine true ostro)) `shouldEqual` false
+      let chosenFirst = chooseKernel Ostromoukhov (chooseSerpentine true withAtkinson)
+      (chooseSerpentine false chosenFirst).serpentine `shouldEqual` true
+      scansSerpentine (chooseKernel Atkinson chosenFirst) `shouldEqual` true
+      -- with the colors at none, nothing is dithered, nor scanned
+      scansSerpentine (chooseColors Original ostro) `shouldEqual` false
+      serpentineFixed withAtkinson `shouldEqual` false
+
+  -- Zhou-Fang raises the threshold by noise, which a Bayer map would
+  -- replace: never the two together, as the CLI rejects them (decision 39).
+  describe "Zhou-Fang and a Bayer map" do
+    it "turns the Bayer map off when Zhou-Fang is chosen, over levels and in a machine's cells" do
+      (chooseKernel ZhouFang (chooseBayer (Just 4) (chooseColors (Levels 4) initial))).bayer `shouldEqual` Nothing
+      (chooseKernel ZhouFang (chooseBayer (Just 2) (chooseTarget (Machine ZxSpectrumScreen) initial))).bayer `shouldEqual` Nothing
+      -- a map chosen with the colors at none: Zhou-Fang gets the threshold
+      chooseKernel ZhouFang (chooseBayer Nothing initial) `shouldEqual` (initial { colors = Threshold 128, kernel = ZhouFang })
+
+    it "ignores a Bayer map while Zhou-Fang is the kernel, which the page doesn't offer it with" do
+      let zf = chooseKernel ZhouFang (chooseColors (Levels 4) initial)
+      bayerAllowed zf `shouldEqual` false
+      chooseBayer (Just 8) zf `shouldEqual` zf
+      -- with colors at none too: a map would give levels, but not with Zhou-Fang
+      chooseBayer (Just 8) (zf { colors = Original }) `shouldEqual` zf { colors = Original }
+
+    it "takes a Bayer map again with another kernel, and Ostromoukhov's keeps it" do
+      let zf = chooseKernel ZhouFang (chooseColors (Levels 4) initial)
+      (chooseBayer (Just 8) (chooseKernel Ostromoukhov zf)).bayer `shouldEqual` Just 8
+      (chooseKernel Ostromoukhov (chooseBayer (Just 4) (chooseColors (Levels 4) initial))).bayer `shouldEqual` Just 4
+
+    it "keeps Zhou-Fang with a palette, where its weights act alone" do
+      (chooseColors (Palette Cga16) (chooseKernel ZhouFang initial)).kernel `shouldEqual` ZhouFang
+
+    it "scans serpentine whatever the switch, as Ostromoukhov" do
+      let zf = chooseKernel ZhouFang (chooseColors (Levels 4) initial)
+      { fixed: serpentineFixed zf, scans: scansSerpentine zf, stored: zf.serpentine } `shouldEqual` { fixed: true, scans: true, stored: false }
+
   describe "a machine as the target" do
     let zx = chooseTarget (Machine ZxSpectrumScreen) initial
 
@@ -144,15 +188,16 @@ spec = describe "Puregrain.Web.Settings" do
     -- the CLI's. The menu shows the kernels in this order.
     it "names the kernels as the CLI does, in the CLI's order with none first" do
       map kernelId allKernels `shouldEqual`
-        [ "none", "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2" ]
+        [ "none", "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2", "ostromoukhov", "zhou-fang" ]
 
     -- The menu's structure (the user's choice, 2026-11-15), written out;
     -- and no kernel lost from it, or shown twice.
-    it "shows None and the three originals first, then the others grouped by the original they derive from" do
+    it "shows None and the three originals first, then the others grouped by the original they derive from, then the weights by tone" do
       map kernelId kernelMenu.main `shouldEqual` [ "none", "floyd-steinberg", "atkinson", "jjn" ]
       map kernelId kernelMenu.likeFloydSteinberg `shouldEqual` [ "sierra-lite", "fan", "shiau-fan", "shiau-fan-2" ]
       map kernelId kernelMenu.likeJarvisJudiceNinke `shouldEqual` [ "stucki", "burkes", "sierra-3", "sierra-2" ]
-      Array.sort (map kernelId (kernelMenu.main <> kernelMenu.likeFloydSteinberg <> kernelMenu.likeJarvisJudiceNinke))
+      map kernelId kernelMenu.weightsByTone `shouldEqual` [ "ostromoukhov", "zhou-fang" ]
+      Array.sort (map kernelId (kernelMenu.main <> kernelMenu.likeFloydSteinberg <> kernelMenu.likeJarvisJudiceNinke <> kernelMenu.weightsByTone))
         `shouldEqual` Array.sort (map kernelId allKernels)
 
     it "names the gammas as the CLI's --gamma does, off first" do
@@ -164,12 +209,12 @@ spec = describe "Puregrain.Web.Settings" do
       for_ everyColors \colors -> for_ allKernels \kernel -> for_ [ false, true ] \serpentine -> for_ ([ Nothing ] <> map Just bayerSides) \bayer -> for_ [ false, true ] \gray -> for_ allGammas \gamma -> do
         let s = { target: AnyScreen, colors, kernel, serpentine, bayer, gray, gamma }
         -- Combinations the rules rule out aren't sent; the rest come back.
-        when ((bayer == Nothing || colors == Original || isLevels colors) && (not serpentine || serpentineAllowed s)) do
+        when ((bayer == Nothing || ((colors == Original || isLevels colors) && kernel /= ZhouFang)) && (not serpentine || serpentineAllowed s)) do
           fromMessage (toMessage s) `shouldEqual` Just s
       for_ allMachines \machine -> for_ ([ Original ] <> map MachineColors (machinePalettesOf machine)) \colors ->
         for_ allKernels \kernel -> for_ [ false, true ] \serpentine -> for_ ([ Nothing ] <> map Just bayerSides) \bayer -> for_ [ false, true ] \gray -> for_ allGammas \gamma -> do
           let s = { target: Machine machine, colors, kernel, serpentine, bayer, gray, gamma }
-          when (not serpentine || serpentineAllowed s) do
+          when ((bayer == Nothing || kernel /= ZhouFang) && (not serpentine || serpentineAllowed s)) do
             fromMessage (toMessage s) `shouldEqual` Just s
 
     it "rejects what the page wouldn't send" do
@@ -186,6 +231,9 @@ spec = describe "Puregrain.Web.Settings" do
       fromMessage ((toMessage (chooseKernel FloydSteinberg initial)) { colors = "original", amount = 0, serpentine = true }) `shouldEqual` Nothing
       fromMessage (m { gamma = "1.0" }) `shouldEqual` Nothing
       fromMessage (m { colors = "bw", bayer = 8 }) `shouldEqual` Nothing
+      -- Zhou-Fang with a Bayer map, over levels and in cells (decision 39)
+      fromMessage ((toMessage (chooseKernel ZhouFang (chooseColors (Levels 4) initial))) { bayer = 4 }) `shouldEqual` Nothing
+      fromMessage ((toMessage (chooseKernel ZhouFang (chooseTarget (Machine C64HiresScreen) initial))) { bayer = 2 }) `shouldEqual` Nothing
       fromMessage (m { target = "msx" }) `shouldEqual` Nothing
       fromMessage (m { target = "zx-spectrum" }) `shouldEqual` Nothing
       fromMessage (m { colors = "full" }) `shouldEqual` Nothing

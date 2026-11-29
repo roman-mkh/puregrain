@@ -5,9 +5,11 @@ import Prelude
 import Control.Monad.ST (ST, run)
 import Data.Array as Array
 import Data.Array.ST as STArray
+import Data.Int (round, toNumber)
 import Data.Maybe (Maybe(..))
-import Puregrain.Kernel (Kernel, offsets)
-import Puregrain.Pixel (class Scalable, scale)
+import Puregrain.Internal.Noise (noise)
+import Puregrain.Kernel (Kernel, Offset, offsets)
+import Puregrain.Pixel (class MapChannels, class Scalable, mapChannels, scale)
 import Puregrain.Quantize (Context, Quantize, runQuantize)
 
 -- | Flattens a rectangular Array (Array a) into a single Array a,
@@ -81,7 +83,116 @@ referenceDitherIn
   -> (Context -> a -> a)
   -> Array (Array a)
   -> Array (Array a)
-referenceDitherIn order kernel quantize image =
+referenceDitherIn order kernel quantize = referenceDitherWeighted order (const (offsets kernel)) (\c _ v -> quantize c v)
+
+-- | The reference with weights by tone, for gray: each pixel's error goes
+-- | to `neighbours` with the weights of one row of the table, the row
+-- | of the pixel's tone, `toneOf` its original value (before any error),
+-- | rounded to the nearest whole row and kept within 0..255.
+-- |
+-- | - `RowOrder`: as for `referenceDitherIn`.
+-- | - `Array { dx :: Int, dy :: Int }`: the neighbours.
+-- | - `Int -> Array Number`: a row of the table, one weight per neighbour.
+-- | - `Number -> Number`: the tone of an original value.
+-- | - the quantizer, resolved, and the image.
+referenceDitherByTone
+  :: RowOrder
+  -> Array { dx :: Int, dy :: Int }
+  -> (Int -> Array Number)
+  -> (Number -> Number)
+  -> (Context -> Number -> Number)
+  -> Array (Array Number)
+  -> Array (Array Number)
+referenceDitherByTone order neighbours row toneOf quantize =
+  referenceDitherWeighted order (byToneOffsets neighbours row toneOf) (\c _ v -> quantize c v)
+
+-- | The reference with weights by tone and a threshold raised as Zhou and
+-- | Fang raise it, for gray: the decision gets, besides the position and
+-- | the corrected value, the raise `noise × strength(tone) / 255`, the
+-- | noise from the position (`Puregrain.Internal.Noise.noise`, pinned in
+-- | its own spec), the strength by the tone's row.
+referenceDitherByToneRaised
+  :: RowOrder
+  -> Array { dx :: Int, dy :: Int }
+  -> (Int -> Array Number)
+  -> (Int -> Number)
+  -> (Number -> Number)
+  -> (Context -> Number -> Number -> Number)
+  -> Array (Array Number)
+  -> Array (Array Number)
+referenceDitherByToneRaised order neighbours row strengthAt toneOf decide =
+  referenceDitherWeighted order (byToneOffsets neighbours row toneOf) \c original v ->
+    decide c (toNumber (noise c.x c.y) * strengthAt (rowOf toneOf original) / 255.0) v
+
+-- | The reference with weights by tone for any pixel type, each channel's
+-- | weights the row of its own tone: neighbour k's weight is, channel by
+-- | channel, entry k of the row of that channel's tone. For color with a
+-- | palette, whose quantizer couples the channels, so that the image can't
+-- | be split into gray planes.
+-- |
+-- | - `RowOrder`, the neighbours and the table's rows: as for
+-- |   `referenceDitherByTone`.
+-- | - `a -> a`: the tone of an original pixel, per channel.
+-- | - the quantizer, resolved, and the image.
+referenceDitherByToneChannels
+  :: forall a
+   . Ring a
+  => MapChannels a
+  => RowOrder
+  -> Array { dx :: Int, dy :: Int }
+  -> (Int -> Array Number)
+  -> (a -> a)
+  -> (Context -> a -> a)
+  -> Array (Array a)
+  -> Array (Array a)
+referenceDitherByToneChannels order neighbours row toneOf quantize =
+  referenceDitherPixelWeighted order offsetsFor (\c _ v -> quantize c v)
+  where
+  offsetsFor original =
+    let tone = toneOf original
+    in
+      Array.mapWithIndex
+        (\k n -> { dx: n.dx, dy: n.dy, weight: mapChannels (\t -> weightAt k (rowOf identity t)) tone })
+        neighbours
+  weightAt k i = case Array.index (row i) k of
+    Just w -> w
+    Nothing -> 0.0
+
+rowOf :: (Number -> Number) -> Number -> Int
+rowOf toneOf original = clamp 0 255 (round (toneOf original))
+
+byToneOffsets :: Array { dx :: Int, dy :: Int } -> (Int -> Array Number) -> (Number -> Number) -> Number -> Array Offset
+byToneOffsets neighbours row toneOf original =
+  Array.zipWith (\n weight -> { dx: n.dx, dy: n.dy, weight }) neighbours (row (rowOf toneOf original))
+
+-- | The reference's core: each pixel's error goes to the offsets that
+-- | `offsetsFor` gives for its original value (a kernel's ignore it), and
+-- | the decision gets the original value too (for a raise by its tone).
+referenceDitherWeighted
+  :: forall a
+   . Ring a
+  => Scalable a
+  => RowOrder
+  -> (a -> Array Offset)
+  -> (Context -> a -> a -> a)
+  -> Array (Array a)
+  -> Array (Array a)
+referenceDitherWeighted order offsetsFor =
+  referenceDitherPixelWeighted order (map (\o -> { dx: o.dx, dy: o.dy, weight: scale o.weight one }) <<< offsetsFor)
+
+-- | The reference's core, with a weight per neighbour that is a pixel,
+-- | one number per channel, multiplied with the error channel by channel
+-- | (a kernel's weight w is w in every channel: `scale w one`, so w × 1 ×
+-- | the error, which is w × the error exactly).
+referenceDitherPixelWeighted
+  :: forall a
+   . Ring a
+  => RowOrder
+  -> (a -> Array { dx :: Int, dy :: Int, weight :: a })
+  -> (Context -> a -> a -> a)
+  -> Array (Array a)
+  -> Array (Array a)
+referenceDitherPixelWeighted order offsetsFor quantize image =
   unflatten width height (run (ditherFlat width height (flatten image)))
   where
     width :: Int
@@ -112,10 +223,14 @@ referenceDitherIn order kernel quantize image =
             Nothing -> pure unit  -- unreachable: idx is always in range by construction
             Just corrected -> do
               let
-                quantized = quantize { x, y } corrected
+                -- the pixel as it came in, before any error
+                original = case Array.index flat idx of
+                  Just v -> v
+                  Nothing -> corrected  -- unreachable: idx is always in range
+                quantized = quantize { x, y } original corrected
                 err = corrected - quantized
               _ <- STArray.poke idx quantized output
-              forKernel_ kernel \{ dx, dy, weight } -> do
+              forOffsets_ (offsetsFor original) \{ dx, dy, weight } -> do
                 let
                   x' = if mirrored then x - dx else x + dx
                   y' = y + dy
@@ -124,7 +239,7 @@ referenceDitherIn order kernel quantize image =
                   case maybeNeighbor of
                     Nothing -> pure unit  -- unreachable: bounds already checked
                     Just neighborVal -> do
-                      _ <- STArray.poke (indexOf x' y') (neighborVal + scale weight err) working
+                      _ <- STArray.poke (indexOf x' y') (neighborVal + weight * err) working
                       pure unit
 
       STArray.freeze output
@@ -139,10 +254,9 @@ referenceDitherIn order kernel quantize image =
           f i
           go (i + 1)
 
-    forKernel_ :: forall r. Kernel -> ({ dx :: Int, dy :: Int, weight :: Number } -> ST r Unit) -> ST r Unit
-    forKernel_ k f = go 0
+    forOffsets_ :: forall r. Array { dx :: Int, dy :: Int, weight :: a } -> ({ dx :: Int, dy :: Int, weight :: a } -> ST r Unit) -> ST r Unit
+    forOffsets_ ks f = go 0
       where
-        ks = offsets k
         n = Array.length ks
         go i = when (i < n) do
           case Array.index ks i of

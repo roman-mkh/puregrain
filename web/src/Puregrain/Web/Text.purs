@@ -9,7 +9,7 @@ import Data.String.Common (joinWith)
 import Puregrain.Web.Download (Format(..))
 import Puregrain.Web.Estimate (TimeLeft)
 import Puregrain.Web.Prepare (Placement, isCropped, isScaledDown, leavesBackground)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), screenSizeOf)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), scansSerpentine, screenSizeOf)
 import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..))
 
 texts
@@ -48,6 +48,7 @@ texts
      , palettesGroup :: String
      , kernelsLikeFloydSteinberg :: String
      , kernelsLikeJarvisJudiceNinke :: String
+     , kernelsWeightsByTone :: String
      , fewerLevels :: String
      , moreLevels :: String
      , method :: String
@@ -91,6 +92,7 @@ texts
      , bayerOff :: String
      , bayerSide :: Int -> String
      , bayerNeedsLevels :: String
+     , bayerNotWithZhouFang :: String
      , gammaNoEffect :: String
      , gamma :: String
      , gammaName :: GammaName -> String
@@ -174,14 +176,14 @@ texts =
                     AnyScreen -> []
               )
             <> (if settings.kernel == NoDiffusion then [] else [ texts.kernelName settings.kernel ])
-            <> (if settings.serpentine then [ "serpentine" ] else [])
+            <> (if scansSerpentine settings then [ "serpentine" ] else [])
             <> maybe [] (\side -> [ "ordered dithering " <> texts.bayerSide side ]) settings.bayer
             <> (if settings.gamma == GammaOff then [] else [ "gamma " <> texts.gammaName settings.gamma ])
             <> (if settings.gray then [ "gray first" ] else [])
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.6" ] else [ "puregrain lab v2.6,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.8" ] else [ "puregrain lab v2.8,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -211,6 +213,7 @@ texts =
   -- The kernel menu's groups, by the original each kernel derives from.
   , kernelsLikeFloydSteinberg: "Like Floyd-Steinberg"
   , kernelsLikeJarvisJudiceNinke: "Like Jarvis-Judice-Ninke"
+  , kernelsWeightsByTone: "Weights by tone"
   , fewerLevels: "Fewer levels"
   , moreLevels: "More levels"
   , method: "Method"
@@ -302,10 +305,15 @@ texts =
       Fan -> "Fan"
       ShiauFan -> "Shiau-Fan"
       ShiauFan2 -> "Shiau-Fan 2"
+      Ostromoukhov -> "Ostromoukhov"
+      ZhouFang -> "Zhou-Fang"
   , bayer: "Ordered dithering (Bayer map)"
   , bayerOff: "None"
   , bayerSide: \side -> show side <> "×" <> show side
   , bayerNeedsLevels: "Ordered dithering works over levels, not with a threshold or a palette. For black and white, choose 2 levels and \"Turn the picture gray first\"."
+  -- Zhou-Fang with a Bayer map (decision 39): the map would set the threshold
+  -- that Zhou-Fang raises by noise.
+  , bayerNotWithZhouFang: "Zhou-Fang sets its own threshold, raised by noise, which a Bayer map would replace. For ordered dithering with weights by tone, choose Ostromoukhov."
   , gamma: "Gamma"
   -- Under the gamma, when it can't change anything (`gammaActs`).
   , gammaNoEffect: "Gamma changes the picture only when it's dithered with an error diffusion or a Bayer map."

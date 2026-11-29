@@ -7,8 +7,13 @@
 module Puregrain.Internal.Params
   ( DitherParams(..)
   , Scan(..)
+  , Diffusion(..)
   , defaults
   , withKernel
+  , withDiffusion
+  , fixedKernel
+  , ostromoukhov
+  , zhouFang
   , withGamma
   , withScan
   , raster
@@ -16,17 +21,25 @@ module Puregrain.Internal.Params
   , gammaOf
   , CompiledParams
   , compileParams
+  , compileKernelParams
   , rightToLeft
   ) where
+
+import Prelude (class Semiring, Unit, unit)
 
 import Data.Int (odd)
 import Puregrain.Internal.Gamma (Gamma(..))
 import Puregrain.Internal.Kernel (CompiledKernel, compileKernel)
+import Puregrain.Internal.Ostromoukhov (ostromoukhovWeights)
+import Puregrain.Internal.WeightsByTone (WeightsByTone, compileWeightsByTone)
+import Puregrain.Internal.ZhouFang (zhouFangWeights)
 import Puregrain.Kernel (Kernel, noDiffusion)
+import Puregrain.Pixel (class MapChannels, class Scalable)
 
--- | How an image is dithered, apart from the quantizer: the kernel, where
--- | each pixel's error goes; the gamma, in which light; and the scan, the
--- | order the pixels are visited in. Opaque: start from `defaults` and
+-- | How an image is dithered, apart from the quantizer: the diffusion,
+-- | where each pixel's error goes (a kernel, or a method by tone); the
+-- | gamma, in which light; and the scan, the order the pixels are visited
+-- | in. Opaque: start from `defaults` and
 -- | change one setting at a time with the `with…` functions, chained with
 -- | `#`:
 -- |
@@ -47,10 +60,20 @@ import Puregrain.Kernel (Kernel, noDiffusion)
 -- need a type parameter and a second params type for the cells, or a check
 -- at run time.
 newtype DitherParams = DitherParams
-  { kernel :: Kernel
+  { diffusion :: Diffusion
   , gamma :: Gamma
   , scan :: Scan
   }
+
+-- | How each pixel's error is spread, for `withDiffusion`: a kernel's
+-- | fixed weights (`fixedKernel`), or weights that depend on the pixel's
+-- | tone (`ostromoukhov`). Opaque.
+-- A description, compiled where the drivers read the settings and know
+-- the pixel type: a table by tone is built then, once per run (the
+-- function), and dropped with the run.
+data Diffusion
+  = FixedKernel Kernel
+  | ByTone (Unit -> WeightsByTone)
 
 -- | The order the pixels are visited in, for `withScan`: `raster` or
 -- | `serpentine`. Opaque.
@@ -65,9 +88,9 @@ data Scan = Raster | Serpentine
 -- | `Puregrain.Ordered`; add a kernel with `withKernel` for error
 -- | diffusion.
 defaults :: DitherParams
-defaults = DitherParams { kernel: noDiffusion, gamma: Off, scan: Raster }
+defaults = DitherParams { diffusion: FixedKernel noDiffusion, gamma: Off, scan: Raster }
 
--- | Sets the kernel.
+-- | Sets the kernel: the same as `withDiffusion (fixedKernel kernel)`.
 -- |
 -- | - `Kernel`: where each pixel's error goes, from `Puregrain.Kernel`;
 -- |   `noDiffusion` for nowhere.
@@ -75,7 +98,66 @@ defaults = DitherParams { kernel: noDiffusion, gamma: Off, scan: Raster }
 -- |
 -- | Returns the settings with that kernel, the others unchanged.
 withKernel :: Kernel -> DitherParams -> DitherParams
-withKernel kernel (DitherParams p) = DitherParams p { kernel = kernel }
+withKernel kernel = withDiffusion (FixedKernel kernel)
+
+-- | Sets the diffusion. It and `withKernel` set the same setting, so the
+-- | later of the two counts.
+-- |
+-- | - `Diffusion`: `fixedKernel` with a kernel, or `ostromoukhov`.
+-- | - `DitherParams`: the settings to change.
+-- |
+-- | Returns the settings with that diffusion, the others unchanged.
+-- |
+-- | ```purescript
+-- | params = defaults # withDiffusion ostromoukhov
+-- | ```
+withDiffusion :: Diffusion -> DitherParams -> DitherParams
+withDiffusion diffusion (DitherParams p) = DitherParams p { diffusion = diffusion }
+
+-- | A kernel's diffusion: the same weights for every pixel, from
+-- | `Puregrain.Kernel`.
+fixedKernel :: Kernel -> Diffusion
+fixedKernel = FixedKernel
+
+-- | Ostromoukhov's variable-coefficient error diffusion (SIGGRAPH 2001):
+-- | three neighbours, right, down-left and down, whose weights depend on
+-- | the pixel's tone, from a table tuned so that flat areas of every gray
+-- | come out as even patterns, without the lines and lattices of
+-- | Floyd–Steinberg in its worst grays.
+-- |
+-- | Each channel looks its weights up by its own tone. The tone is where
+-- | the pixel's original value lies between the two levels around it,
+-- | so that a mix of two levels gets the row tuned for that mix: with
+-- | black and white, the value itself; with a palette, the mean of the
+-- | pixel's channels, the same in each, as palette colors have no order to
+-- | lie between and the palette decides on the whole pixel; in a machine's
+-- | cells, the share along the cell's two colors.
+-- |
+-- | It always scans serpentine, as the method is defined, whatever
+-- | `withScan` says. Its table, its sources and what it looks like:
+-- | [docs/weights-by-tone/ostromoukhov.md](https://github.com/roman-mkh/puregrain/blob/master/docs/weights-by-tone/ostromoukhov.md).
+ostromoukhov :: Diffusion
+ostromoukhov = ByTone ostromoukhovWeights
+
+-- | Zhou and Fang's error diffusion with threshold modulation (SIGGRAPH
+-- | 2003): Ostromoukhov's three neighbours with weights of its own by
+-- | tone, and a threshold raised at random, `128 + (noise mod 128) ×
+-- | m(tone)`, with a strength m by tone. The noise breaks up the regular
+-- | patterns Ostromoukhov's method still shows in the mid-tones, for a
+-- | little more grain.
+-- |
+-- | The threshold is raised by a fraction of the interval between the two
+-- | levels around a value, so with more levels each interval gets the
+-- | black-and-white patterns, scaled; per channel by each channel's tone;
+-- | in a machine's cells along the cell's two colors. Palettes, ordered
+-- | dithering and quantizers of one's own have no threshold to raise:
+-- | with them, it diffuses with its weights alone. The noise comes from a
+-- | hash of the pixel's position, with a fixed seed: the same picture
+-- | dithers alike everywhere, every time. It always scans serpentine.
+-- | Its tables, its sources and what it looks like:
+-- | [docs/weights-by-tone/zhou-fang.md](https://github.com/roman-mkh/puregrain/blob/master/docs/weights-by-tone/zhou-fang.md).
+zhouFang :: Diffusion
+zhouFang = ByTone zhouFangWeights
 
 -- | Sets the gamma.
 -- |
@@ -126,13 +208,28 @@ gammaOf (DitherParams p) = p.gamma
 -- | kernel's offsets sorted by row (`CompiledKernel`), and the scan. The
 -- | kernel's compiled form stays apart from the scan, since the scan isn't
 -- | a property of the kernel: the per-pixel `step` needs only the kernel.
-type CompiledParams =
-  { kernel :: CompiledKernel
+-- | Typed by the pixel, since the compiled kernel's weights are pixels
+-- | (one weight per channel).
+type CompiledParams a =
+  { kernel :: CompiledKernel a
   , scan :: Scan
   }
 
-compileParams :: DitherParams -> CompiledParams
-compileParams (DitherParams p) = { kernel: compileKernel p.kernel, scan: p.scan }
+-- | The settings compiled for a pixel type. The rule between settings
+-- | lives here: a diffusion by tone always scans serpentine, as the
+-- | methods by tone are defined (Ostromoukhov's table was tuned for it),
+-- | whatever the scan set.
+compileParams :: forall a. Semiring a => Scalable a => MapChannels a => DitherParams -> CompiledParams a
+compileParams (DitherParams p) = case p.diffusion of
+  FixedKernel kernel -> { kernel: compileKernel kernel, scan: p.scan }
+  ByTone table -> { kernel: compileWeightsByTone (table unit), scan: Serpentine }
+
+-- | A kernel alone compiled, with every row left to right: the settings
+-- | of the drivers that take a kernel and nothing else (`ditherImage`,
+-- | `initDithering`, and their twins with a gamma). Needs no
+-- | `MapChannels`, since a kernel's weights don't depend on the tone.
+compileKernelParams :: forall a. Semiring a => Scalable a => Kernel -> CompiledParams a
+compileKernelParams kernel = { kernel: compileKernel kernel, scan: Raster }
 
 -- | Whether row `y` (counted from 0, the image's top) is scanned right to
 -- | left. Not stored anywhere: every row works it out from its own index,

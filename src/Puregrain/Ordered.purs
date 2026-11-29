@@ -29,7 +29,7 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Number (round)
 import Puregrain.Internal.Gamma (isOff, toLightValue)
-import Puregrain.Quantize (Quantize, quantizeInLight)
+import Puregrain.Internal.Quantize (Quantize(..), ignoresRaise, levelsInLight, toneBetween)
 import Partial.Unsafe (unsafePartial)
 
 -- | A threshold map: a grid of thresholds, each strictly between 0 and 1,
@@ -185,8 +185,9 @@ thresholdAt (ThresholdMap m) { x, y } =
 -- The levels are sorted once per image, when the driver resolves the
 -- quantizer, not per pixel.
 ordered :: ThresholdMap -> NonEmptyArray Number -> Quantize Number
-ordered thresholdMap levels = quantizeInLight \gamma ->
+ordered thresholdMap levels = Quantize \conversion ->
   let
+    gamma = conversion.gamma
     -- the levels as given with gammaOff (the same numbers as before
     -- gammas existed); with a curve, rounded to whole bytes and in light
     sorted = NEA.toArray (NEA.sort (map (toLightValue gamma) (if isOff gamma then levels else map round levels)))
@@ -205,5 +206,12 @@ ordered thresholdMap levels = quantizeInLight \gamma ->
       if lastIndex == 0 || v <= lowest then lowest
       else if v >= highest then highest
       else go t v 1
+    -- the tone: where a value lies between the levels the map chooses from
+    tone = toneBetween (levelsInLight gamma levels)
+    decide context v = between (thresholdAt thresholdMap context) v
   in
-    \context v -> between (thresholdAt thresholdMap context) v
+    -- the map modulates the threshold already: a raise is ignored
+    { quantize: decide
+    , quantizeRaised: ignoresRaise decide
+    , tone: \_ v -> tone v
+    }

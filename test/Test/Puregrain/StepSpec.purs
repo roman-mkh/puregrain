@@ -5,18 +5,22 @@ import Prelude
 import Data.Array as Array
 import Data.List.Lazy as LL
 import Data.Tuple (Tuple(..), fst, snd)
-import Test.QuickCheck ((===))
+import Test.QuickCheck (arbitrary, (===))
+import Test.QuickCheck.Gen (choose)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
 import Test.Spec.QuickCheck (quickCheck)
 
-import Puregrain.Internal.Kernel (CompiledKernel, compileKernel)
+import Puregrain.Internal.Kernel (CompiledKernel, CompiledOffset, compileKernel, fixed)
 import Puregrain.Kernel (floydSteinberg, noDiffusion)
-import Puregrain.Quantize (quantize, runQuantize)
+import Puregrain.Internal.Gamma (noConversion)
+import Puregrain.Internal.Quantize (compileQuantize)
+import Puregrain.Quantize (quantize)
 import Puregrain.Internal.Row (initBuilding)
 import Puregrain.Internal.State (RowLayer, RowState, freshLayer)
 import Puregrain.Internal.Step (step)
-import Test.Puregrain.Arbitrary (TestKernel(..), TestRow(..))
+import Puregrain.Pixel (RGB, scale)
+import Test.Puregrain.Arbitrary (TestKernel(..), TestRGB(..), TestRow(..))
 import Test.Puregrain.Util (approxArrayEqual, takeAsArray, validKernel)
 
 quantizeThreshold :: Number -> Number
@@ -35,7 +39,7 @@ quantizeThreshold x = if x < 128.0 then 0.0 else 255.0
 -- | full row via `commitBuilding`'s `replace` — faking that safely in
 -- | isolation isn't worth it; `Test.Puregrain.RowSpec`'s multi-row fold
 -- | exercises that case naturally, via the real code path.)
-freshRowState1 :: CompiledKernel -> RowState LL.List Number
+freshRowState1 :: CompiledKernel Number -> RowState LL.List Number
 freshRowState1 compiled =
   { current: freshLayer compiled.currentOffsets
   , matured: map (const ([] :: RowLayer LL.List Number)) compiled.futureLayers
@@ -48,25 +52,25 @@ freshRowState1 compiled =
 -- | current's shape (fifo count) always matches compiled.currentOffsets
 -- | exactly — freshLayer builds it that way, and step's zipWith against
 -- | compiled.currentOffsets can only preserve that length, never change it.
-currentShapeOk :: CompiledKernel -> RowState LL.List Number -> Boolean
+currentShapeOk :: CompiledKernel Number -> RowState LL.List Number -> Boolean
 currentShapeOk compiled rs = Array.length rs.current == Array.length compiled.currentOffsets
 
 -- | building's nested shape (layer count, and fifo count within each
 -- | layer) always matches compiled.futureLayers exactly, for the same
 -- | zipWith-preserves-length reason as current.
-buildingShapeOk :: CompiledKernel -> RowState LL.List Number -> Boolean
+buildingShapeOk :: CompiledKernel Number -> RowState LL.List Number -> Boolean
 buildingShapeOk compiled rs =
   map Array.length rs.building == map Array.length compiled.futureLayers
 
 -- | Folds `step` across a row, checking current/building's shape after
 -- | every pixel (not just at the end) — catches a transient violation
 -- | as early as possible, rather than only at the last pixel.
-foldStepsCheckingShape :: CompiledKernel -> Array Number -> Boolean
+foldStepsCheckingShape :: CompiledKernel Number -> Array Number -> Boolean
 foldStepsCheckingShape compiled row =
   snd (Array.foldl go (Tuple (freshRowState1 compiled) true) row)
   where
   go (Tuple rs okSoFar) px =
-    let Tuple rs' _q = step compiled (runQuantize (quantize quantizeThreshold)) rs px
+    let Tuple rs' _q = step compiled (compileQuantize noConversion (quantize quantizeThreshold)) rs px
     in Tuple rs' (okSoFar && currentShapeOk compiled rs' && buildingShapeOk compiled rs')
 
 spec :: Spec Unit
@@ -82,7 +86,7 @@ spec = describe "Puregrain.Internal.Step" do
         let
           compiled = compileKernel kernel
           final = Array.foldl
-            (\rs px -> fst (step compiled (runQuantize (quantize quantizeThreshold)) rs px))
+            (\rs px -> fst (step compiled (compileQuantize noConversion (quantize quantizeThreshold)) rs px))
             ((freshRowState1 compiled) { y = 7 })
             row
         in { x: final.x, y: final.y } === { x: Array.length row, y: 7 }
@@ -94,7 +98,7 @@ spec = describe "Puregrain.Internal.Step" do
           width = Array.length row
           positions = Array.foldl
             ( \(Tuple rs xs) px ->
-                Tuple (fst (step compiled (runQuantize (quantize quantizeThreshold)) rs px)) (Array.snoc xs rs.x)
+                Tuple (fst (step compiled (compileQuantize noConversion (quantize quantizeThreshold)) rs px)) (Array.snoc xs rs.x)
             )
             (Tuple ((freshRowState1 compiled) { x = width - 1, xStep = -1 }) [])
             row
@@ -106,7 +110,7 @@ spec = describe "Puregrain.Internal.Step" do
           compiled = compileKernel kernel
           expectedShape = map Array.length (freshRowState1 compiled).matured
           finalState = Array.foldl
-            (\rs px -> fst (step compiled (runQuantize (quantize quantizeThreshold)) rs px))
+            (\rs px -> fst (step compiled (compileQuantize noConversion (quantize quantizeThreshold)) rs px))
             (freshRowState1 compiled)
             row
         in map Array.length finalState.matured === expectedShape
@@ -116,7 +120,7 @@ spec = describe "Puregrain.Internal.Step" do
       let
         compiled = compileKernel floydSteinberg
         initial = freshRowState1 compiled
-        Tuple rowState1 quantizedPixel = step compiled (runQuantize (quantize quantizeThreshold)) initial 100.0
+        Tuple rowState1 quantizedPixel = step compiled (compileQuantize noConversion (quantize quantizeThreshold)) initial 100.0
         outErr = 100.0
 
       quantizedPixel `shouldEqual` 0.0
@@ -139,10 +143,10 @@ spec = describe "Puregrain.Internal.Step" do
         compiled = compileKernel kernel
         initial = freshRowState1 compiled
 
-      compiled.futureLayers `shouldEqual` []
+      Array.length compiled.futureLayers `shouldEqual` 0
       Array.length initial.building `shouldEqual` 0
 
-      let Tuple rowState1 q = step compiled (runQuantize (quantize quantizeThreshold)) initial 200.0
+      let Tuple rowState1 q = step compiled (compileQuantize noConversion (quantize quantizeThreshold)) initial 200.0
       q `shouldEqual` 255.0
       Array.length rowState1.building `shouldEqual` 0
       case rowState1.current of
@@ -155,7 +159,7 @@ spec = describe "Puregrain.Internal.Step" do
           compiled = compileKernel noDiffusion
           outputs = Array.foldl
             ( \(Tuple rs acc) px ->
-                let Tuple rs' q = step compiled (runQuantize (quantize quantizeThreshold)) rs px
+                let Tuple rs' q = step compiled (compileQuantize noConversion (quantize quantizeThreshold)) rs px
                 in Tuple rs' (Array.snoc acc q)
             )
             (Tuple (freshRowState1 compiled) [])
@@ -167,7 +171,26 @@ spec = describe "Puregrain.Internal.Step" do
         kernel = validKernel [ { dx: 1, dy: 0, weight: 0.0 } ]
         compiled = compileKernel kernel
         initial = freshRowState1 compiled
-        Tuple rowState1 _ = step compiled (runQuantize (quantize quantizeThreshold)) initial 200.0
+        Tuple rowState1 _ = step compiled (compileQuantize noConversion (quantize quantizeThreshold)) initial 200.0
       case rowState1.current of
         [ f ] -> approxArrayEqual (takeAsArray 1 f) [ 0.0 ] `shouldEqual` true
         _ -> fail "unexpected current shape"
+
+  describe "weights (a kernel's, compiled into pixels)" do
+    -- The refactoring that made weights pixels must not change a bit: the
+    -- step multiplies the weight's pixel (w, w, w) by the error, where it
+    -- used to scale the error by w.
+    it "an offset's share is `scale weight error` exactly, for gray and RGB, whatever the tone" do
+      quickCheck do
+        weight <- choose (-2.0) 2.0
+        e <- choose (-400.0) 400.0
+        TestRGB err <- arbitrary
+        TestRGB tone <- arbitrary
+        let
+          offset = { dx: 1, dy: 0, weight }
+          gray = fixed offset :: CompiledOffset Number
+          color = fixed offset :: CompiledOffset RGB
+        pure
+          ( { gray: gray.weightFor e * e, color: color.weightFor tone * err }
+              === { gray: scale weight e, color: scale weight err }
+          )
