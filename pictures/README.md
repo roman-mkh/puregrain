@@ -22,7 +22,8 @@ npm run dither-cli -- pictures/macaw-and-toucan.png birds-vga.png --palette cga1
 ```
 
 With the npm package `puregrain`, for Node.js 22 or later, download the
-picture first:
+picture first (in Windows PowerShell, type `curl.exe`: there `curl` is
+another command):
 
 ```bash
 curl -LO https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png
@@ -37,6 +38,26 @@ it doesn't: [docs/gamma.md](../docs/gamma.md).
 In [puregrain lab](https://roman-mkh.github.io/puregrain/), without
 installing anything: "try the sample picture", before you choose a
 picture of your own.
+
+## The showcase picture
+
+`showcase.png`, at the top of the repository's README and of the npm
+package's page, shows the macaw's head three times: as it is, dithered
+with `--palette cga16`, and with `--palette bw`, each with the eye
+magnified seven times. `make-showcase.mjs` makes it: it dithers the whole
+picture through the command-line tool, crops the results, and draws the
+rings, arrows and discs; the magnified pixels are the picture's own,
+copied, not resampled. So the READMEs' commands give exactly the pixels
+shown. The script also runs those commands with every setting given, and
+stops if the two differ, as they would after a change of the tool's
+defaults. Run it after `npm run build`:
+
+```bash
+npm run showcase
+```
+
+It writes `showcase.png` only when its pixels changed; after a change to
+the tool, it should report the picture unchanged.
 
 ## Where it comes from
 

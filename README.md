@@ -15,6 +15,23 @@ palette such as CGA or the Commodore 64. It comes with a
 [puregrain lab](https://roman-mkh.github.io/puregrain/), a web app that
 dithers pictures in the browser.
 
+![A scarlet macaw's head three times: the original photo, dithered to 16 colors, and to black and white; under each, a circle magnifies the eye seven times, where the single pixels show](pictures/showcase.png)
+
+The macaw from the [sample picture](pictures/README.md): as it is,
+dithered to the PC's 16 colors (CGA), and to black and white, both with
+Floyd–Steinberg. The circles magnify the eye seven times. Made with the
+command-line tool, without installing anything (Node.js 22 or later):
+
+```bash
+npx puregrain macaw-and-toucan.png colors.png --palette cga16
+npx puregrain macaw-and-toucan.png bw.png --palette bw
+```
+
+To run them, save [the picture](https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png)
+first, or download it with
+`curl -LO https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png`
+(in Windows PowerShell, `curl.exe`).
+
 > **Status: first release (0.x).** The library works and is tested.
 > Before 1.0, a breaking change raises the minor version (0.1 → 0.2);
 > [CHANGELOG.md](CHANGELOG.md) lists the changes. API reference:

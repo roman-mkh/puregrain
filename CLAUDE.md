@@ -318,6 +318,23 @@ from the code alone.
   (not in the npm package, which stays small). Committed once: a
   replaced version would stay in git's history for good. Not in
   `samples/`, which is gitignored scratch.
+  `showcase.png` (2026-11-29, the user's idea and choices) is the
+  picture under the intro of the root README and of the npm README: the
+  macaw's head (a 256 × 256 crop) as it is, with `--palette cga16` and
+  with `--palette bw` (Floyd–Steinberg both), each with a ring on the
+  eye and the eye magnified 7× in a disc below, an arrow between; 844 px
+  wide, so GitHub shows it 1:1 (side layouts were tried: wider, shrunk,
+  the dots blurred). `cga16`, not `c64` or `zx15`: per-pixel colors
+  are no real C64 or Spectrum screen, which a retro fan could take the
+  README's first picture for; the PC's 16 could be shown per pixel (EGA).
+  `make-showcase.mjs` (`npm run showcase`, after `npm run build`)
+  dithers the whole picture through the CLI, then crops, so the READMEs'
+  commands (`npx puregrain … --palette cga16` / `bw`, the picture saved
+  by a link or `curl -LO` first; on the npm page in "Run it") give the
+  pixels shown; it runs them as printed and
+  with every setting given, and stops if they differ (a default changed).
+  Written only when its pixels changed, like the logo; after a change to
+  the CLI, it must report the picture unchanged.
 - **`.purs-repl`** (the REPL's startup file, at the workspace root) is
   committed, through an exception in `.gitignore` (since 2026-10-08;
   spago's own template ignores `.purs*` and treats it as personal, and
@@ -427,8 +444,8 @@ from the code alone.
 - `logo/README.md` — the logo's files, their use, and how it's made and
   made again; `logo/LICENSE.md`, its terms.
 - `pictures/README.md` — the sample picture: what it shows, trying it
-  (checkout, npm, the lab), where it comes from (the prompt), its
-  license.
+  (checkout, npm, the lab), the showcase picture and its script, where it
+  comes from (the prompt), its license.
 - `docs/similar-tools.md` — an internal working document, not linked
   from the README (the user, 2026-11-04): a survey of similar tools, the
   facts behind the positioning. Part 1, converters for retro machines

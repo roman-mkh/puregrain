@@ -78,6 +78,12 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       into one buffer, but buffers live outside the JS heap), and print progress every few percent to stderr
       (the benchmark only looks for the "Dithered in … ms" line). Whether this also fixes the slowdown on
       large images depends on the scaling experiments (see "Performance").
+- [ ] **A URL as the input** (an idea, the user, 2026-11-29): `npx puregrain https://…/macaw-and-toucan.png out.png`,
+      the picture fetched with Node's `fetch`, so the READMEs' examples need no download first (today: a link, or
+      `curl -LO`, `curl.exe` in Windows PowerShell). A new public option of the CLI's: to decide are `http:`
+      only or `https:` only, redirects, a size limit, timeouts and the error messages, and the output's default
+      name (`.tap` takes its tape name from the output file, which stays required). `check:cli` would need a
+      local server, as the checks must run offline (`check:npm` alone uses the network).
 - [ ] **Compact PNG output:** 1-bit PNGs for black and white, and indexed PNGs (color type 3, 1–8 bits)
       for palettes; today every output has 8 bits per channel. Measured 2026-10-09: the same black-and-white
       image as a 1-bit PNG is half the size (2.66 → 1.33 MB for a 6000 × 5807 photo, 46% for the 512² gray

@@ -9,18 +9,31 @@ machines' own files.
 It gives the same pixels as [puregrain lab](https://roman-mkh.github.io/puregrain/),
 the same dithering in the browser, and the machines' files byte for byte.
 
+![A scarlet macaw's head three times: the original photo, dithered to 16 colors, and to black and white; under each, a circle magnifies the eye seven times, where the single pixels show](https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/showcase.png)
+
+The macaw from puregrain's [sample picture](https://github.com/roman-mkh/puregrain/blob/master/pictures/README.md):
+as it is, dithered to the PC's 16 colors (CGA), and to black and white,
+both with Floyd–Steinberg. The circles magnify the eye seven times.
+
 ## Run it
 
-Needs Node.js 22 or later. Without installing anything:
+Needs Node.js 22 or later. Without installing anything, these two
+commands make the pictures above:
 
 ```bash
-npx puregrain photo.png out.png --palette c64
+npx puregrain macaw-and-toucan.png colors.png --palette cga16
+npx puregrain macaw-and-toucan.png bw.png --palette bw
 ```
 
-Or install the `puregrain` command:
+Save [the picture](https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png) first, or download it with
+`curl -LO https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png`
+(in Windows PowerShell, `curl.exe`).
+
+Or install the `puregrain` command, and leave out `npx`:
 
 ```bash
 npm install --global puregrain
+puregrain photo.png out.png --palette c64 --kernel atkinson
 ```
 
 ## Examples
@@ -49,8 +62,9 @@ what each does, with more examples:
 
 ## More
 
-- [puregrain lab](https://roman-mkh.github.io/puregrain/): the same
-  dithering in the browser, with nothing to install.
+- [puregrain lab](https://roman-mkh.github.io/puregrain/): a web app for
+  dithering in the browser, with nothing to install. Try the settings
+  there; here they give the same pixels.
 - [The library](https://pursuit.purescript.org/packages/purescript-puregrain),
   for dithering inside PureScript programs.
 - [Source, docs and issues](https://github.com/roman-mkh/puregrain).

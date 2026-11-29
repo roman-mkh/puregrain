@@ -4,7 +4,8 @@ An internal working document: what else converts pictures with
 dithering, and where puregrain stands among them, the facts behind its
 positioning. Part 1, the converters for
 retro machines, was made on 2026-11-03, and puregrain's own entries
-updated on 2026-11-16, for 0.2.2; part 2, general dithering tools and
+updated on 2026-11-16, for 0.2.2, and on 2026-11-29, for 0.4.0
+(unreleased: serpentine scanning, Ostromoukhov, Zhou–Fang); part 2, general dithering tools and
 libraries, is still to come.
 
 The facts come from each tool's own README or page, and one overview
@@ -23,7 +24,7 @@ don't say, not that the feature is missing. Links: [Sources](#sources).
 | [BitPast](https://portwally.github.io/Bitpast/) | macOS app (App Store) | 15 machines, among them ZX Spectrum, C64 (also PETSCII), Amstrad CPC, MSX, BBC Micro, Apple II, Atari, Amiga, IBM PC | over 20 formats (`.scr`, `.prg`, Koala, Art Studio, `.sc2`…) and disk images (`.trd`, `.d64`, `.dsk`…) | "15+ algorithms", not named | not stated | not stated |
 | [RetroPIC](https://github.com/marlow75/retropic) | Java desktop app | C64, C16/Plus/4, VIC-20, C128, ZX Spectrum, Amstrad CPC, Atari ST, Amiga, PC CGA/VESA text | `.prg`, Koala, Art Studio, `.scr`, DEGAS, IFF, `.com` | Bayer, blue noise, Floyd–Steinberg, noise, Atkinson | not stated | not stated |
 | [Img2Spec](https://github.com/jarikomppa/img2spec) (Jari Komppa) | desktop app | ZX Spectrum | its own `.isw`, a C header | not described; "an artist tool", with manual adjustment | not stated | not stated |
-| **puregrain** | library (PureScript), CLI, browser | ZX Spectrum (all colors, normal, bright), C64 hires | `.scr`, a self-loading `.tap`, a `.prg` with a BASIC viewer, Art Studio `.art` | 11 kernels since 0.2.1 (Floyd–Steinberg, Atkinson, JJN, Stucki, Burkes, three Sierras, Fan, two by Shiau and Fan; in the web app since its v2.2) and your own; Bayer 2 to 16 and your own maps, also inside cells | nearest color in RGB; linear light since 0.2.2, a choice of five curves (off by default), the same bytes on every JavaScript engine, with an engine check; perceptual distance planned | MIT; property tests against an independent reference, 27 CLI checks, 92 browser checks in three engines; the same bytes from the library, the CLI and the web app |
+| **puregrain** | library (PureScript), CLI, browser | ZX Spectrum (all colors, normal, bright), C64 hires | `.scr`, a self-loading `.tap`, a `.prg` with a BASIC viewer, Art Studio `.art` | 11 kernels since 0.2.1 (Floyd–Steinberg, Atkinson, JJN, Stucki, Burkes, three Sierras, Fan, two by Shiau and Fan; in the web app since its v2.2) and your own; serpentine scanning since 0.3.1; weights by tone in 0.4.0, Ostromoukhov and Zhou–Fang (in the web app since v2.7 and v2.8); Bayer 2 to 16 and your own maps, also inside cells | nearest color in RGB; linear light since 0.2.2, a choice of five curves (off by default), the same bytes on every JavaScript engine, with an engine check; perceptual distance planned | MIT; property tests against an independent reference, 20 end-to-end CLI checks, 117 browser checks in three engines; the same bytes from the library, the CLI and the web app |
 
 ## What it says about puregrain
 
@@ -35,8 +36,15 @@ don't say, not that the feature is missing. Links: [Sources](#sources).
   functions. The eight kernels of 0.2.1 (2026-11-05) narrowed that gap,
   and linear light (0.2.2, 2026-11-16) closed its part: a choice of five
   curves rather than on or off, with measured advice on which suits which
-  view, a method none of these tools publishes. Perceptual distance is
-  still planned; methods such as blue noise and Riemersma are missing.
+  view, a method none of these tools publishes. Weights by tone (0.4.0,
+  2026-11-29) close the gap in number: 13 kernels against Retro Pixel
+  Converter's 16 methods, which count Bayer 4 and 8 apart. They close no
+  gap any of these tools showed, though: none lists Ostromoukhov's or
+  Zhou and Fang's methods, which make flat areas even, where the fixed
+  kernels leave worms and stripes; so they are an edge rather than a
+  catch-up (part 2's libraries are another matter: libdither has both).
+  Still missing: kinds of method rather than kernels, blue noise,
+  Riemersma and halftone; and perceptual distance, still planned.
 - **Level: native files.** Several tools write `.scr`, `.tap`, `.prg` or
   Koala; BitPast writes even disk images. A self-loading tape and a viewer
   program are good, but not unique (ZX Spectrumizer writes a `.tap` too).
@@ -50,8 +58,10 @@ don't say, not that the feature is missing. Links: [Sources](#sources).
      GPL-3.0, so a program that uses it must be GPL too. puregrain is MIT.
   3. **Evidence for the recommendations:** the count of 300 real loading
      screens behind 2×2 and 4×4 (see
-     [machine-screens/README.md](machine-screens/README.md#which-mode-for-which-picture)).
-     None of the tools publishes such a method.
+     [machine-screens/README.md](machine-screens/README.md#which-mode-for-which-picture)),
+     and since 0.4.0 the spectra of flat grays behind the weights by tone
+     (see [weights-by-tone/](weights-by-tone/README.md)). None of the tools
+     publishes such a method.
   4. **Streaming and a stepper:** pictures of any size, row by row, from
      any source. For screens of 256 × 192 that matters little; for a
      library it does.
@@ -72,6 +82,11 @@ Seen so far (2026-11-03, from their pages' scripts):
 - [fumagalli.ar](https://fumagalli.ar/articles/mdx/introduction-to-dithering):
   an article with demos, Next.js (React); error diffusion in a web
   worker, Bayer and Thomas Knoll's pattern dithering in WebGL 2 shaders.
+
+- [libdither](https://github.com/robertkist/libdither): a C library;
+  among its methods Ostromoukhov's and Zhou and Fang's, with the same
+  values as puregrain's (seen when writing
+  [weights-by-tone/](weights-by-tone/README.md), not surveyed yet).
 
 To survey: ImageMagick, libdither, didder, image-q, and web apps such as
 Dither Me This.
