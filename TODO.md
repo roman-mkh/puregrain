@@ -183,13 +183,32 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 - [ ] **Browser demo:** compare all the dithering variants visually, with the Canvas API through FFI
       (purescript-canvas). A sibling package in the workspace, after the public API; built on the row-by-row
       stepper, in a Web Worker so the page stays responsive.
+- [ ] **The lab shows its settings as the CLI's command, with Copy** (lab v2.10, after the 0.4.0 release; the
+      user, 2026-11-29; decision 31 in web/ROADMAP.md, postponed on 2026-10-31 until `npx puregrain …` runs without
+      a checkout, which it has since 0.3.0). In the column, for the result shown: `npx puregrain <picture>
+      <download's name> --levels 4 --kernel atkinson --gamma 1.5 …`, the picture's own name and the name the
+      download gets, so that running it in the picture's folder gives the very file. After the release because the
+      line runs the CLI from npm: only once 0.4.0 is published there do the lab's library and the CLI give the
+      same pixels (`--kernel zhou-fang`, the rounded levels). The parts:
+      - the line built from the settings by the CLI's own names (`kernelName`, `paletteName`, `machineName`,
+        `formatName`, the gamma's), so it can't drift from the options; only what differs from the CLI's
+        defaults, or every setting (to decide: short to read, or immune to a change of defaults, as the logo's
+        script chooses);
+      - where the CLI can't follow yet, said next to the line instead of a wrong command: a picture fitted to a
+        screen (no `--fit`) or with transparent parts (no `--background`), both items under "Command-line
+        tool"; the line comes back for them when those options do;
+      - Copy through the browser's clipboard (HTTPS or localhost: Pages and the dev server are; decision 32);
+        the line selectable too, for a browser that refuses;
+      - checks: a spec that the line, parsed by the CLI's own option parser (`Options`), gives the lab's
+        settings, for every target, method and gamma; `check:web` copies the line in each engine, runs it with
+        the CLI on the host, and compares the file with the lab's download, byte for byte;
+      - docs: `web/README.md` (the table of options stays, the line shows it live) and its checklist.
 - [ ] **The npm package's JavaScript API:** a monomorphic JS layer (JavaScript can't call class-polymorphic
       functions), with `.d.ts` types, in the npm package `puregrain`, which holds the command-line tool
       since 2026-11-18 (`npm/`, first published with the next release). Its `"exports"` allows only
       `./package.json` so far, so the API's entry only adds. Most of the layer exists in the lab's worker
       (`Puregrain.Web.Settings`, `.Dither`, `.Run`: settings to library values to rows of RGBA bytes); moved
-      to a shared place, the lab and the API stay alike by construction. Once the CLI is on npm, the web UI can
-      show its settings as the CLI's command, with Copy (web/ROADMAP.md, decision 31).
+      to a shared place, the lab and the API stay alike by construction.
 
       After it (ideas, the user, 2026-11-29):
       - **A JavaScript and TypeScript example** of the API in an online playground (CodePen, JSFiddle or
