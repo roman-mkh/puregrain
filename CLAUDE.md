@@ -1558,6 +1558,20 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   local merge into `master` before its pull request was opened, so that
   merge stayed, with green CI; and `npm publish` without `npm login`
   answers 404 Not Found, not 401 (`npm whoami` shows it).
+- **0.4.0 was published on 2026-11-29** (22:15 UTC): tag `v0.4.0` on
+  `fa521ca` ("Release 0.4.0", on `master` after the merge of the branch
+  `ostromoukhov`), registry job `fbe2b14c-f50e-46f3-a52f-d3599220b175`
+  (log: https://registry.purescript.org/api/v1/jobs/fbe2b14c-f50e-46f3-a52f-d3599220b175;
+  finished after 53 s, `success: true`, docs on Pursuit), CI green on
+  `master` and on the tag, GitHub Release created by CI at 22:22 UTC, lab
+  v2.9 on Pages. Contents: Ostromoukhov's and Zhou–Fang's error diffusion
+  (`withDiffusion`, `--kernel ostromoukhov`/`zhou-fang`), levels rounded
+  under every gamma; breaking (`MapChannels` for the `…By` drivers,
+  `zipChannels`) and output-changing, so a minor version. The package set
+  stayed 83.3.0: 85.2.0 changed none of our 98 locked packages. npm:
+  `puregrain@0.4.0` published by the user (shasum `482e97d5…`), confirmed
+  with `npx puregrain@0.4.0 --version` from an empty folder, about a minute
+  after the publish, as at 0.3.0.
 - Releases (decided 2026-10-07): `spago publish` checks a clean tree,
   the tag against `publish.version` and the version ranges, then
   **pushes the tag itself** right before calling the registry (verified
