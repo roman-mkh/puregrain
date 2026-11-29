@@ -101,7 +101,8 @@ samples/output-master`) and give `--builds samples/output-master,output`
     `--levels 6` so it compares directly with `--palette websafe216`: the
     two produce byte-identical output.
   - **Kernels:** Floyd–Steinberg, Atkinson and JJN, and since 2026-11-28
-    Ostromoukhov (which always scans serpentine), all on the default
+    Ostromoukhov, and since 2026-11-29 Zhou–Fang (both always scan
+    serpentine), all on the default
     `--threshold 128` with the gray composite.
   - **Ordered** (since 2026-10-04): `--bayer 8` on the gray composite,
     without diffusion (`--kernel none`) and with Floyd–Steinberg, against
@@ -1229,3 +1230,57 @@ one speed too; five runs can't say more.
   way since phase 0: worth the look the large-image suite was to give them
   ([TODO.md](../TODO.md)), with more runs of fewer configurations, for
   example `--suite modes --sizes 512 --runs 15` with both builds.
+
+---
+
+## 2026-11-29 — Zhou–Fang's cost
+
+The kernels suite with Zhou–Fang's error diffusion with threshold
+modulation (`--kernel zhou-fang`), which joined it in this run: Ostromoukhov's
+three neighbours with weights of its own by tone, and a threshold raised
+per pixel by a hash of the position times a strength by tone.
+
+**Environment:**
+
+- Date: 2026-11-29; commit 2755cc9 (branch `ostromoukhov`), plus zhou-fang added to the kernels suite in `scripts/benchmark.mjs`
+- CPU: Intel(R) Core(TM) Ultra 9 185H (11 logical cores); memory: 27 GiB
+- Power: mains (AC)
+- OS: Linux 6.8.0-1074-azure (x64)
+- Node v22.23.5; purs 0.15.17; spago 1.0.4
+- 5 runs per configuration, interleaved; median reported
+
+### Results
+
+**Kernels** (threshold 128, gray; median ms):
+
+| Side N | floyd-steinberg | atkinson | jjn | ostromoukhov | zhou-fang | atkinson ÷ FS | jjn ÷ FS | ostromoukhov ÷ FS | zhou-fang ÷ FS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 23.4 | 25.2 | 32.8 | 27.0 | 30.7 | ×1.08 | ×1.40 | ×1.15 | ×1.31 |
+| 128 | 46.2 | 57.3 | 78.7 | 61.6 | 63.8 | ×1.24 | ×1.70 | ×1.33 | ×1.38 |
+| 256 | 124 | 175 | 277 | 154 | 166 | ×1.41 | ×2.23 | ×1.24 | ×1.34 |
+| 512 | 498 | 698 | 1,161 | 554 | 618 | ×1.40 | ×2.33 | ×1.11 | ×1.24 |
+| 1024 | 2,108 | 3,148 | 5,348 | 2,499 | 2,647 | ×1.49 | ×2.54 | ×1.19 | ×1.26 |
+| per doubling, 256²→1024² | ×4.13 | ×4.24 | ×4.40 | ×4.03 | ×4.00 |  |  |  |  |
+
+**Run-to-run spread** ((max − min) ÷ median): median 20% for sizes 256²
+to 1024² (largest 60%, Atkinson at 1024²). **Slowest run by round**
+(256² to 1024², rounds 1–5): 1 / 2 / 4 / 4 / 4: no round stands out.
+
+### Analysis
+
+**Zhou–Fang takes ×1.24 to ×1.34 of Floyd–Steinberg's time** from 256²
+up, and ×1.06 to ×1.12 of Ostromoukhov's, whose diffusion it shares: at
+1024², about 0.14 µs more per pixel (2.52 against 2.38 µs), the hash of
+the position, the strength looked up by the tone, and the raised
+decision. Still cheaper than Atkinson (×1.40 to ×1.49) and JJN (×2.2 to
+×2.5); its time grows with the pixel count, ×4.00 per doubling.
+
+**The other kernels ran about 5% slower than on 2026-11-28** (Floyd–Steinberg
+2,108 against 2,041 ms at 1024², Ostromoukhov 2,499 against 2,287):
+within what two runs of the same build differ by. The step's code for
+them is unchanged since then (the raise is a separate path, taken only
+when a method has one); compare the ratios within a run.
+
+### Next steps
+
+- Nothing to do about Zhou–Fang's cost.

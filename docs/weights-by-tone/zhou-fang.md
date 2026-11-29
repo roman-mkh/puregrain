@@ -179,3 +179,12 @@ Floyd–Steinberg with serpentine scanning:
 Which to choose: Ostromoukhov's method for the finest patterns,
 Zhou–Fang's where regular patterns would show, in large flat mid-gray
 areas.
+
+## Cost
+
+×1.24 to ×1.34 of Floyd–Steinberg's time from 256² up, and ×1.06 to
+×1.12 of Ostromoukhov's: at 1024², about 0.14 µs more per pixel than
+Ostromoukhov's, for the hash, the strength and the raised decision.
+Cheaper than Atkinson (×1.40 to ×1.49) and JJN (×2.2 to ×2.5); its time
+grows with the pixel count. Measured 2026-11-29
+([benchmarks](../benchmarks-dithering.md)).

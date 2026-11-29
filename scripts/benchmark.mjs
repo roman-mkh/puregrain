@@ -41,9 +41,9 @@ const MODES = [
 ];
 
 // Kernels, all with the default 1-bit threshold on the gray composite;
-// ostromoukhov (since 2026-11-28), weights by tone, which always scans
-// serpentine.
-const KERNELS = ['floyd-steinberg', 'atkinson', 'jjn', 'ostromoukhov'];
+// ostromoukhov (since 2026-11-28) and zhou-fang (since 2026-11-29), weights
+// by tone, which always scan serpentine.
+const KERNELS = ['floyd-steinberg', 'atkinson', 'jjn', 'ostromoukhov', 'zhou-fang'];
 
 // Ordered dithering: the 8x8 Bayer map over 2 levels on the gray
 // composite, without diffusion (kernel none) and combined with
@@ -387,7 +387,7 @@ function tables(configs, sizes, runs, suite) {
 
   if (inSuite(suite, 'kernels')) {
     out.push('**Kernels** (threshold 128, gray; median ms):', '');
-    // Runs saved before ostromoukhov joined the suite have the first three.
+    // Runs saved before ostromoukhov or zhou-fang joined the suite have fewer.
     const kernels = KERNELS.filter((k) => find(sizes[0], k, 'threshold'));
     const others = kernels.filter((k) => k !== 'floyd-steinberg');
     const rows = sizes.map((size) => {
