@@ -1015,7 +1015,7 @@ from the code alone.
     became ambiguous.
 - **Weights by tone: Ostromoukhov and Zhou–Fang** (2026-11-26 to 29,
   branch `ostromoukhov`; for 0.4.0). The spec, with every measurement and
-  rejected alternative: `git show SPEC_COMMIT:docs/ostromoukhov-spec.md`.
+  rejected alternative: `git show 1642784:docs/ostromoukhov-spec.md`.
   For users: `docs/weights-by-tone/`. Its decisions (P1–P7 in the spec):
   - **The table and the row:** Ostromoukhov's author's C table, not the
     paper's Appendix I (they differ on rows 23–71; the user preferred the

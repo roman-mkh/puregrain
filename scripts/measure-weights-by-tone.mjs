@@ -15,8 +15,8 @@
 // claims about it ("better than Floyd-Steinberg at the paper's key levels",
 // "the same patterns between any two levels") rest on these measurements,
 // and this script makes them again from the shipped code, rather than from
-// the scratch engine they were first made with (docs/ostromoukhov-spec.md,
-// 2026-11-27, in git history after the merge).
+// the scratch engine they were first made with (the spec, 2026-11-27, in
+// git history: git show 1642784:docs/ostromoukhov-spec.md).
 //
 // Method. Each gray from 1 to 254 is a flat 320 x 320 patch, dithered by
 // the CLI, measured on its inner 256 x 256 (away from the edges and the

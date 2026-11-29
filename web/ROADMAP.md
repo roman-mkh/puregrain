@@ -893,8 +893,9 @@ these decisions are phase 6's reference (the user).
       names.
 
 38. **Weights by tone** (2026-11-28, v2.7; the user's choices; the
-    library's design in `docs/ostromoukhov-spec.md` until the merge, then
-    `docs/weights-by-tone/`).
+    library's design in `docs/weights-by-tone/` and CLAUDE.md, "Weights by
+    tone"; the spec in git history: `git show
+    1642784:docs/ostromoukhov-spec.md`).
     - **A group of its own in the kernel's menu, "Weights by tone"**,
       after "Like Floyd-Steinberg" and "Like Jarvis-Judice-Ninke", with
       "Ostromoukhov" (the user's idea, as "dynamic kernel"; the name over
@@ -922,7 +923,7 @@ these decisions are phase 6's reference (the user).
       the serpentine switch on and disabled with it, as with Ostromoukhov
       (`serpentineFixed`).
     - **Never with a Bayer map,** as the CLI rejects `--bayer` with
-      `--kernel zhou-fang` (P7 in `docs/ostromoukhov-spec.md`, kept by the
+      `--kernel zhou-fang` (P7 in the spec, `git show 1642784:docs/ostromoukhov-spec.md`, kept by the
       user on 2026-11-29): Zhou–Fang raises the threshold by noise, and a
       map would replace that threshold, so the pair would be Zhou–Fang's
       weights without its noise under Zhou–Fang's name. A palette, where
