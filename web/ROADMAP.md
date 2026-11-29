@@ -199,6 +199,10 @@ users is a separate task, see TODO.md.)
   Zhou and Fang's error diffusion with threshold modulation, second in
   "Weights by tone"; never with a Bayer map. `check:web` compares a run
   with the CLI's, the map turned off and disabled with a note.
+- **v2.9, the tagline** (2026-11-29, on `master`): the header's tagline
+  from the project's one-liner, "Exact classic and retro dithering in your
+  browser. Your pictures are never uploaded."; on a phone's width only
+  the second sentence. Taken out of v3, where it was planned (below).
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -231,12 +235,12 @@ users is a separate task, see TODO.md.)
   only offer the same chooser); and a zoom of 0.5× at least, for
   pictures larger than the screen. Below 1× a screen pixel covers
   several picture pixels, so the dithering's pattern can't show as it
-  is: an overview, to be marked as such. And the header's tagline
-  becomes the project's one-liner, its lead in bold, once the
-  one-liner is settled (TODO.md, "Before 1.0"; the user, 2026-11-04):
-  the tagline's promise that pictures stay
-  in the browser is in the drop zone already, where it matters, before
-  a picture is chosen. And an idea (the user's, 2026-11-05): how the
+  is: an overview, to be marked as such. (The header's tagline, from
+  the project's one-liner, was planned here; it came in v2.9, above. The
+  one-liner speaks of a library, a command-line tool and a web app,
+  which tells someone already in the lab little, so the lab has its own;
+  the promise that pictures stay in the browser is a sentence of its
+  own, for emphasis, the user's choice.) And an idea (the user's, 2026-11-05): how the
   dithered file's size compares with the original's, shown very small,
   as extra information, no diagram; no design yet. It says most once the
   downloads are compact, indexed PNGs of 1 to 8 bits per pixel (TODO.md,

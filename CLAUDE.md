@@ -261,8 +261,8 @@ from the code alone.
   say "puregrain lab", or "the lab" after the first mention; the developer
   material (the code, `web/spago.yaml`, CLAUDE.md files, the roadmap,
   CONTRIBUTING.md) keeps "puregrain-web" and "the web UI". The lab has
-  its own version numbers (v2.8; v2.7 and v2.8 added the methods by
-  tone, decisions 38 and 39), apart from the library's. Its plan,
+  its own version numbers (v2.9, the tagline from the one-liner;
+  v2.7 and v2.8 added the methods by tone, decisions 38 and 39), apart from the library's. Its plan,
   decisions and open questions are in `web/ROADMAP.md`; its architecture
   and gotchas in `web/CLAUDE.md`, which Claude Code reads when working
   in `web/`; its user docs, with a manual checklist, in `web/README.md`.
@@ -360,6 +360,14 @@ from the code alone.
   2026-11-18: one file, since they share their versions); new entries go
   under `## Unreleased` (rules in `CONTRIBUTING.md`).
 - `README.md` — lean entry point by decision: what it is, status,
+  the one-liner under the logo (settled 2026-11-29, also GitHub's
+  "About": "Exact dithering, from library to browser: a library, a
+  command-line tool and a web app that give the same pixels, for classic
+  error diffusion and authentic 8-bit screens alike"; "exact" first, since
+  only puregrain has it (docs/similar-tools.md); "PureScript" left out,
+  the user's question: it narrows more than it marks quality, and the
+  intro says it; no kernel count, which would date; the lab has a tagline
+  of its own, v2.9),
   "Ways to use it" (2026-11-29, the user's design: ready to use, the lab
   and the CLI from npm, each linking its own README; as a library,
   PureScript with `spago install` and a three-line example, the JS API

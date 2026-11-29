@@ -127,8 +127,8 @@ texts =
   -- The header and the footer (decisions 29 and 32): the page is
   -- "puregrain lab", the library "puregrain".
   , labName: "lab"
-  , tagline: "The puregrain library, at work in your browser: your pictures are never uploaded."
-  , taglineShort: "Runs in your browser: nothing is uploaded."
+  , tagline: "Exact classic and retro dithering in your browser. Your pictures are never uploaded."
+  , taglineShort: "Your pictures are never uploaded."
   , help: "Help"
   , source: "Source"
   , darkTheme: "Dark theme"
@@ -183,7 +183,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.8" ] else [ "puregrain lab v2.8,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.9" ] else [ "puregrain lab v2.9,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"

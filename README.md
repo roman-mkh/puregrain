@@ -1,5 +1,9 @@
 # <img src="logo/zx/lockup.svg" width="540" alt="puregrain">
 
+**Exact dithering, from library to browser:** a library, a command-line
+tool and a web app that give the same pixels, for classic error diffusion
+and authentic 8-bit screens alike.
+
 [![CI](https://github.com/roman-mkh/puregrain/actions/workflows/ci.yml/badge.svg)](https://github.com/roman-mkh/puregrain/actions/workflows/ci.yml)
 [![Pursuit](https://pursuit.purescript.org/packages/purescript-puregrain/badge)](https://pursuit.purescript.org/packages/purescript-puregrain)
 [![npm](https://img.shields.io/npm/v/puregrain)](https://www.npmjs.com/package/puregrain)

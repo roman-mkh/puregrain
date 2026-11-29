@@ -206,21 +206,6 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       looks on the test images. `docs/error-diffusion.md` and cli/README.md describe them by their sources only,
       and say so; observations would go in the page's *seen here* notes.
 
-## Before 1.0
-
-- [ ] **The project's one-liner** (2026-11-04): one sentence that says where puregrain is best, for the top of
-      the root README under the logo, for GitHub's "About" description, and, in v3, for the web UI's header in
-      place of its tagline (web/ROADMAP.md, "Versions"). Not settled yet (the user): it may get better as the
-      features grow. The candidates so far:
-      1. "**Authentic 8-bit screens, exactly:** a dithering library, a command-line tool and a web app with the
-         same results everywhere, and machine screens true to the art of the time."
-      2. "**Exact dithering, from library to browser:** an MIT-licensed PureScript library, a command-line tool
-         and a web app with the same results everywhere, and 8-bit machine screens true to the art of the time."
-
-      What only puregrain has, by the survey of similar tools (docs/similar-tools.md): exactness across library,
-      CLI and web, an MIT library, and evidence for its recommendations; "authentic" alone, many tools can
-      claim. "True to the art of the time", not "backed by", since the C64 follows only by analogy.
-
 ## Future directions (not in scope now)
 
 - [ ] **CI on the newest Node too** (discussed 2026-11-24): a second CI job on the newest Node (26), next to 22, to
