@@ -190,6 +190,16 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       (`Puregrain.Web.Settings`, `.Dither`, `.Run`: settings to library values to rows of RGBA bytes); moved
       to a shared place, the lab and the API stay alike by construction. Once the CLI is on npm, the web UI can
       show its settings as the CLI's command, with Copy (web/ROADMAP.md, decision 31).
+
+      After it (ideas, the user, 2026-11-29):
+      - **A JavaScript and TypeScript example** of the API in an online playground (CodePen, JSFiddle or
+        another that loads npm packages), linked from the README: a picture in, dithered out, a setting or
+        two to change.
+      - **A web component** (`<puregrain-dither>`, say) on top of the API: a picture dithered in the page by
+        a tag and its attributes, with a very well-thought-out interface (which attributes, events, how a
+        picture gets in, the work in a worker), documentation and examples in a playground.
+      - **An Elm example on Ellie:** Elm calls JavaScript only through ports or custom elements, so the web
+        component is probably its way in.
 - [ ] **Quality metrics** (PSNR/SSIM) to compare the algorithms.
 - [ ] **The eight kernels of 0.2.1, measured and compared** (2026-11-05): their times, so far only expected from
       their neighbour counts (the benchmark's kernels suite has Floyd–Steinberg, Atkinson and JJN), and their
