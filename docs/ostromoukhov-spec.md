@@ -1060,6 +1060,29 @@ the 23 CLI configurations compared with `master` byte for byte.
    rejected. Checked: `RunSpec` (6 settings, 3 machine settings),
    `SettingsSpec`, `check:web` in three engines; five mutations caught.
 
+   **P5 revised for palettes** (2026-11-29, the user's find, the mean the user's
+   choice): with `--palette bw` on the sample picture, Ostromoukhov came
+   out in long runs of black and white where Floyd–Steinberg looked good.
+   The cause: per-channel tones gave each channel its own weights; a
+   palette without colors never uses up the error's color part, which
+   grew to about 100,000 per channel, and different weights per channel
+   let it leak into the gray part that decides (up to about 26,000, where
+   Floyd–Steinberg's stays within ±127). `cga16` showed it milder (streaks
+   in the macaw's chest). Now a palette's tone is the pixel's mean, in
+   every channel (`Puregrain.Palette.nearestColor`, `meanTone`): one set
+   of weights per pixel, the color part moving along without deciding;
+   with `bw` by `distance2`, the decision is by the mean, so the tone is
+   the value decided on. Measured the same way, the gray part stays
+   within 127, and both palettes look right with both methods. Found with
+   the oracle, `Test.Puregrain.Reference`, extended for it: its core takes
+   a weight per neighbour that is a pixel (`referenceDitherPixelWeighted`;
+   a kernel's weight w as `scale w one`, the same numbers as before), and
+   `referenceDitherByToneChannels` looks each channel's row up by its tone;
+   Ostromoukhov's and Zhou–Fang's specs check colour images with random
+   palettes against it, which none did before (the gray and per-channel
+   paths were checked; the palette's coupled channels weren't). The
+   sample picture with `bw`: the oracle and the CLI pixel for pixel alike.
+
 ## Docs to update at the end
 
 `docs/weights-by-tone/` (begun 2026-11-28 with `zhou-fang.md`, which

@@ -25,8 +25,9 @@ import Puregrain.Internal.Quantize (compileQuantize)
 import Puregrain.Internal.WeightsByTone (columns)
 import Puregrain.Pixel (class Scalable, RGB(..))
 import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, runQuantize, threshold)
-import Test.Puregrain.Arbitrary (genByte, genImage, genLevels, genRGBImage)
-import Test.Puregrain.Reference (RowOrder(..), referenceDitherByTone)
+import Puregrain.Palette (nearestColor)
+import Test.Puregrain.Arbitrary (genPalette, genByte, genImage, genLevels, genRGBImage)
+import Test.Puregrain.Reference (RowOrder(..), referenceDitherByTone, referenceDitherByToneChannels)
 import Test.Puregrain.Util (curves, referenceTone)
 
 -- | The C sample's key levels, written out here from varcoeffED.c,
@@ -89,6 +90,10 @@ genByteLevels = NEA.cons' <$> genByte <*> (chooseInt 0 7 >>= \n -> vectorOf n ge
 flat :: Int -> Int -> Number -> Array (Array Number)
 flat width height v = Array.replicate height (Array.replicate width v)
 
+-- | A palette's tone: the pixel's mean, in every channel.
+meanOf :: RGB -> RGB
+meanOf (RGB p) = let m = (p.r + p.g + p.b) / 3.0 in RGB { r: m, g: m, b: m }
+
 spec :: Spec Unit
 spec = describe "Puregrain.Internal.Ostromoukhov" do
 
@@ -142,6 +147,18 @@ spec = describe "Puregrain.Internal.Ostromoukhov" do
         pure
           ( ditherImageBy (defaults # withDiffusion ostromoukhov) c.q image
               === referenceDitherByTone Alternating neighbours builtRow c.toneOf (runQuantize c.q) image
+          )
+
+    -- A palette couples the channels, so the picture can't be split into
+    -- gray planes: the reference dithers it whole, every channel's weights
+    -- by the pixel's mean.
+    it "dithers a color image with a palette as the reference does, every channel's row by the pixel's mean" do
+      quickCheck do
+        image <- genRGBImage
+        palette <- genPalette
+        pure
+          ( ditherImageBy (defaults # withDiffusion ostromoukhov) (nearestColor palette) image
+              === referenceDitherByToneChannels Alternating neighbours builtRow meanOf (runQuantize (nearestColor palette)) image
           )
 
     it "always scans serpentine, whatever the scan set" do

@@ -128,8 +128,9 @@ fixedKernel = FixedKernel
 -- | Each channel looks its weights up by its own tone. The tone is where
 -- | the pixel's original value lies between the two levels around it,
 -- | so that a mix of two levels gets the row tuned for that mix: with
--- | black and white, the value itself; with a palette, the value itself
--- | too, as palette colors have no order to lie between; in a machine's
+-- | black and white, the value itself; with a palette, the mean of the
+-- | pixel's channels, the same in each, as palette colors have no order to
+-- | lie between and the palette decides on the whole pixel; in a machine's
 -- | cells, the share along the cell's two colors.
 -- |
 -- | It always scans serpentine, as the method is defined, whatever

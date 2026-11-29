@@ -23,9 +23,10 @@ import Puregrain.Internal.Ostromoukhov (neighbours)
 import Puregrain.Internal.WeightsByTone (columns, strength)
 import Puregrain.Internal.ZhouFang (coefficients, strengthPercent, zhouFangWeights)
 import Puregrain.Pixel (class Scalable, RGB(..))
-import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, threshold)
-import Test.Puregrain.Arbitrary (genImage, genLevels, genRGBImage)
-import Test.Puregrain.Reference (RowOrder(..), referenceDitherByToneRaised)
+import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, runQuantize, threshold)
+import Puregrain.Palette (nearestColor)
+import Test.Puregrain.Arbitrary (genPalette, genImage, genLevels, genRGBImage)
+import Test.Puregrain.Reference (RowOrder(..), referenceDitherByToneChannels, referenceDitherByToneRaised)
 import Test.Puregrain.Util (curves, raisedNearest, raisedThreshold, referenceTone)
 
 -- | The authors' code's rows at its key levels and where it differs from
@@ -79,6 +80,10 @@ green (RGB p) = p.g
 blue :: RGB -> Number
 blue (RGB p) = p.b
 
+-- | A palette's tone: the pixel's mean, in every channel.
+meanOf :: RGB -> RGB
+meanOf (RGB p) = let m = (p.r + p.g + p.b) / 3.0 in RGB { r: m, g: m, b: m }
+
 spec :: Spec Unit
 spec = describe "Puregrain.Internal.ZhouFang" do
 
@@ -118,6 +123,18 @@ spec = describe "Puregrain.Internal.ZhouFang" do
         pure
           ( ditherImageBy (defaults # withDiffusion zhouFang) c.q image
               === referenceDitherByToneRaised Alternating neighbours builtRow builtStrength c.toneOf c.decide image
+          )
+
+    -- A palette couples the channels, so the picture can't be split into
+    -- gray planes: the reference dithers it whole, every channel's weights
+    -- by the pixel's mean; a palette has no threshold to raise.
+    it "dithers a color image with a palette as the reference does, every channel's row by the pixel's mean" do
+      quickCheck do
+        image <- genRGBImage
+        palette <- genPalette
+        pure
+          ( ditherImageBy (defaults # withDiffusion zhouFang) (nearestColor palette) image
+              === referenceDitherByToneChannels Alternating neighbours builtRow meanOf (runQuantize (nearestColor palette)) image
           )
 
     it "always scans serpentine, whatever the scan set" do

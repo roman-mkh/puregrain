@@ -111,8 +111,12 @@ spec = describe "Puregrain.Palette" do
 
   describe "tone" do
     -- A palette's colors have no order, so there are no two levels for a
-    -- value to lie between: the default, the pixel itself.
-    it "nearestColor's is the pixel itself, under every gamma" do
+    -- value to lie between; it decides on the whole pixel, so the whole
+    -- pixel gets one tone: the mean of its channels, in each. (Per channel,
+    -- with bw, the error's growing color part leaked into the gray part
+    -- that decides: long runs of black and white, 2026-11-29.)
+    it "nearestColor's is the pixel's mean in every channel, under every gamma" do
       for_ (Array.cons gammaOff (map _.gamma curves)) \gamma ->
-        quickCheck \(TestPalette palette) (TestRGB p) ->
-          toneAt gamma (nearestColor palette) p === p
+        quickCheck \(TestPalette palette) (TestRGB p@(RGB c)) ->
+          let m = (c.r + c.g + c.b) / 3.0
+          in toneAt gamma (nearestColor palette) p === RGB { r: m, g: m, b: m }

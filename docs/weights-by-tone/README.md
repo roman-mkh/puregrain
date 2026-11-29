@@ -42,9 +42,15 @@ the dots are the upper color.
 - **Each channel has its own tone,** from its own value: a color is
   dithered as its three channels would be, each on its own, and the same
   table serves them all.
-- **With a palette, the tone is the value itself,** per channel: a
-  palette's colors have no order for a value to lie between. That's
-  puregrain's own extension: the sources treat gray only.
+- **With a palette, the tone is the mean of the pixel's three
+  channels,** the same in every channel: a palette's colors have no order
+  for a value to lie between, and it decides on the whole pixel, so the
+  whole pixel gets one set of weights. That's puregrain's own extension:
+  the sources treat gray only. Per channel, the value itself was tried
+  first and failed (2026-11-29): with `bw`, whose grays can't use up the
+  error's color part, different weights per channel let that growing
+  color part leak into the gray part that decides, and the sample picture
+  broke into long runs of black and white.
 - **In a machine's cells, the tone is the pixel's share of the way from
   the cell's first color to its second,** the same in every channel: the
   cell mixes the two colors as a whole.

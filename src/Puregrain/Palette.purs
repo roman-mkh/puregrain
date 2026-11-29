@@ -21,8 +21,9 @@ import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Maybe (Maybe)
 import Data.Tuple (Tuple(..), fst)
+import Puregrain.Internal.Quantize (Quantize(..))
 import Puregrain.Pixel (RGB(..))
-import Puregrain.Quantize (Quantize, quantize)
+import Puregrain.Quantize (quantize)
 
 -- | The squared distance between two colors in RGB, the usual metric for
 -- | palettes: (r₁ − r₂)² + (g₁ − g₂)² + (b₁ − b₂)². Squared, since finding
@@ -101,6 +102,26 @@ nearestColorFast (CompiledPalette p) pixel =
 -- | color taken to light, while the error stays in light. A pixel that's
 -- | exactly a byte's light comes back as that byte, so without diffusion
 -- | the result is the one `ditherImage` gives.
+-- |
+-- | Its tone, for the methods whose weights depend on it
+-- | (`Puregrain.Dither.ostromoukhov`), is the mean of the pixel's three
+-- | channels, the same in every channel: one set of weights for the whole
+-- | pixel, as the palette decides on the whole pixel.
 nearestColor :: NonEmptyArray RGB -> Quantize RGB
-nearestColor palette = quantize (nearestColorFast (compilePalette distance2 palette))
+nearestColor palette =
+  case quantize (nearestColorFast (compilePalette distance2 palette)) of
+    Quantize resolve -> Quantize \conversion -> (resolve conversion) { tone = meanTone }
+
+-- | The pixel's mean, in every channel. Per-channel tones would give each
+-- | channel its own weights, so the error's color part, which a palette
+-- | without colors (black and white) never uses up and which grows without
+-- | bound, would leak into its gray part, which decides: long runs of black
+-- | or white (seen on the sample picture, 2026-11-29). With the same weights
+-- | in every channel, the color part moves along and never decides; with
+-- | black and white by `distance2`, the decision is by the mean, so the
+-- | tone is the value the decision measures.
+meanTone :: forall r. r -> RGB -> RGB
+meanTone _ (RGB p) =
+  let m = (p.r + p.g + p.b) / 3.0
+  in RGB { r: m, g: m, b: m }
 

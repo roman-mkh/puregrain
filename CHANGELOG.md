@@ -15,8 +15,9 @@ raises the minor version (0.1 → 0.2).
   the pixel's tone, from the author's table, so that flat areas of every
   gray come out as even patterns. Each channel looks its weights up by
   its own tone: with more than two levels, the position of its value
-  between the two levels around it; in machine cells, the share along the
-  cell's two colors. It always scans serpentine. With it, `Diffusion`,
+  between the two levels around it; with a palette, which decides on the
+  whole pixel, the mean of its channels, the same in each; in machine
+  cells, the share along the cell's two colors. It always scans serpentine. With it, `Diffusion`,
   the setting `withDiffusion` sets, and `fixedKernel`, a kernel as a
   `Diffusion` (`withKernel k` is `withDiffusion (fixedKernel k)`). In
   `Puregrain.Dither` and the facade.

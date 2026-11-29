@@ -67,8 +67,9 @@ type Quantizer a = Context -> a -> a
 -- | - `tone`: from the pixel's position and its original value (before
 -- |   any error, in light) to its tone per channel, 0 to 255: where the
 -- |   value lies between the two levels around it, scaled to 0..255. With
--- |   black and white, the value itself; for palettes and quantizers of
--- |   one's own, the value itself (`plainTone`); for cells, the share along
+-- |   black and white, the value itself; for quantizers of one's own, the
+-- |   value itself (`plainTone`); for palettes, the pixel's mean in every
+-- |   channel; for cells, the share along
 -- |   the cell's two colors, the same in every channel. What a method by
 -- |   tone looks its weights up by (Ostromoukhov's: the pattern a row of
 -- |   its table was tuned for has that share of the upper level's dots).
