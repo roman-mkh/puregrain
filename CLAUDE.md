@@ -140,6 +140,14 @@ from the code alone.
   accepts it, as a no-op). `check:cli`'s check 18 (each pipeline passes
   it on and the report names it, a row alone unchanged, the zero-error
   images unchanged) and one of `check:npm`'s configurations cover it.
+  The methods by tone (2026-11-28/29; "Weights by tone" under Key design
+  decisions) are kernel names, `--kernel ostromoukhov` and `--kernel
+  zhou-fang` (`Pipeline.diffusionOf` maps every name to a `Diffusion`):
+  both always scan serpentine, `--serpentine` with them is accepted and
+  changes nothing, and the report line names the scan
+  (`scansSerpentine`); `resolve` rejects `zhou-fang` with `--bayer` (the
+  map sets the threshold its noise would raise), pointing to
+  `ostromoukhov` for the hybrid. `check:cli`'s checks 19 and 20.
   `--version` (2026-11-17, the user's request) prints `puregrain X.Y.Z`
   with the library's version: the CLI isn't released on its own, so the
   two are coupled (the user: the lab numbers its versions on its own, the
@@ -253,7 +261,8 @@ from the code alone.
   say "puregrain lab", or "the lab" after the first mention; the developer
   material (the code, `web/spago.yaml`, CLAUDE.md files, the roadmap,
   CONTRIBUTING.md) keeps "puregrain-web" and "the web UI". The lab has
-  its own version numbers (v2.6), apart from the library's. Its plan,
+  its own version numbers (v2.8; v2.7 and v2.8 added the methods by
+  tone, decisions 38 and 39), apart from the library's. Its plan,
   decisions and open questions are in `web/ROADMAP.md`; its architecture
   and gotchas in `web/CLAUDE.md`, which Claude Code reads when working
   in `web/`; its user docs, with a manual checklist, in `web/README.md`.
@@ -369,6 +378,11 @@ from the code alone.
   with the colors, attributes, file layouts and sources; mirrors
   `Puregrain.Cells` and `Puregrain.Machine.<Name>`; `c64.md` since
   2026-10-18),
+  `weights-by-tone/` (2026-11-28/29: the methods by tone, a page per
+  method, `ostromoukhov.md` and `zhou-fang.md`, with their tables, the
+  values chosen between paper and code, sources, measurements, *seen
+  here* and cost, and a `README.md` for what they share: the tone,
+  several levels, color, palettes, cells, gamma, the scan),
   `gamma.md` (linear light for users: what `--gamma` does, which value for which
   view, measured, dark tones, gray first, machine screens, each client,
   the engine check, the cost; linked from the READMEs, and later from
@@ -388,6 +402,13 @@ from the code alone.
   a link under the gitignored `samples/` (`--builds
   samples/output-master,output`), so a branch is compared with `master`
   interleaved, in one session.
+- `scripts/measure-weights-by-tone.mjs` (2026-11-28, renamed from
+  `measure-ostromoukhov.mjs` when Zhou–Fang joined) — flat patches of
+  every gray through the real CLI, judged by their Fourier spectra (*low*,
+  the share of low-frequency power; *direction*, in dB), for
+  Floyd–Steinberg (serpentine), Ostromoukhov and Zhou–Fang, at 2 and 5
+  levels; the source of the weights-by-tone pages' tables; about 15
+  minutes. Its header says why it exists.
 - `scripts/measure-gamma.mjs` (2026-11-15) — dithers the test images
   through the real CLI under each gamma and measures the results in two
   views (blurred in light, as the eye at 1:1; blurred as stored, as a
@@ -423,7 +444,8 @@ from the code alone.
   compatible, removing an export breaks users, so anything still an open
   API decision stays internal. Every module has an explicit export list.
   - Public: `Puregrain.Dither` (`DitherParams` with `defaults`,
-    `withKernel`, `withGamma`, `withScan` (`Scan`: `raster`,
+    `withKernel`, `withDiffusion` (`Diffusion`: `fixedKernel`,
+    `ostromoukhov`, `zhouFang`), `withGamma`, `withScan` (`Scan`: `raster`,
     `serpentine`); `ditherImageBy`, `ditherRowsBy` and the
     stepper `Dithering`/`initDitheringBy`/`ditherRow`; the shorthands
     `ditherImage`, `ditherRows`, `initDithering`, each with a twin
@@ -442,7 +464,8 @@ from the code alone.
   - `Puregrain.Internal.*` (`Fifo`, `Kernel` (compiled), `Params`,
     `State`, `Step`, `Row`, `Image` (`ditherImageVia`, `ditherRowsVia`,
     taking the compiled settings), `Quantize`,
-    `Gamma`, `Exact`, `SelfCheck`, `Util`) — exported
+    `Gamma`, `Exact`, `SelfCheck`, `Util`, `Cells`, `WeightsByTone`,
+    `Ostromoukhov`, `ZhouFang`, `Noise`) — exported
     (PureScript has no package-private modules; the tests need them) but
     documented as unstable. `Fifo` and the backend-choosing drivers stay
     internal (decided 2026-10-05).
@@ -481,7 +504,10 @@ from the code alone.
   (made for hexagonal grids) and False Floyd–Steinberg (worse, and its
   name confuses); the page's "Not included". The test generator draws distinct
   offsets per row, so its kernels always pass. `Puregrain.Internal.Kernel`:
-  `CompiledKernel` (record: `currentOffsets`, `futureLayers`, `maxDepth`)
+  `CompiledKernel a` (record: `currentOffsets`, `futureLayers`, `maxDepth`,
+  `needsTone`, `thresholdRaise`; typed by the pixel since 2026-11-28,
+  each offset's weight a function of the tone, `weightFor :: a -> a`, one
+  weight per channel: "Weights by tone" below)
   is a precomputed cache built once via `compileKernel`, threaded through
   the hot path instead of recomputing `Array.filter`s per pixel
   (PureScript does NOT auto-memoize like GHC sometimes does — this bit us
@@ -507,14 +533,21 @@ from the code alone.
 - `Puregrain.Pixel` — `Gray = Number`; `RGB`/`RGBA` are `newtype`s (not
   `type` aliases — aliases sharing record shape would collide on
   instance resolution) with hand-written `Semiring`/`Ring` (honest
-  `mul`/`one`, unused by diffusion but a legitimate algebra) and a
+  `mul`/`one`; diffusion uses `mul` since 2026-11-28: a weight per
+  channel times the error) and a
   custom `class Ring a <= Scalable a where scale :: Number -> a -> a`
   (kernel weights are always `Number` regardless of channel count), plus
-  `class MapChannels` (+ `Number`/`RGB`/`RGBA` instances).
+  `class MapChannels` (+ `Number`/`RGB`/`RGBA` instances; `mapChannels`, and
+  since 2026-11-28 `zipChannels`, two pixels channel by channel, for
+  Zhou–Fang's raise per channel: the user's choice over a class of its
+  own, breaking for instances of one's own, in 0.4.0).
 - `Puregrain.Quantize` — `Quantize a` is opaque: a newtype (in
   `Puregrain.Internal.Quantize` since 2026-11-14) over
-  `Conversion a -> Context -> a -> a`, the driver's conversion to light
-  first (linear light's decision 1), whose constructor isn't exported
+  `Conversion a -> CompiledQuantize a`, the driver's conversion to light
+  first (linear light's decision 1); `CompiledQuantize` (since
+  2026-11-28) is `{ quantize, quantizeRaised, tone }`: the decision, the
+  decision with its cut raised (Zhou–Fang), and the pixel's tone ("Weights
+  by tone" below). Its constructor isn't exported
   (decided 2026-10-05, "start closed"), with `type Context = { x :: Int, y :: Int }`
   (the pixel's position). Built by `quantize :: (a -> a) -> Quantize a`
   (position-blind) or `quantizeWith :: (Context -> a -> a) -> Quantize a`
@@ -881,12 +914,12 @@ from the code alone.
   - `defaults` is all neutral: `noDiffusion`, `gammaOff`, `raster` (the user's
     choice over Floyd–Steinberg and over a required kernel): `defaults`
     alone only quantizes, no kernel slips into pure Bayer, the lab starts
-    the same way, and a method that isn't a `Kernel` (Ostromoukhov) will
-    fit as one more setter. The CLI keeps its own default kernel.
+    the same way, and a method that isn't a `Kernel` fits as another
+    value of the same setting (`withDiffusion ostromoukhov`, 2026-11-28). The CLI keeps its own default kernel.
   - Each setter sets one field only, so the setters commute and the last
     of a kind wins (`ParamsSpec`, mutation-checked). Rules between fields
-    go where the drivers read them (`compileParams`), e.g. "Ostromoukhov
-    always scans serpentine", with a sum type for the method inside; a
+    go where the drivers read them (`compileParams`), e.g. "a method by
+    tone always scans serpentine", with a sum type for the method inside; a
     checking builder returning `Either` only if a conflict ever has no
     sensible winning rule.
   - The quantizer stays out: it's what differs between the branches
@@ -929,8 +962,8 @@ from the code alone.
     input, `CompiledParams = { kernel :: CompiledKernel, scan :: Scan }`
     (`compileParams`, once per image); `CompiledKernel` stays the
     kernel's alone (the user's point: a scan isn't part of the kernel),
-    and `step` takes only it. A method that forces a scan (Ostromoukhov)
-    would set it in `compileParams`.
+    and `step` takes only it. A method that forces a scan sets it in
+    `compileParams` (the methods by tone, since 2026-11-28).
   - **The handover** (`Internal.Row.handOver`): a finished queue holds
     its errors in its producer's scan order (entry k = scan position k
     after `replace`, plus `dx` unread entries at the back for `dx > 0`).
@@ -980,6 +1013,79 @@ from the code alone.
     and the download's. `check:web` finds its two switches by name now
     (`getByRole('switch', { name })`): the one `input[role=switch]`
     became ambiguous.
+- **Weights by tone: Ostromoukhov and Zhou–Fang** (2026-11-26 to 29,
+  branch `ostromoukhov`; for 0.4.0). The spec, with every measurement and
+  rejected alternative: `git show SPEC_COMMIT:docs/ostromoukhov-spec.md`.
+  For users: `docs/weights-by-tone/`. Its decisions (P1–P7 in the spec):
+  - **The table and the row:** Ostromoukhov's author's C table, not the
+    paper's Appendix I (they differ on rows 23–71; the user preferred the
+    C table's patches); Zhou–Fang's authors' code `tmed.cpp`
+    (github.com/cczbf/TMED, = libdither's), not the paper's tables (alike
+    measured; the code is what ran). Stored as printed (128 rows of
+    integers, strengths in percent), divided and mirrored to 256 once per
+    run in `compileParams`. The row is chosen by the *original* pixel,
+    not the corrected one (the C code's way, and only it is constant in a
+    flat area), rounded and clamped to 0–255 (a ramp showed no seams). No
+    exact error sum (each part `weight * err`, correctly rounded, the same
+    on every engine); no special case for input 0 (the C code's black
+    where the input is 0).
+  - **Weights as pixels** (P1, P3): `CompiledOffset a = { dx, dy,
+    weightFor :: a -> a }`, the tone in, one weight per channel out; a
+    kernel's is `const (scale w one)` (bit-identical: w × 1 × e = w × e).
+    The shape is fixed by construction (one list of offsets; rejected: a
+    kernel per tone, a sum type `Const | ByTone`). `step` computes the tone
+    only when `needsTone`. Under a gamma nothing extra (P2): the tone is
+    light, as the dots are.
+  - **The API** (P4): `Diffusion` (opaque: `FixedKernel Kernel | ByTone
+    (Unit -> WeightsByTone)`), `fixedKernel`, `ostromoukhov`, `zhouFang`,
+    `withDiffusion`; `withKernel k = withDiffusion (fixedKernel k)`.
+    Breaking, hence 0.4.0: the `…By` drivers need `MapChannels a`, the
+    stepper's constructors `Ring` and `Scalable` (the state holds the
+    kernel compiled for its pixel type). Rejected: `withVariableWeights`
+    beside `withKernel`, drivers of their own, `DitherParams a`.
+  - **The tone comes from the quantizer** (P5; `CompiledQuantize.tone`):
+    a row is tuned for a pattern with i / 255 of the upper level's dots,
+    so with several levels the tone is the position between the two
+    levels around the value, (v − lo) × 255 / (hi − lo): then between two
+    levels the method is its black-and-white self scaled down, dot for dot
+    (specs and `check:cli` check 3 levels at v = 2 levels at 2v). Per
+    channel each channel's own; quantizers of one's own the value; cells
+    the share along the cell's two colors, in every channel; **palettes
+    the pixel's mean, in every channel** (revised 2026-11-29, the user's
+    find: per-channel tones gave each channel its own weights, and with
+    `bw`, whose grays never use up the error's growing color part, that
+    part leaked into the gray part that decides, long black and white
+    runs; the mean is also what `bw` decides by). Rejected: type classes
+    or phantom types for the capability (a class chooses by type, every
+    quantizer is one type), a parameter choosing value or position.
+  - **`WeightsByTone`** (P6, the user's idea): a general internal type,
+    one column of 256 weights per neighbour (the shape fixed by
+    construction), and a strength column; Ostromoukhov and Zhou–Fang are
+    data, and the engine is checked on *random* tables against the
+    reference (`DiffusionMechanicsSpec`). Internal (start closed). Every
+    table by tone forces serpentine in `compileParams`.
+  - **Zhou–Fang's threshold raise** (P7): t = 128 + (noise mod 128) ×
+    m(tone) becomes a raise of the cut by noise × m / 255 *of the interval*
+    between the two levels around the value (`quantizeRaised`): exact for
+    black and white, scaled between levels, per channel (`zipChannels`;
+    the noise shared, the strength per channel), along a cell's line;
+    palettes, ordered dithering and quantizers of one's own ignore it.
+    `thresholdRaise` is `Nothing` without a strength, so kernels and
+    Ostromoukhov take the old path, bit for bit. The noise
+    (`Internal.Noise`): a hash of the position (MurmurHash3's finalizer,
+    `imul` from 16-bit halves, since PureScript's `Int` `*` is `a*b|0`,
+    lossy above 2^53), a fixed seed, pinned by `NoiseSpec`. Not with a
+    Bayer map (the map sets the threshold): rejected by the CLI and kept
+    apart by the lab, as a map from a palette; allowed with a palette,
+    where there's no other threshold asked for (the user kept this,
+    2026-11-29).
+  - **Measured:** Ostromoukhov ×1.12–1.23 of Floyd–Steinberg, Zhou–Fang
+    ×1.24–1.34; the kernels within 3% at 1024² (`docs/benchmarks-dithering.md`,
+    2026-11-28 and 29). websafe216's two speeds leaned slow on the branch
+    (TODO.md, the palette search).
+  - **Clients:** the CLI's `--kernel ostromoukhov` and `zhou-fang`; the
+    lab's "Weights by tone" group (v2.7, v2.8; decisions 38 and 39 in
+    `web/ROADMAP.md`), the serpentine switch on and disabled with them.
 - **Linear light, `--gamma`** (2026-11-06 to 15, branch `linear-light`;
   released in 0.2.2). The spec, with every measurement, is in git
   history: `git show 861e67e:docs/linear-light-spec.md`. For users:
@@ -1122,7 +1228,14 @@ hand-picked example kernels (Floyd–Steinberg, Atkinson, JJN — all
 orders (`RowOrder`): `AllLeftToRight`, and `Alternating`, serpentine
 written out as the textbooks define it (odd rows from the right, error
 to `x − dx`), independently of the library's queue reversal; the
-backends are checked in both.
+backends are checked in both. Since 2026-11-28 its core takes each
+pixel's offsets as a function of the original pixel and a weight per
+neighbour that is a pixel (`referenceDitherPixelWeighted`), for the
+methods by tone: `referenceDitherByTone` (gray), `referenceDitherByToneRaised`
+(Zhou–Fang's raise, with the library's `noise`) and
+`referenceDitherByToneChannels` (a weight per channel, for color with a
+palette, whose channels can't be split into gray planes; 2026-11-29: it
+found the palette tone's flaw on the sample picture).
 
 Coverage was measured once (2026-11-17, the user's idea), outside the
 repository, and is deliberately not tooling: the property tests and the
