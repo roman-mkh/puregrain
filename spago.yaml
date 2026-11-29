@@ -1,11 +1,11 @@
 package:
   name: puregrain
-  description: "Error-diffusion and ordered (Bayer) dithering for PureScript: 11
-    kernels or your own, a choice of gamma (linear light), retro palettes, ZX
-    Spectrum and C64 hires screens with their file formats; in memory, streaming
-    or row by row."
+  description: "Error-diffusion and ordered (Bayer) dithering for PureScript: 13
+    kernels, Ostromoukhov's and Zhou-Fang's among them, or your own, a choice of
+    gamma (linear light), retro palettes, ZX Spectrum and C64 hires screens with
+    their file formats; in memory, streaming or row by row."
   publish:
-    version: 0.3.1
+    version: 0.4.0
     license: MIT
     location:
       githubOwner: roman-mkh

@@ -8,6 +8,8 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+## 0.4.0 - 2026-11-29
+
 ### Added
 
 - Ostromoukhov's variable-coefficient error diffusion (SIGGRAPH 2001):
@@ -73,6 +75,9 @@ raises the minor version (0.1 → 0.2).
   (3 levels: 0, 128, 255), so the error is measured against what the file
   stores; pictures with 3, 5, 7 to 15 and other such counts change
   slightly, the same in puregrain lab.
+- The npm page opens with a picture of what the tool does (the sample
+  picture's macaw, dithered to the PC's 16 colors and to black and white,
+  its eye magnified) and the two commands that make it.
 
 ## 0.3.1 - 2026-11-23
 
