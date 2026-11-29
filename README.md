@@ -7,13 +7,11 @@
 [![License: MIT](https://img.shields.io/github/license/roman-mkh/puregrain)](LICENSE)
 [![Try online: puregrain lab](https://img.shields.io/badge/try_online-puregrain_lab-blue)](https://roman-mkh.github.io/puregrain/)
 
-Error-diffusion and ordered dithering in PureScript: Floyd–Steinberg,
-Atkinson, Jarvis–Judice–Ninke and Bayer, for grayscale and color images,
-down to a few gray levels, a few levels per color channel, or a fixed
-palette such as CGA or the Commodore 64. It comes with a
-[command-line tool](cli/README.md) for PNG images, and
-[puregrain lab](https://roman-mkh.github.io/puregrain/), a web app that
-dithers pictures in the browser.
+Dithering for pictures: error diffusion with 13 kernels, Ostromoukhov's
+and Zhou–Fang's among them, ordered (Bayer) dithering, retro palettes,
+and the screens of the ZX Spectrum and the Commodore 64, written as the
+machines' own files. Written in PureScript, with the same results
+everywhere: a library, a command-line tool and a web app.
 
 ![A scarlet macaw's head three times: the original photo, dithered to 16 colors, and to black and white; under each, a circle magnifies the eye seven times, where the single pixels show](pictures/showcase.png)
 
@@ -32,12 +30,45 @@ first, or download it with
 `curl -LO https://raw.githubusercontent.com/roman-mkh/puregrain/master/pictures/macaw-and-toucan.png`
 (in Windows PowerShell, `curl.exe`).
 
-> **Status: first release (0.x).** The library works and is tested.
-> Before 1.0, a breaking change raises the minor version (0.1 → 0.2);
-> [CHANGELOG.md](CHANGELOG.md) lists the changes. API reference:
-> [Pursuit](https://pursuit.purescript.org/packages/purescript-puregrain).
-> The command-line tool is on npm, as the package `puregrain`; a
-> JavaScript API for the library comes later.
+## Ways to use it
+
+All of them run the same library, so the same settings give the same
+pixels.
+
+**Ready to use:**
+
+- **In the browser:** [puregrain lab](https://roman-mkh.github.io/puregrain/),
+  with nothing to install; the picture stays on your computer, and a
+  machine's screen can be saved as the machine's own files too. How to use
+  it: [web/README.md](web/README.md).
+- **On the command line:** the npm package
+  [`puregrain`](https://www.npmjs.com/package/puregrain), for Node.js 22
+  or later, with `npx` as above or installed with
+  `npm install --global puregrain`. Its page:
+  [npm/README.md](npm/README.md); every option:
+  [cli/README.md](cli/README.md), which also shows how to run it from a
+  checkout of this repository.
+
+**As a library, in your own application:**
+
+- **In PureScript:** `spago install puregrain`, then
+
+  ```purescript
+  import Puregrain as P
+
+  dithered = P.ditherImage P.floydSteinberg (P.threshold 128.0) image
+  ```
+
+  See [Getting started with the library](#getting-started-with-the-library)
+  below, and the API reference on
+  [Pursuit](https://pursuit.purescript.org/packages/purescript-puregrain).
+- **Later:** a JavaScript and TypeScript API on npm, for Node and the
+  browser, and a web component on top of it ([TODO.md](TODO.md)).
+
+> **Status: 0.x, before 1.0.** The library, the command-line tool and
+> puregrain lab work and are tested. Before 1.0, a breaking change raises
+> the minor version (0.3 → 0.4); [CHANGELOG.md](CHANGELOG.md) lists the
+> changes of the library and the tool.
 
 ## What it does
 
@@ -72,7 +103,7 @@ first, or download it with
   Spectrum's screen file and a tape that loads it, a C64 program that
   shows the picture, and an Art Studio picture. See
   [docs/machine-screens/](docs/machine-screens/README.md).
-- **In memory or as a stream:** dither a whole image at once, or a lazy
+- **In memory or as a stream** (the library): dither a whole image at once, or a lazy
   stream of rows, each dithered only when it's needed, so only the rows in
   flight are in memory and the input can even be endless. Or go one row
   at a time from any source, a network stream for example, with your own
@@ -80,7 +111,7 @@ first, or download it with
 - **Time grows linearly with the pixel count** (measured up to
   1024×1024). See [docs/benchmarks-dithering.md](docs/benchmarks-dithering.md).
 
-## When to use it, and when not
+## When to use the library, and when not
 
 **Use it when:**
 
@@ -101,7 +132,7 @@ first, or download it with
   perceptual color distance and no color profiles yet
   (see [Limitations](cli/README.md#limitations)).
 
-## Getting started
+## Getting started with the library
 
 ### In your browser, without installing anything
 
@@ -166,39 +197,10 @@ to dither the same gradient, and show how to try your own variations in the
 REPL.
 
 The library works on arrays of pixels; reading and writing image files is
-up to your application (the command-line tool below does it in Node, with
+up to your application (the command-line tool does it in Node, with
 pngjs).
 
-### The command-line tool
-
-Dithers PNG images, without writing code. On npm it's the package
-`puregrain`, for Node.js 22 or later:
-
-```bash
-npx puregrain photo.png dithered.png --palette c64
-```
-
-From a checkout of this repository:
-
-```bash
-npm install     # the PureScript compiler, spago, pngjs
-npm run build   # compiles the library, the tool and the examples
-npm run dither-cli -- photo.png dithered.png --palette c64
-```
-
-More examples, every option, and how gray and color output are chosen:
-[cli/README.md](cli/README.md).
-
-### puregrain lab, in the browser
-
-Dithers pictures in the browser, with nothing to install:
-[roman-mkh.github.io/puregrain](https://roman-mkh.github.io/puregrain/).
-The picture stays on your computer. Its settings are the command-line
-tool's, and it saves a machine's screen as the machine's own files too.
-How to use it, and how to run it from a checkout:
-[web/README.md](web/README.md).
-
-### Working on this repository
+## Working on this repository
 
 After `npm install` and `npm run build`:
 
@@ -248,7 +250,7 @@ workspace and are built together.
 | [docs/benchmarks-dithering.md](docs/benchmarks-dithering.md) | Current performance, per mode and kernel |
 | [docs/benchmarks-fifo.md](docs/benchmarks-fifo.md) | History: how an O(N³) slowdown was found and fixed |
 | [CLAUDE.md](CLAUDE.md) | Design decisions and their reasons (kept up to date for the AI assistant used in development) |
-| [CHANGELOG.md](CHANGELOG.md) | Changes to the library, per version |
+| [CHANGELOG.md](CHANGELOG.md) | Changes to the library and the command-line tool, per version |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How work is done: setup, branches, CI, versions, releases |
 | [TODO.md](TODO.md) | Open work and ideas |
 

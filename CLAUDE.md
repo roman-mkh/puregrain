@@ -360,13 +360,21 @@ from the code alone.
   2026-11-18: one file, since they share their versions); new entries go
   under `## Unreleased` (rules in `CONTRIBUTING.md`).
 - `README.md` — lean entry point by decision: what it is, status,
-  features (each linking to its doc), "When to use it, and when not",
-  getting started, layout, doc index. "When to use it" (2026-10-08) is
+  "Ways to use it" (2026-11-29, the user's design: ready to use, the lab
+  and the CLI from npm, each linking its own README; as a library,
+  PureScript with `spago install` and a three-line example, the JS API
+  and a web component "later"), the status, features (each linking to its
+  doc), "When to use the library, and when not", "Getting started with the
+  library", working on the repository, layout, doc index. The root README
+  is the hub and the library's page alike: Pursuit shows it (the registry
+  takes the package root's README), and its API reference is what
+  PureScript users come for, so the library stays complete here, not on a
+  page of its own. "When to use it" (2026-10-08) is
   2 + 2 situations, not a repeat of the features: use it for dithering
   inside a PureScript program, and for large or streamed images; look
   elsewhere when speed matters or for the best photo quality. No timings
   there, only a link to the benchmarks: the numbers depend on the
-  machine, and the benchmarks doc describes ours. Its "Getting started"
+  machine, and the benchmarks doc describes ours. Its "Getting started with the library"
   (for PureScript developers) shows an
   excerpt of `examples/src/Puregrain/Examples/QuickStart.purs` (the
   import, `gradient`, `main`), copied by hand: **when `QuickStart.purs`

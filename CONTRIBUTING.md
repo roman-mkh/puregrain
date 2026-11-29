@@ -89,7 +89,7 @@ tested. For that, Pages must be on, with "GitHub Actions" as its source
   or methods. Rationale and implementation notes go in plain `--`
   comments or in `docs/`. [`Puregrain.Cells`](src/Puregrain/Cells.purs)
   shows the style.
-- **Examples:** the README's "Getting started" shows an excerpt of
+- **Examples:** the README's "Getting started with the library" shows an excerpt of
   [`QuickStart.purs`](examples/src/Puregrain/Examples/QuickStart.purs),
   copied by hand. When that file changes, refresh the excerpt. The build
   compiles the examples, so an API change that breaks them fails CI.
