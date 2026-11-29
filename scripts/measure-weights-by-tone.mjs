@@ -1,10 +1,11 @@
 // Flat grays through the real CLI, judged by their Fourier spectra: the
-// source of docs/weights-by-tone/ostromoukhov.md's measurements. Writes a
+// source of the measurements in docs/weights-by-tone/ostromoukhov.md and
+// zhou-fang.md. Writes a
 // markdown report to stdout, and the patches to --out (default
 // samples/ostromoukhov/measure, gitignored), for looking at.
 //
 //   npm run build
-//   node scripts/measure-ostromoukhov.mjs [--out <dir>] [--json <file>]
+//   node scripts/measure-weights-by-tone.mjs [--out <dir>] [--json <file>]
 //
 // Why this script exists (the user's wish, 2026-11-27): Ostromoukhov's
 // method was tuned on flat patches of every gray, for patterns without
@@ -30,10 +31,12 @@
 //     lattice from a flaw, so read it with the pictures.
 //
 // Methods: Floyd-Steinberg with serpentine scanning (the fair comparison:
-// Ostromoukhov always scans so) and Ostromoukhov, both in black and white;
-// and Ostromoukhov with 5 levels, whose patterns between two levels should
-// be the black-and-white ones scaled down (the tone is the position between
-// the levels). About 6 minutes.
+// the methods by tone always scan so), Ostromoukhov and Zhou-Fang, all in
+// black and white; and the two methods with 5 levels, whose patterns
+// between two levels should be the black-and-white ones scaled down (the
+// tone is the position between the levels, and Zhou-Fang's threshold is
+// raised by a fraction of their interval). About 10 minutes. (Named
+// measure-ostromoukhov.mjs until Zhou-Fang joined, 2026-11-29.)
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,9 +64,11 @@ const METHODS = [
   { id: 'fs', label: 'Floyd-Steinberg, serpentine, 2 levels', options: ['--kernel', 'floyd-steinberg', '--serpentine', '--levels', '2'] },
   { id: 'ostro', label: 'Ostromoukhov, 2 levels', options: ['--kernel', 'ostromoukhov', '--levels', '2'] },
   { id: 'ostro5', label: 'Ostromoukhov, 5 levels', options: ['--kernel', 'ostromoukhov', '--levels', '5'] },
+  { id: 'zf', label: 'Zhou-Fang, 2 levels', options: ['--kernel', 'zhou-fang', '--levels', '2'] },
+  { id: 'zf5', label: 'Zhou-Fang, 5 levels', options: ['--kernel', 'zhou-fang', '--levels', '5'] },
 ];
 // The levels of each method, for the measured patch's two levels around a gray.
-const LEVELS = { fs: [0, 255], ostro: [0, 255], ostro5: [0, 64, 128, 191, 255] };
+const LEVELS = { fs: [0, 255], ostro: [0, 255], ostro5: [0, 64, 128, 191, 255], zf: [0, 255], zf5: [0, 64, 128, 191, 255] };
 // The paper's key levels, where Floyd-Steinberg is worst (its assumption A3).
 const KEY_LEVELS = [1, 4, 64, 85, 127];
 
@@ -185,11 +190,11 @@ const lines = [
   '',
   "**The paper's key levels** (black and white; low, direction):",
   '',
-  '| Gray | Floyd-Steinberg, serpentine | Ostromoukhov |',
-  '| ---: | ---: | ---: |',
+  '| Gray | Floyd-Steinberg, serpentine | Ostromoukhov | Zhou-Fang |',
+  '| ---: | ---: | ---: | ---: |',
   ...KEY_LEVELS.map((v) => {
     const at = (id) => { const m = results[id].find((x) => x.v === v); return m ? `${pct(m.low)}, ${db(m.direction)}` : 'too few dots'; };
-    return `| ${v} | ${at('fs')} | ${at('ostro')} |`;
+    return `| ${v} | ${at('fs')} | ${at('ostro')} | ${at('zf')} |`;
   }),
 ];
 console.log(lines.join('\n'));

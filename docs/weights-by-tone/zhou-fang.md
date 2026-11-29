@@ -1,14 +1,17 @@
 # Zhou–Fang: error diffusion with threshold modulation
 
-**Status:** planned for puregrain 0.4.0, in the "Weights by tone" family,
-next to Ostromoukhov's method. This page records the method, its sources,
-and which of its published values puregrain uses and why. How puregrain
-implements it is added once it exists.
+Bingfeng Zhou and Xifeng Fang, SIGGRAPH 2003. Ostromoukhov's method with
+weights of its own and a threshold raised by noise, whose strength
+depends on the tone: the noise breaks up the regular patterns
+Ostromoukhov's method still shows in the mid-tones, for a little more
+grain. What it shares with the other methods by tone (the tone, several
+levels, color, palettes, cells, gamma, the scan): [README.md](README.md).
 
-Its names (decided 2026-11-28): `zhouFang` in the library, a value of
-`Diffusion` like `ostromoukhov`; `--kernel zhou-fang` in the command-line
-tool; "Zhou-Fang" in puregrain lab, in the kernel menu's "Weights by
-tone" group, after "Ostromoukhov".
+| Where | Name |
+|---|---|
+| The library | `withDiffusion zhouFang` (`Puregrain.Dither`, the facade) |
+| The command-line tool | `--kernel zhou-fang` |
+| puregrain lab | "Zhou-Fang", under "Weights by tone" in the error diffusion's menu, after "Ostromoukhov" |
 
 ## The method
 
@@ -80,11 +83,99 @@ low-frequency power (4.4% for the paper, 4.9% for the code).
 - Ostromoukhov's method in puregrain uses its author's code's table too
   (there because it looks better; here the two look alike).
 
-## What the method trades
+## In puregrain
 
-Measured against Ostromoukhov's method (the same flat patches, black and
-white): the noise removes the regular patterns completely (direction
-0.1 dB in the median against 2.0 dB), but adds grain, more power at low
-frequencies (1.7% in the median against 1.0%, and 8% against 2.7% at the
-level below which 90% of the levels lie). The paper makes this trade on
-purpose: structure the eye picks out is replaced by fine noise.
+**The threshold.** The paper raises a black-and-white threshold, 128,
+by (noise mod 128) × m(tone). puregrain raises the cut between two levels
+by the same amount as a share of their interval: noise × m(tone) / 255 of
+it, so below one half.
+
+- **Black and white** (a threshold of 128): 128 + noise × m(tone), the
+  paper's Eq. 1 exactly. With `--threshold T`, from T.
+- **Several levels:** the cut between the two levels around the value,
+  their midpoint, raised by that share of their interval. Between two
+  levels, Zhou–Fang is then its black-and-white self scaled down, dot for
+  dot, as the tone makes Ostromoukhov's (puregrain's tests check that 3
+  levels at *v* give black and white at 2*v*, in the library and through
+  the command-line tool).
+- **Color, per channel** (`--levels` on color): each channel's cut is
+  raised by its own strength, from its own tone; the noise is the same in
+  the three channels, so it shows as brightness rather than hue.
+- **A machine's cells:** the cut between the cell's two colors, halfway
+  along the line from one to the other, moved toward the second.
+- **A palette** has no threshold to raise: the nearest color in three
+  dimensions isn't decided by a cut. Zhou–Fang with a palette diffuses
+  with its weights alone, without its noise.
+- **Not with a Bayer map:** the map sets the threshold already, so the
+  noise would be ignored, and the result would be Zhou–Fang's weights
+  without its noise under Zhou–Fang's name. The command-line tool rejects
+  `--kernel zhou-fang` with `--bayer`, pointing to `--kernel
+  ostromoukhov` for ordered dithering with weights by tone; puregrain lab
+  turns the Bayer map off when Zhou-Fang is chosen and doesn't offer it
+  while it is. The library ignores the raise in `ordered`,
+  `orderedInCell`, palettes and quantizers of one's own.
+- **Under a gamma,** the raise is added in light, as the cut lies there.
+
+**The noise** is a hash of the pixel's position in the image (x, y), from
+0 to 127 like the paper's rand() mod 128, with a fixed seed: the same
+picture dithers alike every time, on every engine, streamed or in
+memory, and in an animation's frames the noise stands still. The paper
+lets any generator make it (its footnote 3); the authors' code uses C's
+`rand()` after `srand(0)`, in scan order, so no implementation's exact
+output can be matched anyway, libdither's included. The hash is
+MurmurHash3's 32-bit finalizer over the position and the seed, its
+multiplications built from 16-bit halves, since PureScript's integer
+product loses bits above 2^53; its low 7 bits are the noise. A changed
+hash would change every Zhou–Fang picture, so puregrain's tests pin it.
+
+**What puregrain doesn't copy from the authors' code:** its integer
+arithmetic (the remainder of the error given to the pixel below), and
+its threshold of 127 where the strength is 0, which only decides exact
+ties. puregrain computes with the same numbers as for every other method.
+
+## Measured
+
+`scripts/measure-weights-by-tone.mjs` (2026-11-29) dithers a flat patch of
+every gray from 1 to 254 through the command-line tool and judges it by
+its Fourier spectrum, as for Ostromoukhov's method
+([ostromoukhov.md](ostromoukhov.md#measured), where the two measures are
+explained): *low*, the share of the power at low frequencies (clumps,
+worms, grain; lower is better), and *direction*, how much the pattern
+prefers some directions (lines and lattices; about 0 dB for a random
+pattern).
+
+| Method | low, median | low, 90% of grays below | direction, median | direction, 90% of grays below |
+|---|---:|---:|---:|---:|
+| Floyd–Steinberg, serpentine, 2 levels | 1.20% | 3.51% | 2.3 dB | 6.2 dB |
+| Ostromoukhov, 2 levels | 1.04% | 2.65% | 2.0 dB | 6.7 dB |
+| Zhou–Fang, 2 levels | 1.68% | 8.02% | 0.2 dB | 0.3 dB |
+| Zhou–Fang, 5 levels | 1.95% | 8.18% | 0.1 dB | 0.3 dB |
+
+**The trade the paper makes on purpose:** the noise removes every
+regular pattern (direction 0.2 dB in the median, and no gray above
+0.3 dB for 90% of them, where Ostromoukhov's reach 6.7 dB), and adds
+grain, power at low frequencies, most where the strength is highest: at
+gray 85, 5.0% against Ostromoukhov's 0.07%, and at 127, 12.2% against
+0.29%. With 5 levels, Zhou–Fang measures as in black and white: between
+two levels, its patterns are the black-and-white ones, scaled down.
+
+*Seen here,* on the [gray test composite](../test-images.md) at 512 ×
+512 and on flat patches, against Ostromoukhov's method and
+Floyd–Steinberg with serpentine scanning:
+
+- **Mid-tones** (gray 85 to 170, on
+  [`gray:vramp`](../test-images.md#grayvramp) and in flat patches):
+  Floyd–Steinberg lays a checkerboard and Ostromoukhov short vertical
+  bars; at a third (gray 85) both lay a regular lattice. Zhou–Fang lays
+  an irregular maze, without a direction, and coarser.
+- **Flat dark grays** (the sphere's background): Floyd–Steinberg's
+  lattice, Ostromoukhov's dots in short diagonal runs, Zhou–Fang's the
+  most irregular.
+- **Near black and near white:** Zhou–Fang looks like Ostromoukhov's
+  method; its strength is low there.
+- **Photos:** in black and white, Zhou–Fang looks like Ostromoukhov's
+  method, a little grainier in flat areas.
+
+Which to choose: Ostromoukhov's method for the finest patterns,
+Zhou–Fang's where regular patterns would show, in large flat mid-gray
+areas.

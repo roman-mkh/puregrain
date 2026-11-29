@@ -30,7 +30,9 @@ dithers pictures in the browser.
   when you build it); every row left to right, or serpentine, every other
   row right to left. See [docs/error-diffusion.md](docs/error-diffusion.md).
 - **Weights by tone:** Ostromoukhov's variable-coefficient error diffusion,
-  one set of weights per gray, for even patterns in flat areas. See
+  one set of weights per gray, for even patterns in flat areas, and Zhou
+  and Fang's, which adds a threshold raised by noise against the patterns
+  that remain in the mid-tones. See
   [docs/weights-by-tone/](docs/weights-by-tone/README.md).
 - **Grayscale and color.** For color there are two approaches:
   - dither each channel on its own, e.g. 4 levels per channel;
@@ -219,7 +221,7 @@ workspace and are built together.
 | [web/README.md](web/README.md) | puregrain lab: using it, its settings as the tool's options, browsers, accessibility, development and the manual checklist |
 | [pictures/README.md](pictures/README.md) | The sample picture: what it shows, how to try it, where it comes from |
 | [docs/error-diffusion.md](docs/error-diffusion.md) | Error diffusion: the 11 kernels, their tables, names and sources, your own kernels, and serpentine scanning |
-| [docs/weights-by-tone/](docs/weights-by-tone/README.md) | Methods whose weights depend on the pixel's tone: Ostromoukhov's, and Zhou–Fang's to come |
+| [docs/weights-by-tone/](docs/weights-by-tone/README.md) | Methods whose weights depend on the pixel's tone: Ostromoukhov's and Zhou–Fang's |
 | [docs/ordered-dithering.md](docs/ordered-dithering.md) | Ordered (Bayer) dithering: thresholds, the matrices, combining it with error diffusion |
 | [docs/gamma.md](docs/gamma.md) | Gamma and linear light: the five values, which for which view, measured, and the engine check |
 | [docs/exact-arithmetic.md](docs/exact-arithmetic.md) | Why the light curves give the same bits on every JavaScript engine, and how |

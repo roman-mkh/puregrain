@@ -1083,6 +1083,17 @@ the 23 CLI configurations compared with `master` byte for byte.
    paths were checked; the palette's coupled channels weren't). The
    sample picture with `bw`: the oracle and the CLI pixel for pixel alike.
 
+   **Docs** (2026-11-29): `docs/weights-by-tone/zhou-fang.md` completed
+   (where it is, "In puregrain": the threshold per mode, the noise, what
+   isn't copied from the authors' code; "Measured" from the shipped code,
+   with *seen here* on the gray composite and flat patches); the family's
+   table in its README, the root README, `docs/error-diffusion.md`.
+   `scripts/measure-ostromoukhov.mjs` renamed `measure-weights-by-tone.mjs`,
+   with Zhou–Fang at 2 and 5 levels; its figures agree with the scratch
+   ones (low 1.68% in the median, 8.02% for 90% of the grays; direction
+   0.2 dB), and Ostromoukhov's and Floyd–Steinberg's came out as on
+   2026-11-28. The cost: with the benchmark, next.
+
 ## Docs to update at the end
 
 `docs/weights-by-tone/` (begun 2026-11-28 with `zhou-fang.md`, which

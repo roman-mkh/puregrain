@@ -11,7 +11,7 @@ This page describes what these methods share. Each has a page of its own:
 | Method | Neighbours | On the command line | In puregrain lab | Page |
 |---|---|---|---|---|
 | Ostromoukhov (2001) | 3: right, down-left, down | `--kernel ostromoukhov` | "Ostromoukhov", under "Weights by tone" | [ostromoukhov.md](ostromoukhov.md) |
-| Zhou–Fang (2003) | the same 3, with a random threshold | planned | planned | [zhou-fang.md](zhou-fang.md) |
+| Zhou–Fang (2003) | the same 3, with weights of its own and a threshold raised by noise | `--kernel zhou-fang` | "Zhou-Fang", under "Weights by tone" | [zhou-fang.md](zhou-fang.md) |
 
 In the library, a method by tone is a `Diffusion`, set with
 `withDiffusion` (`Puregrain.Dither`, also in the `Puregrain` facade); a

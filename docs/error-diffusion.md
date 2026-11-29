@@ -322,9 +322,12 @@ A kernel's weights are the same for every pixel. Ostromoukhov's method
 (SIGGRAPH 2001) has one set of weights per gray, for its three
 neighbours, tuned so that flat areas of every gray come out as even
 patterns: `withDiffusion ostromoukhov` in the library, `--kernel
-ostromoukhov` in the CLI. It isn't a `Kernel`, and always scans
-serpentine. Its table, its sources and what it looks like:
-[weights-by-tone/](weights-by-tone/README.md).
+ostromoukhov` in the CLI. Zhou and Fang's (SIGGRAPH 2003) has weights of
+its own for the same neighbours, and raises the threshold by noise,
+against the regular patterns Ostromoukhov's still shows in the
+mid-tones: `withDiffusion zhouFang`, `--kernel zhou-fang`. Neither is a
+`Kernel`, and both always scan serpentine. Their tables, their sources
+and what they look like: [weights-by-tone/](weights-by-tone/README.md).
 
 ## Your own kernel
 

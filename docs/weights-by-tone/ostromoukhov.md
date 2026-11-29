@@ -63,7 +63,7 @@ That isn't in the paper, and has no counterpart at 255; puregrain treats
 
 ## Measured
 
-`scripts/measure-ostromoukhov.mjs` (2026-11-28) dithers a flat patch of
+`scripts/measure-weights-by-tone.mjs` (2026-11-28) dithers a flat patch of
 every gray from 1 to 254 through the command-line tool, 320 × 320, and
 judges its inner 256 × 256 by its Fourier spectrum, as the paper judged
 its table:
