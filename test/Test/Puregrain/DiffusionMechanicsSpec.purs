@@ -144,7 +144,7 @@ spec = describe "Puregrain.Internal.Image properties" do
   describe "weights by tone with a threshold raised (random tables and strengths)" do
     for_
       [ { label: "black and white, the cut raised", q: threshold 128.0, toneOf: identity, decide: raisedThreshold 128.0 }
-      , { label: "three levels, the cut between two raised", q: nearestLevel (evenRamp 3), toneOf: referenceTone [ 0.0, 127.5, 255.0 ], decide: raisedNearest [ 0.0, 127.5, 255.0 ] }
+      , { label: "three levels, the cut between two raised", q: nearestLevel (evenRamp 3), toneOf: referenceTone [ 0.0, 128.0, 255.0 ], decide: raisedNearest [ 0.0, 128.0, 255.0 ] }
       , { label: "a quantizer of one's own, which ignores the raise", q: testQuantize, toneOf: identity, decide: \_ v -> if v < 128.0 then 0.0 else 255.0 }
       ]
       \c ->
@@ -172,8 +172,8 @@ spec = describe "Puregrain.Internal.Image properties" do
     for_
       [ { label: "a threshold, whose tone is the value itself", q: testQuantize, toneOf: identity }
       , { label: "a position-dependent threshold", q: positionalThreshold, toneOf: identity }
-      , { label: "three levels, whose tone is the position between two of them", q: nearestLevel (evenRamp 3), toneOf: referenceTone [ 0.0, 127.5, 255.0 ] }
-      , { label: "ordered (Bayer 4×4) dithering over three levels", q: bayerHybrid, toneOf: referenceTone [ 0.0, 127.5, 255.0 ] }
+      , { label: "three levels, whose tone is the position between two of them", q: nearestLevel (evenRamp 3), toneOf: referenceTone [ 0.0, 128.0, 255.0 ] }
+      , { label: "ordered (Bayer 4×4) dithering over three levels", q: bayerHybrid, toneOf: referenceTone [ 0.0, 128.0, 255.0 ] }
       ]
       \c ->
         describe ("agree with the independent reference, with " <> c.label) do

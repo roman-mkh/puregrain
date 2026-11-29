@@ -184,8 +184,9 @@ spec = describe "Puregrain.Internal.ZhouFang" do
 
     -- The raise is a fraction of the interval, the noise and the strength
     -- the same at the same tone and position: between two levels, Zhou–Fang
-    -- too is its black-and-white self scaled down.
-    it "dithers three levels as black and white, scaled: a flat v as a flat 2v" do
-      for_ [ 10.0, 32.0, 64.0, 100.0 ] \v ->
-        map (map (_ * 2.0)) (ditherImageBy (defaults # withDiffusion zhouFang) (nearestLevel (evenRamp 3)) (flat 64 32 v))
-          `shouldEqual` ditherImageBy (defaults # withDiffusion zhouFang) (nearestLevel (evenRamp 2)) (flat 64 32 (2.0 * v))
+    -- too is its black-and-white self scaled down (four levels, as for
+    -- Ostromoukhov: 85 is a third of 255 exactly).
+    it "dithers four levels as black and white, scaled: a flat v as a flat 3v" do
+      for_ [ 10.0, 32.0, 64.0, 80.0 ] \v ->
+        map (map (_ * 3.0)) (ditherImageBy (defaults # withDiffusion zhouFang) (nearestLevel (evenRamp 4)) (flat 64 32 v))
+          `shouldEqual` ditherImageBy (defaults # withDiffusion zhouFang) (nearestLevel (evenRamp 2)) (flat 64 32 (3.0 * v))

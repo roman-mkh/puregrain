@@ -57,9 +57,9 @@ What works in light and what doesn't:
   numbers, which match how different colors look better than light does.
 - **Levels and thresholds stay what you'd type:** `--threshold 100` cuts
   at the stored gray 100 under every gamma, and `--levels 4` means the
-  bytes 0, 85, 170 and 255. Levels that aren't whole numbers, such as 3
-  levels' 127.5, are rounded under a curve, so that each level comes back
-  as exactly its byte.
+  bytes 0, 85, 170 and 255. Levels are whole bytes under every gamma (3
+  levels are 0, 128 and 255; since 0.4.0, a level given as 127.5 is
+  rounded too), so that each level comes back as exactly its byte.
 - **The output** is always exactly the levels', the palette's or the
   machine's own colors.
 

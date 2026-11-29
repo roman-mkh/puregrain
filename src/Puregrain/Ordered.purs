@@ -28,7 +28,7 @@ import Data.Foldable (foldl)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Number (round)
-import Puregrain.Internal.Gamma (isOff, toLightValue)
+import Puregrain.Internal.Gamma (toLightValue)
 import Puregrain.Internal.Quantize (Quantize(..), ignoresRaise, levelsInLight, toneBetween)
 import Partial.Unsafe (unsafePartial)
 
@@ -169,7 +169,8 @@ thresholdAt (ThresholdMap m) { x, y } =
 -- | - `ThresholdMap`: the thresholds, from `bayer` or
 -- |   `compileThresholdMap`.
 -- | - `NonEmptyArray Number`: the levels, in any order; with 0 and 255,
--- |   classic 1-bit ordered dithering.
+-- |   classic 1-bit ordered dithering. Levels that aren't whole numbers
+-- |   are rounded first, as `Puregrain.Quantize.nearestLevel` rounds them.
 -- |
 -- | A value at a level stays that level; values beyond the lowest or
 -- | highest level snap to it, as accumulated error can push them there in
@@ -178,7 +179,7 @@ thresholdAt (ThresholdMap m) { x, y } =
 -- |
 -- | With a gamma (`Puregrain.Dither.ditherImageWith`), `v`, `lo` and `hi`
 -- | are amounts of light, so each pattern gives off the light it stands
--- | for; levels that aren't whole numbers are rounded first. With few
+-- | for. With few
 -- | patterns, such as `bayer 2` over two levels, the darkest grays then
 -- | turn black: they're nearer to black's light than to the first
 -- | pattern's.
@@ -188,9 +189,8 @@ ordered :: ThresholdMap -> NonEmptyArray Number -> Quantize Number
 ordered thresholdMap levels = Quantize \conversion ->
   let
     gamma = conversion.gamma
-    -- the levels as given with gammaOff (the same numbers as before
-    -- gammas existed); with a curve, rounded to whole bytes and in light
-    sorted = NEA.toArray (NEA.sort (map (toLightValue gamma) (if isOff gamma then levels else map round levels)))
+    -- the levels rounded to whole bytes, as a file stores them, in light
+    sorted = NEA.toArray (NEA.sort (map (toLightValue gamma <<< round) levels))
     lastIndex = Array.length sorted - 1
     level i = unsafePartial (Array.unsafeIndex sorted i)
     lowest = level 0

@@ -128,10 +128,23 @@ instance Arbitrary TestRGBAImage where
   arbitrary = TestRGBAImage <$> genRGBAImage
 
 -- | Generates a non-empty set of 1-8 quantization levels in [0,255],
--- | in arbitrary (not sorted) order — `nearestLevel` must not depend
--- | on the order it's given.
+-- | whole numbers, as a file stores them, in arbitrary (not sorted) order
+-- | — `nearestLevel` must not depend on the order it's given. Repeats
+-- | happen. The quantizers round levels that aren't whole: that has
+-- | properties of its own, on `genFractionalLevels`.
 genLevels :: Gen (NonEmptyArray Number)
 genLevels = do
+  n <- chooseInt 0 7
+  h <- level
+  t <- vectorOf n level
+  pure (NEA.cons' h t)
+  where
+  level = toNumber <$> chooseInt 0 255
+
+-- | Like `genLevels`, but any numbers in [0,255], most of them not
+-- | whole: for the properties of the rounding.
+genFractionalLevels :: Gen (NonEmptyArray Number)
+genFractionalLevels = do
   n <- chooseInt 0 7
   h <- choose 0.0 255.0
   t <- vectorOf n (choose 0.0 255.0)

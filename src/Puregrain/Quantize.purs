@@ -194,7 +194,9 @@ threshold t = Quantize \conversion ->
 -- | sibling of `Puregrain.Palette.nearestColor`.
 -- |
 -- | - `NonEmptyArray Number`: the levels, in any order; on an exact tie,
--- |   the earlier wins.
+-- |   the earlier wins. Levels that aren't whole numbers are rounded first
+-- |   (to 128 for 127.5), so that the error is measured against the value
+-- |   a file stores; of levels made equal by rounding, the earlier counts.
 -- |
 -- | Values below the lowest level snap to it, values above the highest to
 -- | that one.
@@ -204,9 +206,8 @@ threshold t = Quantize \conversion ->
 -- | ```
 -- |
 -- | With a gamma (`ditherImageWith`), a value still takes the level
--- | nearest on stored values, while the error stays in light. Levels that
--- | aren't whole numbers are rounded first (`evenRamp 3`'s 127.5 to 128),
--- | so that every level comes back exactly.
+-- | nearest on stored values, while the error stays in light; whole
+-- | levels come back from light exactly.
 --
 -- With a curve, the cut between two neighbouring levels is their midpoint
 -- on stored values, converted to light once; with gammaOff, today's scan.
@@ -224,9 +225,10 @@ nearestLevel :: NonEmptyArray Number -> Quantize Number
 nearestLevel levels = Quantize \conversion ->
   let
     gamma = conversion.gamma
+    rounded = map round levels
   in
     { quantize:
-        if isOff gamma then \_ x -> fst (NEA.foldl1 closer (map (\l -> Tuple l (abs (x - l))) levels))
+        if isOff gamma then \_ x -> fst (NEA.foldl1 closer (map (\l -> Tuple l (abs (x - l))) rounded))
         else
           let
             nearest = nearestInLight gamma levels
@@ -275,17 +277,20 @@ nearestInLight gamma levels =
   in
     \x -> pick x 0
 
--- | Evenly spaced levels from 0 to 255, both ends included, for
--- | `nearestLevel`.
+-- | Evenly spaced levels from 0 to 255, both ends included, each rounded
+-- | to a whole number, the value a file stores: for `nearestLevel` and
+-- | `Puregrain.Ordered.ordered`.
 -- |
--- | - `Int`: how many; 1 or less gives the single midpoint, 127.5.
+-- | - `Int`: how many; 1 or less gives the single middle level, 128.
 -- |
--- | `evenRamp 2 == [0.0, 255.0]`, `evenRamp 4 == [0.0, 85.0, 170.0, 255.0]`.
+-- | `evenRamp 2 == [0.0, 255.0]`, `evenRamp 3 == [0.0, 128.0, 255.0]`,
+-- | `evenRamp 4 == [0.0, 85.0, 170.0, 255.0]`.
 -- One level has no "evenly spaced" positions, and the result can't be
--- empty, hence the midpoint for `n <= 1`.
+-- empty, hence the middle for `n <= 1`. Rounded as the quantizers round
+-- (`Data.Number.round`, halves up): 127.5 to 128, 63.75 to 64.
 evenRamp :: Int -> NonEmptyArray Number
 evenRamp n
-  | n <= 1 = NEA.singleton 127.5
+  | n <= 1 = NEA.singleton (round 127.5)
   | otherwise = NEA.cons' 0.0 (map level (safeRange 1 (n - 1)))
   where
-  level i = 255.0 * toNumber i / toNumber (n - 1)
+  level i = round (255.0 * toNumber i / toNumber (n - 1))

@@ -117,8 +117,9 @@ share of light, and a flat area gets as many dots as its light needs.
 Gray 128 with the 8×8 map gets 32 white dots in 64 with `off`, and 14
 with `srgb`, since 128 gives off 21.6% of white's light. In the hybrid,
 the error is measured in light too. The levels stay what you'd type:
-under a curve, levels that aren't whole numbers are rounded to bytes
-first, so that each comes back as exactly its byte. Inside a machine's
+whole bytes, under every gamma (levels that aren't whole numbers are
+rounded first, since 0.4.0 also without a curve), so that each comes back
+as exactly its byte. Inside a machine's
 cells, the share is measured in light along the line between the cell's
 two colors.
 

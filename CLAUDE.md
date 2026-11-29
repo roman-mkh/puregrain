@@ -1073,7 +1073,8 @@ from the code alone.
     so with several levels the tone is the position between the two
     levels around the value, (v − lo) × 255 / (hi − lo): then between two
     levels the method is its black-and-white self scaled down, dot for dot
-    (specs and `check:cli` check 3 levels at v = 2 levels at 2v). Per
+    (specs and `check:cli` check 4 levels at v = 2 levels at 3v; 3 at v
+    = 2 at 2v until 3 levels' middle became 128, 2026-11-29). Per
     channel each channel's own; quantizers of one's own the value; cells
     the share along the cell's two colors, in every channel; **palettes
     the pixel's mean, in every channel** (revised 2026-11-29, the user's
@@ -1180,8 +1181,14 @@ from the code alone.
     `--threshold 100` cuts at gray 100 under every gamma (a cut at half
     the light was measured and rejected, 2026-11-12); levels even in
     light were rejected (L* error 1.79 against 0.88, uneven-looking
-    steps; 2026-11-13). Under a curve, levels that aren't whole numbers
-    are rounded to bytes, and of equal levels only the first is kept.
+    steps; 2026-11-13). Levels that aren't whole numbers are rounded to
+    bytes, and of equal levels only the first is kept: under a curve
+    since 0.2.2, under every gamma since 0.4.0 (2026-11-29, the user's
+    choice of both: `evenRamp` rounds its own levels, so it shows what
+    is written, `evenRamp 3 == [0, 128, 255]`, and `nearestLevel` and
+    `ordered` round any levels, so the error is measured against the
+    stored byte; with 3 levels a flat 120 came out 0.47 too bright).
+    Fractional levels as output are gone with it; none was in use.
   - **4, gray:** `toGray`, luma on stored values with `off` (the classic,
     the old bytes), luminance (0.2126, 0.7152, 0.0722) on the curve's
     light otherwise: saturated colors lighter (blue 29 → 76), skin and

@@ -517,8 +517,9 @@ pass "--serpentine: changes the result in the gray pipeline, per channel and on 
 #       without, and the report line names the scan both times;
 #     - the tone reaches the weights in the gray pipeline and per channel:
 #       between two levels the method is its black-and-white self scaled
-#       down, so a flat v with three levels (0, 127.5 written as 128, 255)
-#       comes out as a flat 2v with two, 128 for 255, dot for dot.
+#       down, so a flat v up to 85 with four levels (0, 85, 170, 255)
+#       comes out as a flat 3v with two, 85 for 255, dot for dot. Four,
+#       since 85 is a third of 255 exactly (three levels' middle is 128).
 report1=$($cli $out/color-256x192.png $out/ostro.png --kernel ostromoukhov)
 report2=$($cli $out/color-256x192.png $out/ostro-serpentine.png --kernel ostromoukhov --serpentine)
 cmp -s $out/ostro.png $out/ostro-serpentine.png \
@@ -527,23 +528,23 @@ for report in "$report1" "$report2"; do
   [[ "$report" == *"(ostromoukhov, serpentine, "* ]] \
     || fail "--kernel ostromoukhov: the report doesn't name serpentine: $report"
 done
-same_scaled() {  # three-level result, two-level result: 128 counts as 255
+same_scaled() {  # four-level result, two-level result: 85 counts as 255
   node -e '
     const fs = require("fs"); const { PNG } = require("pngjs");
     const [a, b] = process.argv.slice(1).map(f => PNG.sync.read(fs.readFileSync(f)).data);
-    const scaled = v => (v === 128 ? 255 : v);
+    const scaled = v => (v === 85 ? 255 : v);
     process.exit(a.length === b.length && a.every((v, i) => scaled(v) === b[i]) ? 0 : 1);' "$@"
 }
-for colors in "10 10 10 20 20 20" "32 32 32 64 64 64" "64 64 64 128 128 128" "100 100 100 200 200 200" "10 32 100 20 64 200"; do
+for colors in "10 10 10 30 30 30" "32 32 32 96 96 96" "64 64 64 192 192 192" "80 80 80 240 240 240" "10 32 80 30 96 240"; do
   set -- $colors
   flat 64 32 $1 $2 $3 $out/ostro-flat-v.png
-  flat 64 32 $4 $5 $6 $out/ostro-flat-2v.png
-  $cli $out/ostro-flat-v.png $out/ostro-levels3.png --kernel ostromoukhov --levels 3 >/dev/null
-  $cli $out/ostro-flat-2v.png $out/ostro-levels2.png --kernel ostromoukhov --levels 2 >/dev/null
-  same_scaled $out/ostro-levels3.png $out/ostro-levels2.png \
-    || fail "--kernel ostromoukhov: a flat ($1, $2, $3) with --levels 3 isn't a flat ($4, $5, $6) with --levels 2, scaled"
+  flat 64 32 $4 $5 $6 $out/ostro-flat-3v.png
+  $cli $out/ostro-flat-v.png $out/ostro-levels4.png --kernel ostromoukhov --levels 4 >/dev/null
+  $cli $out/ostro-flat-3v.png $out/ostro-levels2.png --kernel ostromoukhov --levels 2 >/dev/null
+  same_scaled $out/ostro-levels4.png $out/ostro-levels2.png \
+    || fail "--kernel ostromoukhov: a flat ($1, $2, $3) with --levels 4 isn't a flat ($4, $5, $6) with --levels 2, scaled"
 done
-pass "--kernel ostromoukhov: always serpentine, and the report says so; a flat v with 3 levels is a flat 2v with 2, scaled, in gray and per channel"
+pass "--kernel ostromoukhov: always serpentine, and the report says so; a flat v with 4 levels is a flat 3v with 2, scaled, in gray and per channel"
 
 # 20. --kernel zhou-fang: Ostromoukhov's neighbours with weights of its
 #     own, and a threshold raised by noise (the library's zhouFang; checked
@@ -555,7 +556,7 @@ pass "--kernel ostromoukhov: always serpentine, and the report says so; a flat v
 #       (exit 1, the reason on standard error, no file): the map sets the
 #       threshold already, so the noise would be ignored;
 #     - the raise is a fraction of the interval between two levels, so a
-#       flat v with three levels comes out as a flat 2v with two, scaled,
+#       flat v with four levels comes out as a flat 3v with two, scaled,
 #       in gray and per channel, as for check 19.
 #     Checks 2 and 6 run it too: an exact image stays exact, since the
 #     raise only moves the threshold up from between two levels.
@@ -578,13 +579,13 @@ for mode in "--bayer 4" "--bayer 8 --levels 4" "--machine zx-spectrum --bayer 2"
   [ "$code" -eq 1 ] && [ ! -e $out/zf-bayer.png ] && grep -q "can't be combined with --bayer" $out/zf-bayer.err \
     || fail "--kernel zhou-fang $mode: exit code $code (expected 1), or a file written, or no reason given: $(head -3 $out/zf-bayer.err)"
 done
-for colors in "10 10 10 20 20 20" "32 32 32 64 64 64" "64 64 64 128 128 128" "100 100 100 200 200 200" "10 32 100 20 64 200"; do
+for colors in "10 10 10 30 30 30" "32 32 32 96 96 96" "64 64 64 192 192 192" "80 80 80 240 240 240" "10 32 80 30 96 240"; do
   set -- $colors
   flat 64 32 $1 $2 $3 $out/zf-flat-v.png
-  flat 64 32 $4 $5 $6 $out/zf-flat-2v.png
-  $cli $out/zf-flat-v.png $out/zf-levels3.png --kernel zhou-fang --levels 3 >/dev/null
-  $cli $out/zf-flat-2v.png $out/zf-levels2.png --kernel zhou-fang --levels 2 >/dev/null
-  same_scaled $out/zf-levels3.png $out/zf-levels2.png \
-    || fail "--kernel zhou-fang: a flat ($1, $2, $3) with --levels 3 isn't a flat ($4, $5, $6) with --levels 2, scaled"
+  flat 64 32 $4 $5 $6 $out/zf-flat-3v.png
+  $cli $out/zf-flat-v.png $out/zf-levels4.png --kernel zhou-fang --levels 4 >/dev/null
+  $cli $out/zf-flat-3v.png $out/zf-levels2.png --kernel zhou-fang --levels 2 >/dev/null
+  same_scaled $out/zf-levels4.png $out/zf-levels2.png \
+    || fail "--kernel zhou-fang: a flat ($1, $2, $3) with --levels 4 isn't a flat ($4, $5, $6) with --levels 2, scaled"
 done
-pass "--kernel zhou-fang: always serpentine, and the report says so; not Ostromoukhov's result; rejected with --bayer; a flat v with 3 levels is a flat 2v with 2, scaled, in gray and per channel"
+pass "--kernel zhou-fang: always serpentine, and the report says so; not Ostromoukhov's result; rejected with --bayer; a flat v with 4 levels is a flat 3v with 2, scaled, in gray and per channel"

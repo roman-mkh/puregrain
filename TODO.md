@@ -116,14 +116,6 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 
 ## Algorithms
 
-- [ ] **Levels that aren't whole numbers, rounded before dithering, with `--gamma off`** (2026-11-09; under a
-      curve they're rounded already, since 0.2.2): with 3 levels, the middle
-      level is 127.5 and the file stores 128, but the error is measured against 127.5. Measured on a flat gray of
-      120 with Floyd–Steinberg: the file comes out 0.47 too bright (120.62, where the dithering aimed at 120.15).
-      With the levels rounded first (0, 128, 255), the two agree. It affects every level count with fractional
-      levels (3, 5, 7 to 15, …), not 2, 4, 6, 16, 18, 52, 86 and 256. To decide: whether `evenRamp` rounds itself
-      (it's public) or the clients round its levels. It changes a few pictures slightly, so it belongs in a minor
-      release.
 - [ ] **White-noise (random) dithering:** thresholds from a seeded hash of the pixel's position, a `Quantize`
       over `Context` with no state, combinable with any kernel like `Puregrain.Ordered`. Needs a seed (closed
       over by the quantizer, or in `Context`) and a deterministic hash. Blue noise is already covered: a

@@ -22,7 +22,7 @@ import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NEA
 import Data.Number (round)
 import Partial.Unsafe (unsafePartial)
-import Puregrain.Internal.Gamma (Conversion, Gamma, isOff, toLightValue)
+import Puregrain.Internal.Gamma (Conversion, Gamma, toLightValue)
 
 -- | A quantizer: picks a pixel's output value; `a` is the pixel type.
 -- | Build one with `quantize`, or `quantizeWith` when the decision depends
@@ -120,17 +120,17 @@ raisedBetween levels cuts raise v =
         if v < cut (i - 1) + raise * (hi - lo) then lo else hi
     else go (i + 1)
 
--- | The levels a quantizer writes, in light, sorted and without
--- | duplicates, with the cuts between neighbours: their midpoints with
--- | `gammaOff`; under a curve, the midpoints on stored values (whole
--- | bytes, as written) converted to light, as `nearestLevel` decides.
+-- | The levels a quantizer writes, rounded to whole bytes, in light,
+-- | sorted and without duplicates, with the cuts between neighbours: their
+-- | midpoints on stored values, converted to light, as `nearestLevel`
+-- | decides.
 levelsAndCutsInLight :: Gamma -> NonEmptyArray Number -> { levels :: Array Number, cuts :: Array Number }
 levelsAndCutsInLight gamma given =
   { levels: map (toLightValue gamma) stored
   , cuts: Array.zipWith (\a b -> toLightValue gamma ((a + b) / 2.0)) stored (Array.drop 1 stored)
   }
   where
-  stored = Array.nub (Array.sort (NEA.toArray (if isOff gamma then given else map round given)))
+  stored = Array.nub (Array.sort (NEA.toArray (map round given)))
 
 -- | The tone of a quantizer that knows no levels: the value itself, as
 -- | with black and white.
@@ -167,10 +167,10 @@ toneBetween levels =
       else if v >= level lastIndex then 255.0
       else go v 1
 
--- | The levels a quantizer writes, in light, sorted and without
--- | duplicates, for `toneBetween`: as given with `gammaOff`, rounded to
--- | whole bytes under a curve (as `Puregrain.Quantize.nearestLevel` and
--- | `Puregrain.Ordered.ordered` round them there).
+-- | The levels a quantizer writes, rounded to whole bytes (as
+-- | `Puregrain.Quantize.nearestLevel` and `Puregrain.Ordered.ordered`
+-- | round them), in light, sorted and without duplicates, for
+-- | `toneBetween`.
 levelsInLight :: Gamma -> NonEmptyArray Number -> Array Number
 levelsInLight gamma levels =
-  Array.nub (Array.sort (map (toLightValue gamma) (NEA.toArray (if isOff gamma then levels else map round levels))))
+  Array.nub (Array.sort (map (toLightValue gamma <<< round) (NEA.toArray levels)))

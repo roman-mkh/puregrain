@@ -11,12 +11,13 @@ import Data.Maybe (Maybe(..))
 import Data.Number (round)
 import Data.Ord (abs)
 import Test.QuickCheck (Result(..), arbitrary, (===))
-import Test.QuickCheck.Gen (choose, chooseInt)
+import Test.QuickCheck.Gen (choose, chooseInt, elements)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 import Test.Spec.QuickCheck (quickCheck)
 
-import Puregrain.Dither (ditherImage)
+import Puregrain.Dither (defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, withDiffusion, withGamma, zhouFang)
+import Puregrain.Kernel (floydSteinberg)
 import Puregrain.Ordered (ordered)
 import Puregrain.Palette (nearestColor)
 import Puregrain.Palette.Presets (websafe216)
@@ -24,8 +25,8 @@ import Puregrain.Pixel (RGB(..), RGBA(..))
 import Puregrain.Gamma (gammaOff)
 import Puregrain.Internal.Gamma (toLightValue)
 import Puregrain.Quantize (evenRamp, nearestLevel, perChannel, quantize, quantizeInLight, quantizeWith, runQuantize, threshold)
-import Test.Puregrain.Arbitrary (TestImage(..), TestKernel(..), TestLevels(..), TestLevelsRGBImage(..), TestRGB(..), TestRGBAImage(..), TestRGBImage(..), TestSample(..))
-import Test.Puregrain.Util (approxEqual, bayerMap, curves, neutral, nonNeutralCount, raisedAt, referenceTone, runAtOrigin, toneAt)
+import Test.Puregrain.Arbitrary (genFractionalLevels, genImage, TestImage(..), TestKernel(..), TestLevels(..), TestLevelsRGBImage(..), TestRGB(..), TestRGBAImage(..), TestRGBImage(..), TestSample(..))
+import Test.Puregrain.Util (bayerMap, curves, neutral, nonNeutralCount, raisedAt, referenceTone, runAtOrigin, toneAt)
 
 -- | An independent reference for `nearestLevel`, written as the
 -- | specification itself rather than as another fold: "the FIRST level
@@ -172,6 +173,22 @@ spec = describe "Puregrain.Quantize" do
       runAtOrigin (nearestLevel (NEA.cons' 0.0 [ 255.0 ])) 127.5 `shouldEqual` 0.0
       runAtOrigin (nearestLevel (NEA.cons' 255.0 [ 0.0 ])) 127.5 `shouldEqual` 255.0
 
+    -- A file stores whole numbers, so the error is measured against the
+    -- level rounded: with any curve, and with gammaOff too since 0.4.0.
+    -- ordered (Puregrain.Ordered) rounds alike; checked here together, on
+    -- whole images, so that the decision, the raise (Zhou–Fang) and the
+    -- tone (both methods by tone) are all covered.
+    it "rounds levels that aren't whole numbers: nearestLevel and ordered dither as with the levels rounded, under every gamma" do
+      quickCheck do
+        levels <- genFractionalLevels
+        image <- genImage
+        gamma <- elements (NEA.cons' gammaOff (map _.gamma curves))
+        diffusion <- elements (NEA.cons' (fixedKernel floydSteinberg) [ ostromoukhov, zhouFang ])
+        let
+          params = defaults # withDiffusion diffusion # withGamma gamma
+          dithered ls = { nearest: ditherImageBy params (nearestLevel ls) image, ordered: ditherImageBy params (ordered (bayerMap 4) ls) image }
+        pure (dithered levels === dithered (map round levels))
+
     it "does not depend on the order levels are given in (away from ties)" do
       quickCheck \(TestLevels levels) (TestSample x) ->
         runAtOrigin (nearestLevel (NEA.reverse levels)) x
@@ -180,30 +197,32 @@ spec = describe "Puregrain.Quantize" do
   describe "evenRamp" do
     it "matches hand-computed ramps" do
       NEA.toArray (evenRamp 2) `shouldEqual` [ 0.0, 255.0 ]
+      NEA.toArray (evenRamp 3) `shouldEqual` [ 0.0, 128.0, 255.0 ]
       NEA.toArray (evenRamp 4) `shouldEqual` [ 0.0, 85.0, 170.0, 255.0 ]
+      NEA.toArray (evenRamp 5) `shouldEqual` [ 0.0, 64.0, 128.0, 191.0, 255.0 ]
       NEA.toArray (evenRamp 6) `shouldEqual` [ 0.0, 51.0, 102.0, 153.0, 204.0, 255.0 ]
 
-    it "n <= 1 (including zero and negative) collapses to a single midpoint level" do
-      NEA.toArray (evenRamp 1) `shouldEqual` [ 127.5 ]
-      NEA.toArray (evenRamp 0) `shouldEqual` [ 127.5 ]
-      NEA.toArray (evenRamp (-3)) `shouldEqual` [ 127.5 ]
+    it "n <= 1 (including zero and negative) collapses to a single middle level, 128" do
+      NEA.toArray (evenRamp 1) `shouldEqual` [ 128.0 ]
+      NEA.toArray (evenRamp 0) `shouldEqual` [ 128.0 ]
+      NEA.toArray (evenRamp (-3)) `shouldEqual` [ 128.0 ]
 
-    it "for n >= 2: exactly n levels, from 0 to 255 inclusive, evenly spaced" do
+    it "for n >= 2: exactly n whole levels, from 0 to 255 inclusive, each within half a step of even spacing" do
       quickCheck do
         n <- chooseInt 2 64
         let
           ramp = evenRamp n
           levels = NEA.toArray ramp
-          spacing = 255.0 / toNumber (n - 1)
-          gaps = Array.zipWith (-) (Array.drop 1 levels) levels
+          near i l = abs (l - 255.0 * toNumber i / toNumber (n - 1)) <= 0.5
         pure $
           { length: NEA.length ramp
           , first: NEA.head ramp
           , last: NEA.last ramp
-          , evenlySpaced: Array.all (approxEqual spacing) gaps
+          , whole: Array.all (\l -> l == round l) levels
+          , nearEven: Array.all identity (Array.mapWithIndex near levels)
           }
             ===
-              { length: n, first: 0.0, last: 255.0, evenlySpaced: true }
+              { length: n, first: 0.0, last: 255.0, whole: true, nearEven: true }
 
   describe "threshold" do
     it "below the cut maps to 0, at or above it to 255" do
@@ -245,9 +264,11 @@ spec = describe "Puregrain.Quantize" do
       map (\r -> raisedAt gammaOff (threshold 128.0) r 200.0) [ 0.0, 0.2, 0.3 ] `shouldEqual` [ 255.0, 255.0, 0.0 ]
 
     it "raises the nearest level's cut by the fraction of the interval around the value" do
-      -- 3 levels: the cut between 0 and 127.5 at 63.75, raised by 0.1 × 127.5
-      map (\r -> raisedAt gammaOff (nearestLevel (evenRamp 3)) r 70.0) [ 0.0, 0.1 ] `shouldEqual` [ 127.5, 0.0 ]
-      map (\r -> raisedAt gammaOff (nearestLevel (evenRamp 3)) r 200.0) [ 0.0, 0.2 ] `shouldEqual` [ 255.0, 127.5 ]
+      -- 3 levels, 0, 128 and 255: the cut between 0 and 128 at 64, raised by
+      -- 0.1 × 128 to 76.8; the one between 128 and 255 at 191.5, raised by
+      -- 0.2 × 127 to 216.9
+      map (\r -> raisedAt gammaOff (nearestLevel (evenRamp 3)) r 70.0) [ 0.0, 0.1 ] `shouldEqual` [ 128.0, 0.0 ]
+      map (\r -> raisedAt gammaOff (nearestLevel (evenRamp 3)) r 200.0) [ 0.0, 0.2 ] `shouldEqual` [ 255.0, 128.0 ]
       -- outside the levels, the nearest end
       map (\r -> raisedAt gammaOff (nearestLevel (evenRamp 3)) r (-10.0)) [ 0.4 ] `shouldEqual` [ 0.0 ]
 
@@ -280,15 +301,17 @@ spec = describe "Puregrain.Quantize" do
 
     it "nearestLevel: worked examples" do
       let tone levels = toneAt gammaOff (nearestLevel levels)
-      -- 3 levels: 64 is halfway from 0 to 127.5, the 50% pattern's row
-      tone (evenRamp 3) 64.0 `shouldEqual` 128.0
-      tone (evenRamp 3) 191.25 `shouldEqual` 127.5
+      -- 3 levels, 0, 128 and 255: 64 is halfway from 0 to 128, the 50%
+      -- pattern, 127.5; 191.5 halfway from 128 to 255
+      tone (evenRamp 3) 64.0 `shouldEqual` 127.5
+      tone (evenRamp 3) 191.5 `shouldEqual` 127.5
       -- at a level: the start of the interval above
-      tone (evenRamp 3) 127.5 `shouldEqual` 0.0
+      tone (evenRamp 3) 128.0 `shouldEqual` 0.0
       -- 2 levels, 0 and 255: the value itself, exactly
       map (tone (evenRamp 2)) [ 0.0, 1.0, 100.0, 127.5, 254.0, 255.0 ] `shouldEqual` [ 0.0, 1.0, 100.0, 127.5, 254.0, 255.0 ]
-      -- 5 levels: four times the distance to the level below
-      map (tone (evenRamp 5)) [ 64.0, 70.0, 200.0 ] `shouldEqual` [ 1.0, 25.0, 35.0 ]
+      -- 5 levels, 0, 64, 128, 191 and 255: 255/64 times the distance to the
+      -- level below
+      map (tone (evenRamp 5)) [ 32.0, 70.0, 200.0 ] `shouldEqual` [ 127.5, 23.90625, 35.859375 ]
       -- outside the levels, and a single level
       map (tone (evenRamp 3)) [ -5.0, 300.0 ] `shouldEqual` [ 0.0, 255.0 ]
       tone (evenRamp 1) 30.0 `shouldEqual` 0.0

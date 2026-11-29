@@ -207,13 +207,15 @@ spec = describe "Puregrain.Internal.Ostromoukhov" do
           pure (ditherImageBy (defaults # withDiffusion ostromoukhov # withGamma c.gamma) k.q image === expected)
 
     -- Between two levels, error diffusion is black and white scaled down:
-    -- with the row chosen by the position between the levels, three
-    -- levels at v come out as black and white at 2v, dot for dot (0 for 0,
-    -- 127.5 for 255), the patterns the table was tuned for.
-    it "dithers three levels as black and white, scaled: a flat v as a flat 2v" do
-      for_ [ 10.0, 32.0, 64.0, 100.0 ] \v ->
-        map (map (_ * 2.0)) (ditherImageBy (defaults # withDiffusion ostromoukhov) (nearestLevel (evenRamp 3)) (flat 64 32 v))
-          `shouldEqual` ditherImageBy (defaults # withDiffusion ostromoukhov) (nearestLevel (evenRamp 2)) (flat 64 32 (2.0 * v))
+    -- with the row chosen by the position between the levels, four levels
+    -- (0, 85, 170, 255) at v up to 85 come out as black and white at 3v, dot
+    -- for dot (0 for 0, 85 for 255), the patterns the table was tuned for.
+    -- Four, since 85 is a third of 255 exactly: with three, the middle
+    -- level is 128, not half of 255.
+    it "dithers four levels as black and white, scaled: a flat v as a flat 3v" do
+      for_ [ 10.0, 32.0, 64.0, 80.0 ] \v ->
+        map (map (_ * 3.0)) (ditherImageBy (defaults # withDiffusion ostromoukhov) (nearestLevel (evenRamp 4)) (flat 64 32 v))
+          `shouldEqual` ditherImageBy (defaults # withDiffusion ostromoukhov) (nearestLevel (evenRamp 2)) (flat 64 32 (3.0 * v))
 
 red :: RGB -> Number
 red (RGB p) = p.r

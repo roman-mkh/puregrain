@@ -31,12 +31,12 @@ the dots are the upper color.
 - **With black and white, the tone is the value itself.**
 - **With more levels, the tone is where the value lies between the two
   levels around it,** scaled to 0..255: (v − lo) × 255 / (hi − lo). With
-  3 levels, a flat 64 lies halfway between 0 and 127.5 and comes out as
-  half dots of 127.5 on 0: a 50% pattern, so it takes the 50% row, 128,
-  not row 64, tuned for 25%. Between two levels, error diffusion is then
-  its black-and-white self scaled down, dot for dot: puregrain's tests
-  check that 3 levels at *v* give black and white at 2*v*, in the library
-  and through the command-line tool. Chosen by the value instead, the
+  4 levels (0, 85, 170, 255), a flat 43 lies about halfway between 0 and
+  85 and comes out as about half dots of 85 on 0: a 50% pattern, so it
+  takes the 50% row, 129, not row 43, tuned for 17%. Between two levels,
+  error diffusion is then its black-and-white self scaled down, dot for
+  dot: puregrain's tests check that 4 levels at *v* give black and white
+  at 3*v*, in the library and through the command-line tool. Chosen by the value instead, the
   rows are untuned for the pattern: the tones survive, but at some grays
   the patterns turn into stripes.
 - **Each channel has its own tone,** from its own value: a color is

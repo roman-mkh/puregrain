@@ -48,6 +48,15 @@ raises the minor version (0.1 → 0.2).
   `zipChannels`, which combines two pixels channel by channel (`perChannel`
   uses it for Zhou–Fang's raise). An instance of one's own must add it;
   `Number`, `RGB` and `RGBA` have theirs.
+- **Changes output:** levels are whole numbers under every gamma, as a
+  file stores them. `evenRamp` rounds its levels (`evenRamp 3` is
+  `[0, 128, 255]`, `evenRamp 1` is `[128]`), and `nearestLevel` and
+  `ordered` round any levels that aren't whole numbers first, as they
+  already did under a curve: before, with `gammaOff`, the error was
+  measured against 127.5 while a file stored 128, so a flat gray of 120
+  with 3 levels came out 0.47 too bright. Pictures with 3, 5, 7 to 15 or
+  other level counts whose levels aren't whole change slightly; 2, 4, 6,
+  16, 18, 52, 86 and 256 levels stay the same.
 
 ### Command-line tool
 
@@ -60,6 +69,10 @@ raises the minor version (0.1 → 0.2).
   the threshold already, so the noise would be ignored). With `--palette`,
   its weights alone, as a palette has no threshold to raise. It always
   scans serpentine, and the report line says so.
+- `--levels N`: the levels are rounded to whole numbers before dithering
+  (3 levels: 0, 128, 255), so the error is measured against what the file
+  stores; pictures with 3, 5, 7 to 15 and other such counts change
+  slightly, the same in puregrain lab.
 
 ## 0.3.1 - 2026-11-23
 
