@@ -339,13 +339,17 @@ AAA isn't aimed at.
 - In a browser without WebGL, the colors at a picture's semi-transparent
   edges may be off by one after the background is put under them.
 - One result at a time. Keeping several and comparing them comes later.
-- No size limit: a large picture takes a while (a 1024×1024 color
-  picture a few seconds, in Firefox on the development machine). The
-  progress bar and the time left show how far it is.
+- No size limit, but the browser's memory has one: a large picture takes
+  a while (a 1024×1024 color picture a few seconds, in Firefox on the
+  development machine), and the progress bar and the time left show how
+  far it is. A browser that runs out of memory for a picture, more likely
+  on a phone, ends the run, and the bar says so: try a smaller picture,
+  or close other tabs. At its hard limit a browser may end the work
+  without a word; then the progress stops, and × cancels it.
 - Every picture counts as sRGB: its color profile isn't read, so under a
   gamma a picture in Adobe RGB, say, comes out a little off.
-- The library's limitations apply too: plain RGB distance for palettes,
-  rows always scanned left to right (see
+- The library's limitations apply too, such as plain RGB distance for
+  palettes (see
   [the command-line tool's limitations](../cli/README.md#limitations)).
 
 ## Development

@@ -203,6 +203,29 @@ users is a separate task, see TODO.md.)
   from the project's one-liner, "Exact classic and retro dithering in your
   browser. Your pictures are never uploaded."; on a phone's width only
   the second sentence. Taken out of v3, where it was planned (below).
+- **v2.10, a failed run ends** (2026-11-30, on `master`; the user's
+  report: a 3072 × 4096 photo, `cga16` with JJN under sRGB, in Brave on
+  a Xiaomi 12, stopped at 2560 of 4096 rows, the page still working):
+  the page never listened to the worker's `error` event, so a run whose
+  worker threw, running out of memory say, never ended. Now the worker
+  catches what the run throws and sends it back as a failure, with the
+  error's name, and the page ends the run on the worker's `error` and
+  `messageerror` events too. Running out of memory, told by the engines'
+  own words (`Puregrain.Web.Status.outOfMemory`), is said in plain words:
+  "The browser ran out of memory for this picture. Try a smaller one, or
+  close other tabs and try again."; other errors as before, "The
+  dithering failed: …". An engine at its hard memory limit may end a
+  worker without an event, which no page can hear: a watchdog (no
+  progress for much longer than the pace predicts) and measuring the
+  lab's memory per megapixel are later steps (TODO.md). `check:web`
+  makes the worker fail three ways in each engine. And the phone's
+  header (the user's second report, a screenshot from Brave): the buttons
+  had a line of their own, the tagline a third; now the brand has the
+  first line, and the tagline and the buttons share the second, centered
+  on it (checked in the three engines at 320, 393 and 700 pixels: the
+  same center to the tenth of a pixel). At 320 pixels the brand itself,
+  310 wide, overflows, as before: left so, since shrinking the pixel
+  lockup by an uneven factor would make its pixels uneven.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under

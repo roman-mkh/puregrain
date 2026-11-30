@@ -15,6 +15,7 @@ import Prelude
 import Control.Monad.Except (runExcept)
 import Data.Either (Either(..))
 import Effect (Effect)
+import Effect.Exception (message, name, try)
 import Puregrain.SelfCheck (checkEngine, exactArithmetic, problems)
 import Puregrain.Web.Message (Request(..), describe, doneMessage, engineMessage, errorMessage, progressMessage, readRequest)
 import Puregrain.Web.Pixels (transferable)
@@ -28,8 +29,17 @@ main = Self.onMessage \event -> case runExcept (readRequest (data_ event)) of
   Right CheckEngine -> do
     report <- checkEngine
     Self.postMessage (engineMessage { passed: exactArithmetic report, problems: problems report })
+  -- What the run throws, running out of memory say ("RangeError: Array
+  -- buffer allocation failed"), comes back as a failure too, with the
+  -- error's name, by which the page tells memory from other errors
+  -- (v2.10). An engine's hard memory limit may end the worker without a
+  -- word; that the page can't hear.
   Right (DitherJob job) -> do
-    result <- ditherPicture job (Self.postMessage <<< progressMessage)
-    case result of
-      Left reason -> Self.postMessage (errorMessage reason)
-      Right out -> Self.postMessage' (doneMessage out) ([ transferable out.pixels ] <> map (transferable <<< _.bytes) out.files)
+    outcome <- try do
+      result <- ditherPicture job (Self.postMessage <<< progressMessage)
+      case result of
+        Left reason -> Self.postMessage (errorMessage reason)
+        Right out -> Self.postMessage' (doneMessage out) ([ transferable out.pixels ] <> map (transferable <<< _.bytes) out.files)
+    case outcome of
+      Left error -> Self.postMessage (errorMessage (name error <> ": " <> message error))
+      Right _ -> pure unit

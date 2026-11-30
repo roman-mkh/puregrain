@@ -3,7 +3,7 @@ module Test.Puregrain.Web.StatusSpec (spec) where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), RunNote(..), engineCheckName, held, progressDelay, resultShows, runNote)
+import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), RunNote(..), engineCheckName, held, outOfMemory, progressDelay, resultShows, runNote)
 import Puregrain.Web.Text (texts)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -58,10 +58,35 @@ spec = describe "Puregrain.Web.Status" do
     runNote finished `shouldEqual` Nothing
     runNote (Finished { files: [], saveFailed: true }) `shouldEqual` Just SaveFailed
     runNote Cancelled `shouldEqual` Just RunCancelled
-    runNote (RunFailed "out of memory") `shouldEqual` Just (DitherFailed "out of memory")
+    runNote (RunFailed "the worker couldn't read its job") `shouldEqual` Just (DitherFailed "the worker couldn't read its job")
+    runNote (RunFailed "RangeError: Array buffer allocation failed") `shouldEqual` Just OutOfMemory
     texts.originalShown `shouldEqual` "The original is shown. Choose colors or a method to dither it."
     texts.cancelled `shouldEqual` "Cancelled; the original is shown."
     texts.loadFailure (NotAPicture "notes.txt") true `shouldEqual` "notes.txt isn't a picture; the current one stays."
+
+  -- The engines' own words (v2.10): V8's (Chromium, Brave, Edge, as the
+  -- worker's try catches it, and as an uncaught error's event says it),
+  -- SpiderMonkey's and JavaScriptCore's; other errors aren't memory,
+  -- RangeErrors included.
+  it "tells running out of memory from other failures, in each engine's words" do
+    map outOfMemory
+      [ "RangeError: Array buffer allocation failed"
+      , "Uncaught RangeError: Array buffer allocation failed"
+      , "RangeError: Invalid array length"
+      , "RangeError: Invalid typed array length: 50331648"
+      , "InternalError: allocation size overflow"
+      , "out of memory"
+      , "RangeError: Out of memory"
+      ]
+      `shouldEqual` [ true, true, true, true, true, true, true ]
+    map outOfMemory
+      [ "RangeError: Maximum call stack size exceeded"
+      , "TypeError: boom from the check"
+      , "the worker couldn't read its job"
+      , "the worker stopped with an error"
+      ]
+      `shouldEqual` [ false, false, false, false ]
+    texts.outOfMemory `shouldEqual` "The browser ran out of memory for this picture. Try a smaller one, or close other tabs and try again."
 
   it "says why a picture couldn't be loaded, the same with one shown or not, except a file's" do
     texts.loadFailure (NotAPicture "notes.txt") false `shouldEqual` "notes.txt isn't a picture."

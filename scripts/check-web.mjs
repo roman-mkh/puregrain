@@ -217,17 +217,38 @@ const differing = (got, want) => {
 };
 
 // Each run of the page is a new worker: the check counts them, and notes
-// when each has answered with its result (or an error).
+// when each has answered with its result (or an error). With
+// `window.__workerFault` set, the next worker fails on purpose (v2.10):
+// 'in-run', the page's own worker, in which allocating the result's pixels
+// throws what Chromium throws when memory runs out; 'uncaught', a worker
+// that throws that past everything; 'other', one that throws another
+// error.
 const recordRuns = () => {
   const Original = window.Worker;
   window.__runs = [];
+  const scripts = {
+    'in-run': (url) => `const Real = self.Uint8ClampedArray;
+self.Uint8ClampedArray = new Proxy(Real, { construct(target, args) {
+  if (typeof args[0] === 'number' && args[0] > 1000) throw new RangeError('Array buffer allocation failed');
+  return new target(...args);
+} });
+importScripts(${JSON.stringify(url)});`,
+    uncaught: () => "self.onmessage = () => { throw new RangeError('Array buffer allocation failed'); };",
+    other: () => "self.onmessage = () => { throw new TypeError('boom from the check'); };",
+  };
   window.Worker = function (...args) {
+    const fault = window.__workerFault;
+    if (fault) {
+      window.__workerFault = null;
+      args[0] = URL.createObjectURL(new Blob([scripts[fault](args[0])], { type: 'text/javascript' }));
+    }
     const worker = new Original(...args);
-    const run = { ended: false };
+    const run = { ended: false, by: null };
     window.__runs.push(run);
     worker.addEventListener('message', (event) => {
-      if (event.data && event.data.kind !== 'progress') run.ended = true;
+      if (event.data && event.data.kind !== 'progress') { run.ended = true; run.by = run.by || event.data.kind; }
     });
+    worker.addEventListener('error', () => { run.ended = true; run.by = run.by || 'error event'; });
     return worker;
   };
 };
@@ -360,6 +381,48 @@ const checksIn = async (engine, page) => {
     } finally {
       await page.context().unroute('**/worker.js');
     }
+  };
+
+  // A run whose worker throws ends with a message in the bar and in the
+  // alert region, the progress gone (v2.10): running out of memory inside
+  // the run (caught by the worker) and past it (the worker's error event)
+  // say so in plain words; another error gives its own; and the next run
+  // works. Before v2.10 such a run never ended.
+  const checkWorkerFaults = async () => {
+    const memory = 'The browser ran out of memory for this picture.';
+    await open(PICTURE);
+    await colorsMenu.selectOption('levels');
+    await page.locator('.stepper input[type=number]').fill('4');
+    // `by`: how the worker's end reached the page, the worker's own
+    // reply of kind 'error' (its catch) or the worker's error event.
+    const faults = [
+      { mode: 'in-run', kernel: 'atkinson', says: memory, by: 'error', what: 'running out of memory inside the run' },
+      { mode: 'uncaught', kernel: 'floyd-steinberg', says: memory, by: 'error event', what: 'running out of memory past the run' },
+      { mode: 'other', kernel: 'jjn', says: 'The dithering failed:', also: 'boom from the check', by: 'error event', what: 'another error' },
+    ];
+    for (const fault of faults) {
+      // The alert region keeps its last words; said again, they change (a
+      // no-break space every other time), so a new alert shows as a change.
+      const alertBefore = await page.locator('[role=alert]').textContent();
+      await page.evaluate((mode) => { window.__workerFault = mode; }, fault.mode);
+      await kernelMenu.selectOption(fault.kernel);
+      const note = page.locator('.bar-run p.warning', { hasText: fault.says });
+      const shown = await note.waitFor({ timeout: 20000 }).then(() => true, () => false);
+      const text = shown ? await note.textContent() : '';
+      const alertNow = await page.locator('[role=alert]').textContent();
+      const alert = alertNow !== alertBefore ? alertNow : '';
+      const progress = await page.locator('.progress:not([hidden])').count();
+      const by = await page.evaluate(() => window.__runs[window.__runs.length - 1].by);
+      report(shown && (!fault.also || text.includes(fault.also)) && alert.includes(fault.says) && progress === 0 && by === fault.by,
+        `${engine}: a run whose worker fails with ${fault.what} ends (by ${by === 'error' ? "the worker's own reply" : by}), saying ${shown ? JSON.stringify(text.trim()) : 'nothing'} in the bar${alert.includes(fault.says) ? ' and the alert region' : ', not in the alert region'}${progress === 0 ? '' : ', the progress still shown'}`);
+    }
+    const before = await runs();
+    await kernelMenu.selectOption('atkinson');
+    const done = await finished(before, 20000).then(() => true, () => false);
+    const diff = done
+      ? differing(pixelsOf((await download(() => page.locator('.downloads button').first().click())).bytes), pixelsOf(fs.readFileSync(`${out}/cli-levels4-atkinson.png`)))
+      : null;
+    report(done && diff === 0, `${engine}: after the failed runs, the next run ${done ? (diff === 0 ? "gives the CLI's pixels" : `gives ${diff} pixels off`) : 'never finishes'}`);
   };
 
   // A click on "Result" shows the whole result, on "Original" the whole
@@ -820,6 +883,7 @@ const checksIn = async (engine, page) => {
   }
 
   await checkWorkerInMemory();
+  await checkWorkerFaults();
 };
 
 const started = Date.now();

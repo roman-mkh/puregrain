@@ -110,6 +110,7 @@ texts
      , cancel :: String
      , cancelled :: String
      , ditherFailed :: String -> String
+     , outOfMemory :: String
      , split :: String
      , splitValue :: Int -> Int -> String
      , downloadAs :: Format -> String
@@ -183,7 +184,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.9" ] else [ "puregrain lab v2.9,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.10" ] else [ "puregrain lab v2.10,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -355,6 +356,9 @@ texts =
   , cancel: "Cancel"
   , cancelled: "Cancelled; the original is shown."
   , ditherFailed: \reason -> "The dithering failed: " <> reason
+  -- What the browser's memory allows depends on the device and the other
+  -- tabs, so no size is named (v2.10).
+  , outOfMemory: "The browser ran out of memory for this picture. Try a smaller one, or close other tabs and try again."
   , split: "Split: the original on the left, the result on the right"
   , splitValue: \split width -> "column " <> show split <> " of " <> show width
   -- The download (decision 31): the button names its format, the list

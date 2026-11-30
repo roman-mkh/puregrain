@@ -30,12 +30,14 @@ module Puregrain.Web.Message
   , errorMessage
   , engineMessage
   , readReply
+  , errorEventMessage
   , describe
   ) where
 
 import Prelude
 
-import Control.Monad.Except (Except)
+import Control.Monad.Except (Except, runExcept)
+import Data.Either (Either(..))
 import Data.ArrayBuffer.Types (Uint8Array, Uint8ClampedArray)
 import Data.Foldable (intercalate)
 import Data.List.NonEmpty (NonEmptyList)
@@ -118,6 +120,14 @@ errorMessage message = unsafeWrap { kind: "error", message }
 
 engineMessage :: { passed :: Boolean, problems :: Array String } -> SendWrapper { kind :: String, passed :: Boolean, problems :: Array String }
 engineMessage result = unsafeWrap { kind: "engine", passed: result.passed, problems: result.problems }
+
+-- | What a worker's `error` event says: its `message` ("Uncaught
+-- | RangeError: Array buffer allocation failed", say), or, without one,
+-- | that the worker stopped with an error.
+errorEventMessage :: Foreign -> String
+errorEventMessage event = case runExcept (readProp "message" event >>= readString) of
+  Right text | text /= "" -> text
+  _ -> "the worker stopped with an error"
 
 readReply :: Foreign -> Except (NonEmptyList ForeignError) Reply
 readReply message = do

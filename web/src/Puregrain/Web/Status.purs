@@ -10,6 +10,7 @@ module Puregrain.Web.Status
   , resultShows
   , RunNote(..)
   , runNote
+  , outOfMemory
   , LoadFailure(..)
   , EngineCheck(..)
   , engineCheckName
@@ -20,6 +21,8 @@ import Prelude
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..))
 import Data.Show.Generic (genericShow)
+import Data.String (Pattern(..), contains, toLower)
+import Data.Foldable (any)
 import Puregrain.Web.Message (FileBytes)
 
 -- | The dithering: none, running, held, finished, cancelled or failed.
@@ -91,6 +94,7 @@ data RunNote
   | Progress { done :: Int, total :: Int, left :: Maybe Number }
   | RunCancelled
   | DitherFailed String
+  | OutOfMemory
   | SaveFailed
 
 derive instance Eq RunNote
@@ -111,7 +115,20 @@ runNote = case _ of
   Held _ -> Nothing
   Finished r -> if r.saveFailed then Just SaveFailed else Nothing
   Cancelled -> Just RunCancelled
-  RunFailed reason -> Just (DitherFailed reason)
+  RunFailed reason -> Just (if outOfMemory reason then OutOfMemory else DitherFailed reason)
+
+-- | Whether a failed run's reason says the engine ran out of memory, in
+-- | the words of Chromium's V8 ("Array buffer allocation failed",
+-- | "Invalid array length", "Invalid typed array length: …"), Firefox's
+-- | SpiderMonkey ("out of memory", "allocation size overflow") or
+-- | WebKit's JavaScriptCore ("Out of memory"), in any case. The error's
+-- | name alone (RangeError) doesn't tell: other errors share it.
+outOfMemory :: String -> Boolean
+outOfMemory reason = any (\words -> contains (Pattern words) lower) memoryWords
+  where
+  lower = toLower reason
+  memoryWords =
+    [ "out of memory", "allocation failed", "invalid array length", "invalid typed array length", "allocation size overflow" ]
 
 -- | Why the last picture asked for couldn't be loaded, until the next
 -- | load or setting (decisions 30 C and 35; v2.6): a file that isn't a

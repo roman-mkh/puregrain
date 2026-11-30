@@ -237,6 +237,7 @@ runNotes run =
     _ -> false
   failure = case note of
     Just (DitherFailed _) -> true
+    Just OutOfMemory -> true
     Just SaveFailed -> true
     _ -> false
   -- On a phone the hint points to the header's settings button.
@@ -252,6 +253,7 @@ runNotes run =
     Just (Progress p) -> texts.dithering { done: p.done, total: p.total, left: rounded <$> p.left }
     Just RunCancelled -> texts.cancelled
     Just (DitherFailed reason) -> texts.ditherFailed reason
+    Just OutOfMemory -> texts.outOfMemory
     Just SaveFailed -> texts.saveFailed
 
 -- | The download, at the bar's right (decision 31): a button naming its

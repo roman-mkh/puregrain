@@ -34,7 +34,7 @@ import Puregrain.Web.Address (Carried, addressIn, nameOf, siteOf)
 import Puregrain.Web.Drag (DragStep(..), counted, holdsPicture)
 import Puregrain.Web.Estimate (clock, next)
 import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, shortcut, zoomStep)
-import Puregrain.Web.Message (Reply(..), checkMessage, describe, jobMessage, readReply)
+import Puregrain.Web.Message (Reply(..), checkMessage, describe, errorEventMessage, jobMessage, readReply)
 import Puregrain.Web.Page (keptInMemory, narrowScreen, setEngineCheck, setTheme, warnInConsole)
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Picture as Picture
@@ -46,7 +46,7 @@ import Puregrain.Web.Screen (pixelRatio)
 import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId)
 import Puregrain.Web.Split (columnAt, grabAt, keyed)
 import Puregrain.Web.State (Action(..), Input, Load(..), Prepared, Said, State, chooserRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, settingsButtonRef, targetRef)
-import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), engineCheckName, held, progressDelay, resultShows)
+import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), engineCheckName, held, outOfMemory, progressDelay, resultShows)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.Theme (themeName, toggled)
 import Puregrain.Web.View.Column (column)
@@ -445,6 +445,9 @@ handleAction = case _ of
             H.modify_ \now -> now { resultLabel = texts.resultNamed now.settings }
             say (texts.done s.settings)
           _ -> pure unit
+  WorkerFailed id reason -> do
+    s <- H.get
+    when (id == s.runs) (failed reason)
   -- The handle (decision 31): it follows the pointer that took hold of
   -- it, captured, so also outside it, until the pointer is released.
   SplitPressed event -> when (mainButton event) do
@@ -523,7 +526,7 @@ handleAction = case _ of
     say texts.cancelled
   failed reason = do
     finish (RunFailed reason)
-    alarm (texts.ditherFailed reason)
+    alarm (if outOfMemory reason then texts.outOfMemory else texts.ditherFailed reason)
   skipTo event ref = do
     liftEffect (Event.preventDefault (ME.toEvent event))
     target <- H.getHTMLElementRef ref
@@ -722,6 +725,11 @@ startRun { picture: p, prepared } settings = do
     let id = s.runs
     worker <- liftEffect (Worker.new s.workerScript Worker.defaultWorkerOptions)
     liftEffect (Worker.onMessage (\event -> HS.notify listener (FromWorker id (data_ event))) worker)
+    -- What the worker throws past the run's own catch, and a message that
+    -- can't be read, end the run with a failure, not a run that never
+    -- ends (v2.10).
+    liftEffect (Worker.onError (\event -> HS.notify listener (WorkerFailed id (errorEventMessage (unsafeToForeign event)))) worker)
+    liftEffect (Worker.onMessageError (\_ -> HS.notify listener (WorkerFailed id "a message from the worker couldn't be read")) worker)
     copy <- liftEffect (copyPixels (imageDataBuffer prepared.image))
     let job = { settings, width: prepared.width, height: prepared.height, pixels: copy, tapeName: tapeName p.name }
     started <- liftEffect clock

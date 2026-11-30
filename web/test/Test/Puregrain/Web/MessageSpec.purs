@@ -8,7 +8,7 @@ import Data.Maybe (Maybe(..))
 import Effect.Class (liftEffect)
 import Foreign (unsafeToForeign)
 import Puregrain (RGB(..))
-import Puregrain.Web.Message (Reply(..), Request(..), checkMessage, doneMessage, engineMessage, errorMessage, jobMessage, progressMessage, readJob, readReply, readRequest)
+import Puregrain.Web.Message (Reply(..), Request(..), checkMessage, doneMessage, engineMessage, errorEventMessage, errorMessage, jobMessage, progressMessage, readJob, readReply, readRequest)
 import Puregrain.Web.Pixels (byteArray, bytesOf, newPixels, readRow, writeRgbRow)
 import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), Target(..), chooseBayer, chooseColors, chooseGamma, chooseKernel, chooseSerpentine, chooseTarget, initial)
 import Test.Spec (Spec, describe, it)
@@ -87,3 +87,11 @@ spec = describe "Puregrain.Web.Message" do
     case runExcept (readReply (unsafeToForeign { kind: "engine", passed: true, problems: [ 1 ] })) of
       Left _ -> pure unit
       Right _ -> fail "expected problems that aren't sentences to be rejected"
+
+  -- A worker's error event (v2.10): its message, or a sentence of our own
+  -- when it has none, as an event for a script that couldn't load.
+  it "reads what a worker's error event says, or says the worker stopped" do
+    errorEventMessage (unsafeToForeign { message: "Uncaught RangeError: Array buffer allocation failed" })
+      `shouldEqual` "Uncaught RangeError: Array buffer allocation failed"
+    map errorEventMessage [ unsafeToForeign { message: "" }, unsafeToForeign {}, unsafeToForeign { message: 3 } ]
+      `shouldEqual` [ "the worker stopped with an error", "the worker stopped with an error", "the worker stopped with an error" ]

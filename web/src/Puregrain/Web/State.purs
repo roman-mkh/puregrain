@@ -162,6 +162,7 @@ data Action
   | GammaChosen String
   | Cancel
   | FromWorker Int Foreign
+  | WorkerFailed Int String
   | SplitPressed Event
   | SplitDragged Event
   | SplitReleased Event

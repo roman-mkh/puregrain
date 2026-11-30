@@ -121,6 +121,16 @@ checklist in step.
   measurement with `ui.prefersReducedMotion` off and on), since the
   browser repaints it each time, and headless browsers, which barely
   paint, didn't show it. No per-frame animation near the picture.
+- **A failed run ends** (v2.10): the worker runs each job inside `try`,
+  and sends what it throws back as an `error` reply, "RangeError: Array
+  buffer allocation failed" say; the page also ends a run on the worker's
+  `error` and `messageerror` events (`WorkerFailed`), for what's thrown
+  past that. Before, a worker that threw left the run at its last progress
+  for good (the user's report: a 12.6-megapixel photo in Brave on a phone,
+  stopped at 2560 of 4096 rows). `Status.outOfMemory` tells running out
+  of memory by the engines' own words, and the bar and the alert region
+  say it in plain words. An engine at its hard limit may end a worker
+  without any event: not handled yet (TODO.md, a watchdog).
 - **Loading** (decision 30 C): `loading` holds the file's name while it
   decodes, `notAPicture` the name of one that couldn't be, until the next
   load or setting (`restart` clears it). The picture shown and its run
@@ -767,6 +777,18 @@ stay on the host.
   ignored, the list before the picture in the HTML, only drags of files
   lighting the page, the refused site not named, a pasted address taken
   for no picture (in Chromium and WebKit).
+
+- **A failed run** (2026-11-30, v2.10): `recordRuns` can make the next
+  worker fail on purpose (`window.__workerFault`): `in-run`, the page's
+  own worker with `Uint8ClampedArray` replaced by a proxy that throws
+  V8's allocation error for the result's pixels (so the worker's `try`
+  catches it), `uncaught` and `other`, workers that throw past
+  everything. Each run must end with the right words in the bar and a new
+  alert, by the worker's own reply or the error event as expected, and
+  the next run give the CLI's pixels: 129 checks. Mutation-checked, each
+  failing only its own checks in each engine: the worker without `try`,
+  the page without its `error` listener, memory never recognised. The
+  alert region keeps its last words, so the check asks for a change.
 
 Ad hoc, phases 1 to 6 were checked without Playwright (decision 14): the
 system's Firefox, headless, driven through Marionette, its built-in

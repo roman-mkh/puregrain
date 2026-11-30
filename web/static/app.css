@@ -516,8 +516,12 @@ input[type="color"] {
 @media (max-width: 760px) {
   .app { height: auto; min-height: 100vh; }
   .top { flex-wrap: wrap; gap: 6px 8px; padding: 10px 14px; }
-  .brand { gap: 6px; }
-  .tagline { order: 3; flex-basis: 100%; }
+  /* The brand on a line of its own; the tagline and the buttons share the
+     second, centered on it, the tagline wrapping beside the buttons on a
+     narrow screen rather than pushing them down (v2.10, the user's report:
+     the buttons had a line of their own, the tagline a third). */
+  .brand { gap: 6px; flex-basis: 100%; }
+  .tagline { flex: 1 1 0; min-width: 0; }
   .tagline .long { display: none; }
   .tagline .short { display: inline; }
   .links a { display: none; }

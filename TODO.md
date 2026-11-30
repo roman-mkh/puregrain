@@ -183,7 +183,7 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 - [ ] **Browser demo:** compare all the dithering variants visually, with the Canvas API through FFI
       (purescript-canvas). A sibling package in the workspace, after the public API; built on the row-by-row
       stepper, in a Web Worker so the page stays responsive.
-- [ ] **The lab shows its settings as the CLI's command, with Copy** (lab v2.10, after the 0.4.0 release; the
+- [ ] **The lab shows its settings as the CLI's command, with Copy** (lab v2.11, after the 0.4.0 release; the
       user, 2026-11-29; decision 31 in web/ROADMAP.md, postponed on 2026-10-31 until `npx puregrain …` runs without
       a checkout, which it has since 0.3.0). In the column, for the result shown: `npx puregrain <picture>
       <download's name> --levels 4 --kernel atkinson --gamma 1.5 …`, the picture's own name and the name the
@@ -203,6 +203,17 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
         settings, for every target, method and gamma; `check:web` copies the line in each engine, runs it with
         the CLI on the host, and compares the file with the lab's download, byte for byte;
       - docs: `web/README.md` (the table of options stays, the line shows it live) and its checklist.
+- [ ] **The lab and large pictures on phones** (the user's report, 2026-11-30; lab v2.10 made a run whose worker
+      throws end with a message, "out of memory" in plain words): a 3072 × 4096 photo, `cga16` with JJN under sRGB,
+      stopped at 2560 of 4096 rows in Brave on a Xiaomi 12. Two later steps:
+      - **measure** the lab's memory per megapixel: the worker's `ditherPicture` in Node (the heap after a
+        collection every few hundred rows, as for the band loop, web/CLAUDE.md), and the page's copies of the
+        picture (decoded, prepared, the two canvases, the copy sent to the worker), to know where a phone gets into
+        trouble and whether the lab can keep fewer copies; a note before a run on pictures that size, if any;
+      - **a watchdog:** an engine at its hard memory limit may end a worker without an event; when no progress has
+        come for much longer than the pace predicts (several times as long, and 30 s at least), the bar says the
+        dithering has stopped answering and the picture may be too large for this device, × still there. Phrased
+        "may": a run slowed down by the garbage collector looks the same at first.
 - [ ] **The npm package's JavaScript API:** a monomorphic JS layer (JavaScript can't call class-polymorphic
       functions), with `.d.ts` types, in the npm package `puregrain`, which holds the command-line tool
       since 2026-11-18 (`npm/`, first published with the next release). Its `"exports"` allows only
