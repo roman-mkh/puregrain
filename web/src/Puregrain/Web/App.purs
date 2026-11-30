@@ -856,7 +856,7 @@ loadFile file = do
         -- goes on to the next step (`Puregrain.Web.Keys.focusAfterLoad`).
         narrow <- liftEffect narrowScreen
         -- On a phone, the first picture brings the hint to the settings.
-        H.modify_ \s -> s { nextHint = hintAfterLoad { first, narrow } s.nextHint }
+        H.modify_ \now -> now { nextHint = hintAfterLoad { first, narrow } now.nextHint }
         for_ (focusAfterLoad { first, narrow }) \to -> do
           target <- H.getHTMLElementRef case to of
             ToTarget -> targetRef

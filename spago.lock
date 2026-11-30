@@ -131,6 +131,7 @@
             "datetime",
             "effect",
             "either",
+            "exceptions",
             "foldable-traversable",
             "foreign",
             "halogen",
