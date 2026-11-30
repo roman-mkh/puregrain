@@ -35,7 +35,7 @@ import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Prepare (Background, Placement, backgroundShows, white)
 import Puregrain.Web.Save (fileName)
 import Puregrain.Web.Settings (Settings)
-import Puregrain.Web.Status (EngineCheck, LoadFailure, Run)
+import Puregrain.Web.Status (EngineCheck, LoadFailure, NextHint, Run)
 import Puregrain.Web.Theme (Theme)
 import Web.Clipboard.ClipboardEvent (ClipboardEvent)
 import Web.Event.Event (Event)
@@ -113,6 +113,7 @@ type State =
   , mac :: Boolean
   , columnHidden :: Boolean
   , panelOpen :: Boolean
+  , nextHint :: NextHint
   , engine :: EngineCheck
   , engineOpen :: Boolean
   , engineWorker :: Maybe Worker

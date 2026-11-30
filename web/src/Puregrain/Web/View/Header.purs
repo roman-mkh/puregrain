@@ -21,10 +21,11 @@ import Puregrain.Web.View.Parts (helpUrl, inert, repositoryUrl)
 
 -- | `settings`: whether the settings' button shows, which needs a
 -- | picture, and whether its panel is open, which makes the header
--- | `inert`. The stylesheet shows the button on phones only. `engine` and
+-- | `inert`. The stylesheet shows the button on phones only. `hint`:
+-- | whether the hint to the settings shows under it (phones only, too). `engine` and
 -- | `engineOpen`: the engine check's state, and whether its popup shows.
-header :: forall w. { theme :: Theme, settings :: Boolean, panelOpen :: Boolean, engine :: EngineCheck, engineOpen :: Boolean } -> HH.HTML w Action
-header { theme, settings, panelOpen, engine, engineOpen } =
+header :: forall w. { theme :: Theme, settings :: Boolean, panelOpen :: Boolean, hint :: Boolean, engine :: EngineCheck, engineOpen :: Boolean } -> HH.HTML w Action
+header { theme, settings, panelOpen, hint, engine, engineOpen } =
   HH.header [ HP.class_ (H.ClassName "top"), inert panelOpen ]
     -- The page's heading, "puregrain lab": both sets of the logo, at
     -- their size, the stylesheet showing the theme's, and "lab". Not a
@@ -68,6 +69,18 @@ header { theme, settings, panelOpen, engine, engineOpen } =
             [ if theme == Dark then Icon.moon else Icon.sun
             , HH.span [ HP.class_ (H.ClassName "sr-only") ] [ HH.text texts.darkTheme ]
             ]
+        -- The hint to the settings after a phone's first picture (v2.10),
+        -- last, so the others keep their places. A tap on it opens the
+        -- settings, as the button does. Hidden from screen readers: they
+        -- hear the picture loaded, the focus is on the button, and the
+        -- bar says to open the settings.
+        , HH.div
+            [ HP.class_ (H.ClassName "next-hint")
+            , HP.attr (HH.AttrName "aria-hidden") "true"
+            , HP.prop (H.PropName "hidden") (not hint)
+            , HE.onClick (const PanelOpened)
+            ]
+            [ HH.text texts.nextHint ]
         ]
     ]
   where

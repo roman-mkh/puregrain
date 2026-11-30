@@ -12,6 +12,8 @@ module Puregrain.Web.Status
   , runNote
   , outOfMemory
   , LoadFailure(..)
+  , NextHint(..)
+  , hintAfterLoad
   , EngineCheck(..)
   , engineCheckName
   ) where
@@ -147,6 +149,28 @@ derive instance Eq LoadFailure
 derive instance Generic LoadFailure _
 instance Show LoadFailure where
   show = genericShow
+
+-- | The phone's hint to the settings (v2.10, the user's idea): on a phone
+-- | the settings are behind the header's button, so after the first
+-- | picture a hint under it says "Next: choose how to dither". Not yet,
+-- | before a picture; shown, after the first one loaded on a phone; done,
+-- | once the settings were opened, or when the first picture loaded on a
+-- | wider screen, where the settings show beside it. Kept only while the
+-- | page lives: a reload shows it again.
+data NextHint = HintNotYet | HintShown | HintDone
+
+derive instance Eq NextHint
+derive instance Generic NextHint _
+instance Show NextHint where
+  show = genericShow
+
+-- | The hint after a picture loaded: shown for the first one on a phone,
+-- | done for the first one elsewhere, unchanged for later ones, so it
+-- | never comes back once done.
+hintAfterLoad :: { first :: Boolean, narrow :: Boolean } -> NextHint -> NextHint
+hintAfterLoad { first, narrow } hint = case hint of
+  HintNotYet | first -> if narrow then HintShown else HintDone
+  _ -> hint
 
 -- | The engine check (docs/exact-arithmetic.md, "The engine self-check"):
 -- | whether this browser computes the light curves exactly as the

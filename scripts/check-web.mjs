@@ -886,6 +886,67 @@ const checksIn = async (engine, page) => {
   await checkWorkerFaults();
 };
 
+// The hint to the settings after a phone's first picture (v2.10), at a
+// phone's width, 393 pixels: none before a picture; after the first one,
+// under the settings button, its right edge at the theme switch's, its
+// point under the button's middle; a tap on it opens the settings and
+// it's gone, not back for the next picture; the settings button ends it
+// too. At a desktop's width there's none.
+const checkNextHint = async (engine, browser) => {
+  const phone = await browser.newContext({ viewport: { width: 393, height: 760 }, deviceScaleFactor: 1 });
+  try {
+    const page = await phone.newPage();
+    const hint = page.locator('.next-hint');
+    const load = async (file, name) => {
+      await page.locator('input[type=file]').first().setInputFiles(file);
+      await page.waitForFunction((n) => document.querySelector('.picture-name')?.textContent === n, name);
+      await page.waitForSelector('.settings-button:not([hidden])');
+    };
+    await page.goto(pageUrl);
+    const before = await hint.isVisible();
+    await load(`${out}/${PICTURE}.png`, `${PICTURE}.png`);
+    const shown = await hint.isVisible();
+    const place = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const h = box('.next-hint'), b = box('.top .settings-button'), t = box('.top .theme'), top = box('header.top');
+      const point = getComputedStyle(document.querySelector('.next-hint'), '::before');
+      const pointMiddle = h.right - parseFloat(point.right) - parseFloat(point.width) / 2;
+      return { below: h.top >= top.bottom, rightEdge: Math.abs(h.right - t.right), point: Math.abs(pointMiddle - (b.left + b.width / 2)), text: document.querySelector('.next-hint').textContent };
+    });
+    report(!before && shown && place.below && place.rightEdge <= 1 && place.point <= 1 && place.text === 'Next: choose how to dither',
+      `${engine}, at a phone's width: no hint before a picture, then ${shown ? `"${place.text}" under the header (${place.below ? 'below it' : 'not below it'}), its right edge ${place.rightEdge.toFixed(1)} px from the theme switch's, its point ${place.point.toFixed(1)} px from the settings button's middle` : 'no hint after the first picture'}`);
+    await hint.click();
+    const opened = await page.waitForSelector('.app.panel-open', { timeout: 5000 }).then(() => true, () => false);
+    const goneOnOpen = !(await hint.isVisible());
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.app:not(.panel-open)');
+    await load('pictures/macaw-and-toucan.png', 'macaw-and-toucan.png');
+    const notBack = !(await hint.isVisible());
+    report(opened && goneOnOpen && notBack,
+      `${engine}, at a phone's width: a tap on the hint ${opened ? 'opens the settings' : "doesn't open the settings"}${goneOnOpen ? ' and it goes' : ', and it stays'}; the next picture ${notBack ? "doesn't bring it back" : 'brings it back'}`);
+    await page.goto(pageUrl);
+    await load(`${out}/${PICTURE}.png`, `${PICTURE}.png`);
+    await page.locator('.top .settings-button').click();
+    await page.waitForSelector('.app.panel-open');
+    const goneByButton = !(await hint.isVisible());
+    report(goneByButton, `${engine}, at a phone's width: the settings button ${goneByButton ? 'ends the hint too' : 'leaves the hint shown'}`);
+  } finally {
+    await phone.close();
+  }
+  const desktop = await browser.newContext({ viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 });
+  try {
+    const page = await desktop.newPage();
+    await page.goto(pageUrl);
+    await page.locator('input[type=file]').first().setInputFiles(`${out}/${PICTURE}.png`);
+    await page.waitForFunction((n) => document.querySelector('.picture-name')?.textContent === n, `${PICTURE}.png`);
+    await sleep(300);
+    const none = !(await page.locator('.next-hint').isVisible());
+    report(none, `${engine}, at a desktop's width: ${none ? 'no hint after the first picture' : 'the hint shows'}`);
+  } finally {
+    await desktop.close();
+  }
+};
+
 const started = Date.now();
 try {
   if (spawnSync('docker', ['image', 'inspect', image], { stdio: 'ignore' }).status !== 0) {
@@ -918,6 +979,7 @@ try {
       const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1, acceptDownloads: true });
       await context.addInitScript(recordRuns);
       await checksIn(engine, await context.newPage());
+      await checkNextHint(engine, browser);
     } catch (error) {
       report(false, `${engine}: the checks stopped: ${error.message.split('\n')[0]}`);
     } finally {

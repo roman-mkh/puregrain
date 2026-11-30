@@ -46,7 +46,7 @@ import Puregrain.Web.Screen (pixelRatio)
 import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId)
 import Puregrain.Web.Split (columnAt, grabAt, keyed)
 import Puregrain.Web.State (Action(..), Input, Load(..), Prepared, Said, State, chooserRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, settingsButtonRef, targetRef)
-import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), engineCheckName, held, outOfMemory, progressDelay, resultShows)
+import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), NextHint(..), Run(..), engineCheckName, held, hintAfterLoad, outOfMemory, progressDelay, resultShows)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.Theme (themeName, toggled)
 import Puregrain.Web.View.Column (column)
@@ -104,6 +104,7 @@ component = H.mkComponent
       , mac: input.mac
       , columnHidden: false
       , panelOpen: false
+      , nextHint: HintNotYet
       , engine: EngineChecking
       , engineOpen: false
       , engineWorker: Nothing
@@ -144,7 +145,7 @@ render state =
             [ HH.text texts.skipToSettings ]
         , HH.a [ HP.href "#picture", HP.class_ (H.ClassName "skip"), HE.onClick SkippedToPicture ] [ HH.text texts.skipToPicture ]
         ]
-    , header { theme: state.theme, settings: loaded, panelOpen: state.panelOpen, engine: state.engine, engineOpen: state.engineOpen }
+    , header { theme: state.theme, settings: loaded, panelOpen: state.panelOpen, hint: loaded && state.nextHint == HintShown, engine: state.engine, engineOpen: state.engineOpen }
     , HH.div [ HP.classes ([ H.ClassName "work" ] <> (if state.columnHidden then [ H.ClassName "column-hidden" ] else [])) ]
         -- The « / » tab on the column's edge (decision 29): it says
         -- whether the column is open, and which column it opens.
@@ -246,7 +247,7 @@ handleAction = case _ of
   -- and adds a step to the browser's history, so that the back gesture
   -- closes it instead of leaving the page.
   PanelOpened -> do
-    H.modify_ _ { panelOpen = true, formatsOpen = false, engineOpen = false }
+    H.modify_ _ { panelOpen = true, formatsOpen = false, engineOpen = false, nextHint = HintDone }
     liftEffect do
       win <- window
       href <- Location.href =<< Window.location win
@@ -854,6 +855,8 @@ loadFile file = do
         -- The first picture took away the button that had the focus: it
         -- goes on to the next step (`Puregrain.Web.Keys.focusAfterLoad`).
         narrow <- liftEffect narrowScreen
+        -- On a phone, the first picture brings the hint to the settings.
+        H.modify_ \s -> s { nextHint = hintAfterLoad { first, narrow } s.nextHint }
         for_ (focusAfterLoad { first, narrow }) \to -> do
           target <- H.getHTMLElementRef case to of
             ToTarget -> targetRef

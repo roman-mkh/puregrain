@@ -3,7 +3,7 @@ module Test.Puregrain.Web.StatusSpec (spec) where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), Run(..), RunNote(..), engineCheckName, held, outOfMemory, progressDelay, resultShows, runNote)
+import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), NextHint(..), Run(..), RunNote(..), engineCheckName, held, hintAfterLoad, outOfMemory, progressDelay, resultShows, runNote)
 import Puregrain.Web.Text (texts)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -87,6 +87,15 @@ spec = describe "Puregrain.Web.Status" do
       ]
       `shouldEqual` [ false, false, false, false ]
     texts.outOfMemory `shouldEqual` "The browser ran out of memory for this picture. Try a smaller one, or close other tabs and try again."
+
+  -- The phone's hint (v2.10): after the first picture on a phone only;
+  -- once done, never again; a later picture leaves it as it is.
+  it "shows the hint to the settings after the first picture on a phone, and never again once done" do
+    hintAfterLoad { first: true, narrow: true } HintNotYet `shouldEqual` HintShown
+    hintAfterLoad { first: true, narrow: false } HintNotYet `shouldEqual` HintDone
+    map (hintAfterLoad { first: false, narrow: true }) [ HintShown, HintDone ] `shouldEqual` [ HintShown, HintDone ]
+    hintAfterLoad { first: true, narrow: true } HintDone `shouldEqual` HintDone
+    texts.nextHint `shouldEqual` "Next: choose how to dither"
 
   it "says why a picture couldn't be loaded, the same with one shown or not, except a file's" do
     texts.loadFailure (NotAPicture "notes.txt") false `shouldEqual` "notes.txt isn't a picture."

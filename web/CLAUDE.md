@@ -131,6 +131,16 @@ checklist in step.
   of memory by the engines' own words, and the bar and the alert region
   say it in plain words. An engine at its hard limit may end a worker
   without any event: not handled yet (TODO.md, a watchdog).
+- **The phone's hint** (v2.10): `nextHint` in the state, `HintNotYet`
+  until the first picture, then `HintShown` if it loaded on a phone
+  (`narrowScreen`, as `focusAfterLoad` reads it) or `HintDone`; opening
+  the panel makes it done (`Status.hintAfterLoad`, pinned by
+  `StatusSpec`). The header's last child, so the others keep their
+  places; `hidden` when not shown, and the stylesheet shows it on phones
+  only. Placed by the stylesheet's numbers: its right edge at the theme
+  switch's, its point at 34 + 14 + 17 − 6 = 59 pixels from the right, under
+  the settings button's middle; `check:web` measures the point against
+  the button, so a change of the buttons' sizes or gap shows there.
 - **Loading** (decision 30 C): `loading` holds the file's name while it
   decodes, `notAPicture` the name of one that couldn't be, until the next
   load or setting (`restart` clears it). The picture shown and its run
@@ -789,6 +799,14 @@ stay on the host.
   failing only its own checks in each engine: the worker without `try`,
   the page without its `error` listener, memory never recognised. The
   alert region keeps its last words, so the check asks for a change.
+
+- **The phone's hint** (2026-12-01, v2.10): in a context of its own at
+  393 pixels, none before a picture; after the first one, below the
+  header, its right edge at the theme switch's, its point under the
+  settings button's middle (each within a pixel, the point read from its
+  computed style); a tap on it opens the panel and it's gone, the next
+  picture doesn't bring it back; after a reload the button ends it too;
+  at a desktop's width none.
 
 Ad hoc, phases 1 to 6 were checked without Playwright (decision 14): the
 system's Firefox, headless, driven through Marionette, its built-in

@@ -111,6 +111,7 @@ texts
      , cancelled :: String
      , ditherFailed :: String -> String
      , outOfMemory :: String
+     , nextHint :: String
      , split :: String
      , splitValue :: Int -> Int -> String
      , downloadAs :: Format -> String
@@ -359,6 +360,8 @@ texts =
   -- What the browser's memory allows depends on the device and the other
   -- tabs, so no size is named (v2.10).
   , outOfMemory: "The browser ran out of memory for this picture. Try a smaller one, or close other tabs and try again."
+  -- The phone's hint under the settings button, after the first picture.
+  , nextHint: "Next: choose how to dither"
   , split: "Split: the original on the left, the result on the right"
   , splitValue: \split width -> "column " <> show split <> " of " <> show width
   -- The download (decision 31): the button names its format, the list

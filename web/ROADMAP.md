@@ -225,7 +225,16 @@ users is a separate task, see TODO.md.)
   on it (checked in the three engines at 320, 393 and 700 pixels: the
   same center to the tenth of a pixel). At 320 pixels the brand itself,
   310 wide, overflows, as before: left so, since shrinking the pixel
-  lockup by an uneven factor would make its pixels uneven.
+  lockup by an uneven factor would make its pixels uneven. And a hint
+  for phones (the user's idea, the look chosen from three mockups drawn
+  in the real page): after the first picture, under the settings button,
+  "Next: choose how to dither", in the panel's color with an accent
+  outline and a point to the button; a tap on it opens the settings, as
+  the button does, and once they've opened it's gone until a reload (no
+  ✕ needed). Kept in the app's state only (`Status.NextHint`); hidden
+  from screen readers, who hear the picture loaded, have the focus on the
+  button, and hear the bar's "Open the settings to dither it." Not on a
+  desktop, where the settings show beside the picture.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under

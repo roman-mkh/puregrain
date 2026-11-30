@@ -174,9 +174,12 @@ fills the page, and the settings open over it (see below).
    only, at most 10 characters (`puregrain` when nothing is left).
 
 **On a phone,** the settings open from the sliders button in the
-header, once a picture is loaded, over the whole screen. Changes made
-there wait: Apply closes the settings and dithers with them, and so do
-the back gesture and Esc.
+header, once a picture is loaded, over the whole screen. After the first
+picture, a hint under the button points there, "Next: choose how to
+dither"; a tap on it opens the settings too, and once they've opened it
+doesn't come back until the page is loaded again. Changes made there
+wait: Apply closes the settings and dithers with them, and so do the
+back gesture and Esc.
 
 **Where the focus goes:** the empty page starts with it on "Choose a
 picture…", so Enter opens the file chooser (Shift+Tab goes back to the
@@ -476,10 +479,12 @@ ideally in each of the browsers above:
 12. Ctrl+O opens the file chooser and Ctrl+S downloads (Cmd on a Mac),
    without the browser's own dialogs, in Chrome and Safari too (checked
    in Firefox by the development checks); Esc cancels a run.
-13. On a phone (Chrome on Android, Safari on an iPhone): the sliders
-   button opens the settings over the whole screen, sliding in; changes
-   start nothing until Apply, which closes them and dithers; the back
-   gesture does the same and stays on the page.
+13. On a phone (Chrome on Android, Safari on an iPhone): the first
+   picture brings the hint under the sliders button, on the button's
+   line, the tagline beside them; a tap on the hint or the button opens
+   the settings over the whole screen, sliding in, and the hint is gone
+   for good; changes start nothing until Apply, which closes them and
+   dithers; the back gesture does the same and stays on the page.
 14. With the keyboard alone: the empty page starts on "Choose a
    picture…", and the first picture moves the focus to the target; the
    skip links, before them, take the focus to the settings and to the
