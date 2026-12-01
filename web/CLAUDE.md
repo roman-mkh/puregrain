@@ -163,6 +163,11 @@ checklist in step.
   (`step66c_check.mjs`): over 103 changes of a 30-second run the bar and
   × never moved, nor the bar's height, which grows once when a bad file's
   note comes.
+- **Loops in `Effect` over rows use `forE`, `foreachE` or `untilE`,**
+  never `for_` or `traverse_` over an array (v2.10): `Effect`'s bind
+  isn't stack-safe, so `for_` nests every step's call and the stack
+  grows with the count. A phone's worker overflowed after 2560 rows;
+  `RunSpec` dithers 200,000 rows to catch it.
 - **A lazy list keeps every cell it has computed, for whatever holds its
   first cell.** The band loop reads rows through a lazy list and gets
   the bands as one, so a variable holding either list's start would

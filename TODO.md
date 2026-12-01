@@ -203,9 +203,10 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
         settings, for every target, method and gamma; `check:web` copies the line in each engine, runs it with
         the CLI on the host, and compares the file with the lab's download, byte for byte;
       - docs: `web/README.md` (the table of options stays, the line shows it live) and its checklist.
-- [ ] **The lab and large pictures on phones** (the user's report, 2026-11-30; lab v2.10 made a run whose worker
-      throws end with a message, "out of memory" in plain words): a 3072 × 4096 photo, `cga16` with JJN under sRGB,
-      stopped at 2560 of 4096 rows in Brave on a Xiaomi 12. Two later steps:
+- [ ] **The lab and large pictures on phones** (the user's report, 2026-11-30): a 3072 × 4096 photo, `cga16`
+      with JJN under sRGB, stopped at 2560 of 4096 rows in Brave on a Xiaomi 12. Lab v2.10 made a run whose worker
+      throws end with a message, which then named the cause: not memory but the stack, the row loop's `for_` in
+      `Effect`, fixed with `forE` in v2.10. Memory may still run out on larger pictures; two later steps:
       - **measure** the lab's memory per megapixel: the worker's `ditherPicture` in Node (the heap after a
         collection every few hundred rows, as for the band loop, web/CLAUDE.md), and the page's copies of the
         picture (decoded, prepared, the two canvases, the copy sent to the worker), to know where a phone gets into

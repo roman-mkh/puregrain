@@ -287,6 +287,14 @@ spec = describe "Puregrain.Web.Run" do
         when (got.rows /= want.image) (fail "the picture differs from the CLI's")
         got.files `shouldEqual` []
 
+  -- The rows' loop runs in constant stack (v2.10): with `for_` over the
+  -- rows, a phone's worker ran out of stack after 2560 of 4096 rows, and
+  -- Node's own stack at 200,000. One pixel wide, so it's quick.
+  it "dithers a picture of 200,000 rows without running out of stack" do
+    pixels <- liftEffect (newPixels (200000 * 4))
+    result <- liftEffect (ditherPicture (jobOf (chooseKernel FloydSteinberg (chooseColors (Levels 2) initial)) { width: 1, height: 200000, pixels }) (const (pure unit)))
+    isLeft result `shouldEqual` false
+
   it "reports progress after every hundredth of the rows, ending with all of them" do
     p <- liftEffect (pictureOf 3 250 \x y -> RGB { r: toNumber x, g: toNumber y, b: 0.0 })
     reports <- liftEffect (Ref.new [])

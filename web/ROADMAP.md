@@ -218,7 +218,17 @@ users is a separate task, see TODO.md.)
   worker without an event, which no page can hear: a watchdog (no
   progress for much longer than the pace predicts) and measuring the
   lab's memory per megapixel are later steps (TODO.md). `check:web`
-  makes the worker fail three ways in each engine. And the phone's
+  makes the worker fail three ways in each engine. With it, the phone
+  said what had happened: "RangeError: Maximum call stack size
+  exceeded", not memory. The worker's row loop was `for_` over the
+  rows in `Effect`, whose bind isn't stack-safe: it chained every row's
+  step into one nested call, so the stack grew with the rows, and a
+  phone's worker stack is smaller than a desktop's. Now `forE`,
+  `Effect`'s own loop, in constant stack. Reproduced in Node first (a
+  quarter of the stack: stopped at 4096 rows; the full stack: at
+  200,000), and `RunSpec` dithers a picture 1 pixel wide and 200,000
+  rows tall, which fails with the old loop. The band loop used `untilE`
+  already. And the phone's
   header (the user's second report, a screenshot from Brave): the buttons
   had a line of their own, the tagline a third; now the brand has the
   first line, and the tagline and the buttons share the second, centered

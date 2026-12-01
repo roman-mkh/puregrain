@@ -10,7 +10,6 @@ import Prelude
 import Data.Array as Array
 import Data.ArrayBuffer.Types (Uint8ClampedArray)
 import Data.Either (Either(..))
-import Data.Foldable (for_)
 import Data.FoldableWithIndex (forWithIndex_)
 import Data.List (List(..))
 import Data.List.Lazy as LL
@@ -18,7 +17,7 @@ import Data.Maybe (Maybe(..), isNothing)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
 import Data.Unfoldable (unfoldr)
-import Effect (Effect, untilE)
+import Effect (Effect, forE, untilE)
 import Effect.Ref as Ref
 import Puregrain (class Scalable, Dithering, RGB, ditherRow, initDitheringBy, toGray)
 import Puregrain.Cells (CellMode, ditherBandsBy)
@@ -98,7 +97,11 @@ ditherRows height start read write progress = do
   state <- Ref.new start
   failure <- Ref.new Nothing
   let every = max 1 (height / 100)
-  for_ (if height > 0 then Array.range 0 (height - 1) else []) \y -> do
+  -- Effect's own loop, in constant stack (v2.10): `for_` over the rows
+  -- chained every row's step into one nested call, whose stack grew with
+  -- the rows, and a phone's worker overflowed after 2560 of 4096 ("Maximum
+  -- call stack size exceeded"; the user's report).
+  forE 0 height \y -> do
     stopped <- Ref.read failure
     when (isNothing stopped) do
       d <- Ref.read state

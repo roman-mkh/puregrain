@@ -1449,6 +1449,15 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   failed, `spago test` passed, and the next strict build passed too, with
   the same unused import still there (2026-10-11). Only a build from
   scratch is reliable: `npm run check:clean`, like CI.
+- **`for_` and `traverse_` in `Effect` aren't stack-safe**: `Effect`'s
+  bind nests each step's call in the one before, so the stack grows with
+  the count. The lab's row loop, `for_` over the rows, overflowed after
+  2560 of 4096 rows in a phone's worker (2026-11-30, the user's report;
+  Node's full stack lasts to about 200,000). Long loops in `Effect` use
+  `forE`, `foreachE`, `untilE` or `whileE` (native loops), or
+  `tailRecM`; a loop over a `Maybe` or a few items is fine. Pure
+  code isn't affected: the library's drivers loop with `mapAccumL` and
+  lazy unfolds, checked to 200,000 rows.
 - **No automatic memoization**: unlike GHC, PureScript never shares
   repeated pure computations for you. If something is computed inside
   a per-pixel hot path but doesn't depend on the pixel, hoist it out
