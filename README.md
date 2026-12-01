@@ -21,8 +21,12 @@ everywhere: a library, a command-line tool and a web app.
 
 The macaw from the [sample picture](pictures/README.md): as it is,
 dithered to the PC's 16 colors (CGA), and to black and white, both with
-Floyd–Steinberg. The circles magnify the eye seven times. Made with the
-command-line tool, without installing anything (Node.js 22 or later):
+Floyd–Steinberg. The circles magnify the eye seven times.
+*If the page is narrower than the picture, your browser shrinks it, and
+the dots blur into patterns: click the picture to see it at full size.*
+
+Made with the command-line tool, without installing anything (Node.js 22
+or later):
 
 ```bash
 npx puregrain macaw-and-toucan.png colors.png --palette cga16
