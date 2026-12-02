@@ -14,6 +14,8 @@ the same dithering in the browser, and the machines' files byte for byte.
 The macaw from puregrain's [sample picture](https://github.com/roman-mkh/puregrain/blob/master/pictures/README.md):
 as it is, dithered to the PC's 16 colors (CGA), and to black and white,
 both with Floyd–Steinberg. The circles magnify the eye seven times.
+*If the page is narrower than the picture, your browser shrinks it, and
+the dots blur into patterns: click the picture to see it at full size.*
 
 ## Run it
 

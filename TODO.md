@@ -298,23 +298,6 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       neighbouring levels per channel, and a palette's colors have no such order. Needs a different method,
       e.g. Joel Yliluoma's positional dithering algorithms. Until then, palettes that are a grid of per-channel
       levels work through `--levels` (`--levels 6` = web-safe). See docs/ordered-dithering.md, "Not supported".
-- [ ] `distance2Lab` — CIELAB-space distance metric for `Puregrain.Palette`,
-      as a second argument to plug into `compilePalette`/
-      `compilePaletteFromArray` alongside `distance2` (that's exactly what
-      `CompiledPalette` packing the distance function was designed to make
-      swappable — see `Puregrain.Palette`). Requires an RGB→Lab conversion
-      (through XYZ, with a chosen white point/gamma assumption) that
-      doesn't exist yet anywhere in this codebase.
-      Also a candidate (noted 2026-11-03), next to CIELAB, not instead:
-      **OKLab** (Björn Ottosson, 2020), which ditherit.com uses for its
-      palette distance. Simpler to compute: linear sRGB, two 3×3 matrices
-      and a cube root, with no white point to choose; and designed to keep
-      hues steadier than CIELAB, blues notably. Both start from linear
-      light, which `Puregrain.Gamma` computes exactly on every engine
-      (`toLight` with `gammaSrgb`); OKLab's cube root can use
-      `Puregrain.Internal.Exact`'s, and its arithmetic would join the
-      engine check's report.
-      Which one, or both, is decided when the item is done.
 - [ ] **Palettes chosen from the picture** (the user, 2026-11-05): median cut, k-means and similar methods pick
       the N colors that suit a picture, as ditherit.com does (its "Color selection method"); presets like
       `ansi16` it doesn't have. Colors a preset lacks then get entries of their own: dithered to `ansi16`, about
@@ -323,7 +306,9 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       model"): a pure function computes the palette from the picture, before dithering, and returns it as the
       presets are, a `NonEmptyArray RGB` that `nearestColor` takes like any preset. Never computed on the fly
       inside `quantize`, which sees one pixel at a time, so the dithering core stays as it is. The CLI (an option)
-      and the web UI (an entry in the colors menu) share it.
+      and the web UI (an entry in the colors menu) share it. Clustering is where a perceptual space is the
+      established choice: `Puregrain.Internal.Oklab` (2026-12-01) converts to OKLab exactly on every engine. As the
+      dithering's own distance, OKLab was measured and not adopted (docs/palettes.md, "Why RGB distance").
 - [ ] **Other color spaces** (the user, 2026-11-09): pictures in Display P3, Adobe
       RGB or Apple RGB, converted to sRGB's light before dithering, in a module of the library's own that users
       import separately. Display P3 first: the most common today (iPhones, Macs), and it uses sRGB's curve, so it

@@ -499,7 +499,7 @@ from the code alone.
     `State`, `Step`, `Row`, `Image` (`ditherImageVia`, `ditherRowsVia`,
     taking the compiled settings), `Quantize`,
     `Gamma`, `Exact`, `SelfCheck`, `Util`, `Cells`, `WeightsByTone`,
-    `Ostromoukhov`, `ZhouFang`, `Noise`) — exported
+    `Ostromoukhov`, `ZhouFang`, `Noise`, `Oklab`) — exported
     (PureScript has no package-private modules; the tests need them) but
     documented as unstable. `Fifo` and the backend-choosing drivers stay
     internal (decided 2026-10-05).
@@ -1121,6 +1121,27 @@ from the code alone.
   - **Clients:** the CLI's `--kernel ostromoukhov` and `zhou-fang`; the
     lab's "Weights by tone" group (v2.7, v2.8; decisions 38 and 39 in
     `web/ROADMAP.md`), the serpentine switch on and disabled with them.
+- **A perceptual color distance, OKLab: measured, not adopted**
+  (2026-12-01/02, branch `oklab`). The spec, with every measurement:
+  `git show 9791021:docs/oklab-spec.md`. For users: docs/palettes.md,
+  "Why RGB distance".
+  - **Kept:** `Puregrain.Internal.Oklab` (the user's choice, for palettes
+    chosen from the picture): stored sRGB to OKLab by CSS Color 4's way and
+    16-digit matrices (compared number for number with the W3C's
+    `conversions.js`), exact on every engine through the existing sRGB
+    curve and `Exact.cubeRoot`; `OklabSpec` checks Ottosson's table and
+    code, grays, oddness, and pins six colors to every digit, which agree
+    with color.js 0.7.1 to the last bit (100,000 random colors within
+    7e-14). Not yet in the engine check (no use).
+  - **Not adopted,** measured (blurred CIELAB ΔE and OKLab ΔE, and the
+    user's eye): OKLab choosing each pixel's color with the error in RGB
+    is worse with diffusion (the error stops cancelling); without
+    diffusion the measures disagree; diffusing the error in OKLab is the
+    wrong concept (the user: where the error is diffused is a gamma's
+    question, where dots mix; a distance only measures), giving a green
+    dot net with sparse palettes; machine cells chosen along OKLab's curve
+    of mixes gave no consistent gain (six comparisons judged by the user,
+    even). No `--color-distance`, no lab setting; CIELAB not pursued.
 - **Linear light, `--gamma`** (2026-11-06 to 15, branch `linear-light`;
   released in 0.2.2). The spec, with every measurement, is in git
   history: `git show 861e67e:docs/linear-light-spec.md`. For users:
