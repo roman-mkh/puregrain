@@ -1,7 +1,8 @@
 -- | Colors in OKLab (Björn Ottosson, 2020), a perceptual color space: equal
 -- | distances look about equally different. Internal: may change without
--- | notice. The design around it (where the distance is used, what a
--- | compiled palette holds) is docs/oklab-spec.md's, on the branch `oklab`.
+-- | notice. Kept for palettes chosen from the picture; as the dithering's
+-- | distance it was measured and not adopted (docs/palettes.md, "Why RGB
+-- | distance"; the spec: `git show 9791021:docs/oklab-spec.md`).
 -- |
 -- | The way follows the W3C's sample code for CSS Color 4
 -- | (`css-color-4/conversions.js` in w3c/csswg-drafts: `lin_sRGB`,

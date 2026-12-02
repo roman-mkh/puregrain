@@ -1123,7 +1123,7 @@ from the code alone.
     `web/ROADMAP.md`), the serpentine switch on and disabled with them.
 - **A perceptual color distance, OKLab: measured, not adopted**
   (2026-12-01/02, branch `oklab`). The spec, with every measurement:
-  `git show SPEC_COMMIT:docs/oklab-spec.md`. For users: docs/palettes.md,
+  `git show 9791021:docs/oklab-spec.md`. For users: docs/palettes.md,
   "Why RGB distance".
   - **Kept:** `Puregrain.Internal.Oklab` (the user's choice, for palettes
     chosen from the picture): stored sRGB to OKLab by CSS Color 4's way and
