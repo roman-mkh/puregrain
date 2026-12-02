@@ -40,9 +40,9 @@ import Puregrain as P
 quantizer = P.nearestColor P.c64   -- :: Quantize RGB
 ```
 
-`nearestColor` compares colors by plain RGB distance. To choose the
-distance measure yourself, use `compilePalette distance2 c64` with
-`nearestColorFast`.
+`nearestColor` compares colors by plain RGB distance, on purpose: see
+[Why RGB distance](#why-rgb-distance). To choose the distance measure
+yourself, use `compilePalette distance2 c64` with `nearestColorFast`.
 
 On the command line:
 
@@ -163,6 +163,43 @@ ink and a paper, both normal or both bright. For that look, use the CLI's
 with `Puregrain.Cells` (see
 [machine-screens/zx-spectrum.md](machine-screens/zx-spectrum.md)).
 
+## Why RGB distance
+
+Plain RGB distance isn't how the eye compares colors; a perceptual
+color space such as OKLab (Björn Ottosson, 2020) is closer. So choosing
+each pixel's palette color by OKLab distance looked like an improvement.
+Measured on the test composite and the sample picture (2026-12-01 and
+02), it isn't one:
+
+- **Choosing by OKLab, the error still in RGB:** worse with error
+  diffusion. With Floyd–Steinberg, by CIELAB ΔE after a blur, `cga16`
+  came out about 55% worse, `c64` 30–45%, `websafe216` 20–30%; and worse
+  by OKLab's own measure too. The color is chosen by one measure while
+  the error is passed on in another, so the choice stops cancelling the
+  error, which piles up: decisions on values outside 0–255 rose, on the
+  sample picture with `c64` from 37% to 81%.
+- **Without diffusion,** measures disagree: by CIELAB, OKLab's choices
+  were worse than RGB's, by OKLab better. With sparse palettes the
+  distances are large, beyond what either formula was fitted to.
+- **Diffusing the error in OKLab too** is the wrong idea: dots mix in
+  light, not in a perceptual space, so the average of the dots comes out
+  off. With a dense palette (`websafe216`) it looked good; with `zx15`
+  and `c64` like a green dot net over the picture.
+- **Machine cells,** each cell's pair chosen by OKLab along the curve of
+  the pair's mixes (the mixes in the real space, OKLab only judging
+  them): no consistent gain. In six comparisons, ZX and C64, the test
+  composite, the sample picture and a picture of a user's, Bayer 2 and 4,
+  OKLab looked better in two, RGB in two, and the same in two; ΔE within
+  4% either way.
+
+Error diffusion reproduces the *average* of a group of dots, and RGB
+distance and an RGB (or light) error do that consistently: the choice
+leaves the error the neighbours can best cancel. A perceptual measure
+pays off where nothing is diffused, such as choosing a palette for a
+picture (planned, [TODO.md](../TODO.md)). The library keeps an exact OKLab
+conversion for that (`Puregrain.Internal.Oklab`: CSS Color 4's way and
+digits, identical to color.js's results, the same on every engine).
+
 ## Not included (yet)
 
 - **Other terminal themes** (Windows' Campbell, Solarized, …): user
@@ -173,6 +210,5 @@ with `Puregrain.Cells` (see
   teletext). Like the ZX Spectrum's screen (see above), they choose
   colors per block rather than per pixel, but with other rules. Listed
   as a future extension in [TODO.md](../TODO.md).
-- **A perceptual distance measure** (CIELAB): planned as `distance2Lab`
-  ([TODO.md](../TODO.md)). Until then, all palettes are matched by plain
-  RGB distance.
+- **A perceptual distance measure** (OKLab, CIELAB): measured and not
+  adopted; see [Why RGB distance](#why-rgb-distance).

@@ -10,11 +10,12 @@ Read first: `CLAUDE.md` (the project's decisions and conventions, in
 particular "Linear light" and "`Puregrain.Palette`") and
 `CONTRIBUTING.md` (branches, checks, versions, releases).
 
-**Status:** the goal and the [agreed](#agreed) points settled with the
-user (2026-12-01). Phase 0 done (2026-12-01): the sources read and
-compared, the conversion an internal module with its tests,
-`Puregrain.Internal.Oklab` ([below](#phase-0-the-conversion)). Phase 1,
-the measurements, is next.
+**Status:** concluded (2026-12-02). OKLab as the dithering's distance
+was measured and not adopted ([phase 1](#phase-1-measured)); the
+conversion, `Puregrain.Internal.Oklab`, is kept for palettes chosen from
+the picture (the user's choice). The findings are in docs/palettes.md,
+"Why RGB distance", and CLAUDE.md; this spec is removed from the branch
+before the merge.
 
 ## The problem
 
@@ -190,6 +191,98 @@ Not yet: the engine check's digests (with the finished design), and
 color.js's own values, which couldn't be computed here (installing it was
 refused by the session's permissions; not needed, the digits being
 identical).
+
+## Phase 1: measured
+
+Scratch scripts (`measure-oklab.mjs`, `oklab-diag.mjs`,
+`oklab-diffused.mjs`, outside the repository), calling the compiled
+library: its drivers (`ditherImageBy`) with its `nearestColor` against a
+quantizer that picks the nearest color by `Puregrain.Internal.Oklab`.
+Pictures: the color composite at 512² and the sample picture at 576 × 360
+(area averaged); for cells, the composites at 256 × 192 and 320 × 200 and
+the sample picture averaged to those sizes. Judged as
+`scripts/measure-gamma.mjs` judges: blurred (sigma 1.5), CIELAB ΔE 1976
+(RMS), in the light view and the stored view; and, as a second judge,
+the same distance in OKLab (×100). The dithered pictures are in
+`samples/oklab/` (gitignored).
+
+**1. Choosing by OKLab, the error in RGB (the plan's design):** worse.
+
+- With Floyd–Steinberg, by CIELAB (light view): `cga16` +54% (composite)
+  and +55% (sample), `c64` +32% and +44%, `websafe216` +18% and +27%,
+  `ansi16` +4–5%, `zx15` and `bw` about equal. Under gamma sRGB the same
+  pattern, smaller. Judged by OKLab's own distance it's worse too
+  (`cga16` 8.23 → 11.60, `c64` on the sample 6.05 → 8.12): the judge
+  isn't the cause.
+- The cause is the diffusion: the color is chosen by one measure and the
+  error passed on in another, so the choice no longer cancels the error,
+  which accumulates. Decisions on values outside 0..255 rise (the sample
+  with `c64` 37% → 81%, `websafe216` 1% → 11%).
+- Without diffusion the two judges disagree: by CIELAB, CIELAB's own
+  choice is best, RGB's next, OKLab's worst (`zx15` on the sample 42.8 /
+  66.5 against CIELAB's 34.8, per pixel); by OKLab, OKLab's choice is
+  best (21.0 against 28.4). With sparse palettes the distances are large,
+  beyond what either formula was fitted to; there's no neutral verdict
+  there.
+
+**2. The error diffused in OKLab too** (pictures and palette as OKLab
+coordinates, the library's engine with plain distance, mapped back):
+mixed. Better on the composite by both judges (`cga16` 22.5 → 18.7, `c64`
+34.1 → 28.1, `zx15` 21.4 → 19.1), worse on the sample picture (`cga16`
+10.7 → 12.6, `c64` 13.6 → 15.1) and with `websafe216`; in the stored
+view often much worse (`zx15` 2.9 → 14.3, the sample with `cga16` 5.6 →
+11.8): dots mix in light, and an error balanced in OKLab leaves the
+average's tone off.
+
+**3. D4, values outside 0..255:** clamping before the conversion helps
+where choosing by OKLab destabilized (`cga16`, `c64`) and hurts
+elsewhere (`zx15`, `websafe216`); it doesn't remove the problem.
+
+**4. D1, machine cells** (the choice only, no diffusion): the library's
+rule reproduced in the script agrees with `ditherCells` on every cell
+(768 and 1000). Against OKLab along the curve at 65 points, RGB chooses
+otherwise in 23–37% of the cells; OKLab's straight line in 25–76% (no
+substitute for the curve); N = 33 is within 3–9% of 65, N = 17 within
+12–15%. Whether OKLab's cells look better isn't measured: the judges
+would disagree as in 1, and the cells are dithered with diffusion after.
+
+**5. The cells test** (2026-12-02, the user's request): the pairs chosen
+by RGB (the library's rule) and by OKLab along the curve of mixes (65
+points); step 2 the same for both, ordered dithering inside the cells,
+done by the script and checked against `ditherCells` pixel for pixel. One
+picture per source, original, changed cells, RGB and OKLab side by side
+(`samples/oklab/cells/`, `samples/oklab/cells-player/`).
+
+| Picture, step 2 | cells changed | ΔE light: RGB / OKLab | ΔE stored: RGB / OKLab | the user's verdict |
+| :--- | ---: | ---: | ---: | :--- |
+| ZX, composite, Bayer 4 | 22.7% | 23.42 / 23.66 | 11.92 / 11.71 | OKLab slightly better |
+| C64, composite, Bayer 4 | 37.5% | 22.69 / 22.60 | 19.40 / 19.54 | RGB better (green and magenta squares) |
+| ZX, sample picture, Bayer 4 | 27.2% | 24.50 / 25.59 | 14.75 / 14.27 | about the same, perhaps OKLab |
+| C64, sample picture, Bayer 4 | 28.8% | 20.88 / 21.31 | 10.60 / 10.51 | about the same |
+| C64, the user's `player.png`, Bayer 2 | 13.9% | 16.08 / 15.87 | 14.13 / 14.56 | OKLab a bit better |
+| ZX, the user's `player.png`, Bayer 2 | 9.4% | 14.40 / 13.82 | 9.10 / 9.04 | RGB a bit better |
+
+No consistent gain: the numbers within ±4% either way, the eye's
+verdicts even. The concept is sound (the mix in the real space, OKLab
+only judging it), but the cells' result doesn't improve enough to show.
+
+**6. The user's eye on the per-pixel variants** (the sample picture,
+`cga16`, Floyd–Steinberg): the error diffused in OKLab looked best, by
+its livelier colors, though both measures rank it below RGB; with
+`websafe216` good too, but with `zx15` and `c64` "like a green dot net
+put over the picture". The user's point, which settles it: the place
+where the error is diffused is a gamma's question (where dots mix: in
+light), a distance only measures; diffusing in OKLab uses the measure as
+the place, a wrong concept.
+
+**What it suggests:** dithering's job is the average a group of dots
+gives, and that average forms in light (or in stored values, when the
+picture is scaled). A single pixel's perceptual nearness is a smaller
+part of the result than the error's cancelling, which RGB distance and
+an RGB error do consistently. Perceptual distance looks more promising
+where no error is diffused: choosing the palette from the picture
+(clustering), perhaps the machine cells' pair; per-pixel palette
+dithering doesn't gain from it in these measurements.
 
 ## Research still open
 

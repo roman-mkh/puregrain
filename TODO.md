@@ -298,14 +298,6 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       neighbouring levels per channel, and a palette's colors have no such order. Needs a different method,
       e.g. Joel Yliluoma's positional dithering algorithms. Until then, palettes that are a grid of per-channel
       levels work through `--levels` (`--levels 6` = web-safe). See docs/ordered-dithering.md, "Not supported".
-- [ ] **A perceptual color distance: OKLab, then CIELAB** (in progress since 2026-12-01, branch `oklab`; the
-      spec, with the agreed points and the open decisions: `docs/oklab-spec.md` on that branch). Palettes and
-      machine cells choose colors by plain RGB distance today (`distance2`), which isn't how the eye compares
-      them. Agreed with the user: OKLab first, CIELAB's plain distance (ΔE 1976) after it if measurements show it
-      matters; RGB stays the default; `--color-distance rgb|oklab` and "Color distance"; exact on every engine,
-      with the engine check; for machine cells, whose mixes lie on a curve in OKLab, measure first whether the
-      cells chosen change, then decide on approximating the curve; the cost, with the palette search, an
-      architecture question decided together.
 - [ ] **Palettes chosen from the picture** (the user, 2026-11-05): median cut, k-means and similar methods pick
       the N colors that suit a picture, as ditherit.com does (its "Color selection method"); presets like
       `ansi16` it doesn't have. Colors a preset lacks then get entries of their own: dithered to `ansi16`, about
@@ -314,7 +306,9 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       model"): a pure function computes the palette from the picture, before dithering, and returns it as the
       presets are, a `NonEmptyArray RGB` that `nearestColor` takes like any preset. Never computed on the fly
       inside `quantize`, which sees one pixel at a time, so the dithering core stays as it is. The CLI (an option)
-      and the web UI (an entry in the colors menu) share it.
+      and the web UI (an entry in the colors menu) share it. Clustering is where a perceptual space is the
+      established choice: `Puregrain.Internal.Oklab` (2026-12-01) converts to OKLab exactly on every engine. As the
+      dithering's own distance, OKLab was measured and not adopted (docs/palettes.md, "Why RGB distance").
 - [ ] **Other color spaces** (the user, 2026-11-09): pictures in Display P3, Adobe
       RGB or Apple RGB, converted to sRGB's light before dithering, in a module of the library's own that users
       import separately. Display P3 first: the most common today (iPhones, Macs), and it uses sRGB's curve, so it
