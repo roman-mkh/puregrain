@@ -122,7 +122,7 @@ from the code alone.
   `off` (the default; `1.0` and `1` are accepted too, the help shows
   "off (the default, also 1.0)"), `1.2`, `1.5`, `1.8` or `srgb`
   (`gammaChoice`); it combines with every mode. `Main` always calls the
-  library's `…With` drivers (`gammaOf`), and the report line names the
+  library's `…By` drivers (`paramsOf`), and the report line names the
   gamma only when it isn't `off`, so with `off` it reads as before.
   `--gray` and the gray pipeline use the library's `toGray` (`toNeutral`
   takes the gamma; the CLI's own `luma` is gone). `--check-engine` is a
@@ -483,8 +483,9 @@ from the code alone.
     `ostromoukhov`, `zhouFang`), `withGamma`, `withScan` (`Scan`: `raster`,
     `serpentine`); `ditherImageBy`, `ditherRowsBy` and the
     stepper `Dithering`/`initDitheringBy`/`ditherRow`; the shorthands
-    `ditherImage`, `ditherRows`, `initDithering`, each with a twin
-    taking a gamma, `…With`), `.Kernel`, `.Pixel`, `.Quantize`,
+    `ditherImage`, `ditherRows`, `initDithering`, which take a kernel
+    alone; their `…With` twins, which took a gamma too, were removed
+    before 1.0, 2026-12-04), `.Kernel`, `.Pixel`, `.Quantize`,
     `.Palette`, `.Palette.Presets`, `.Ordered`, `.Gamma`, `.SelfCheck`.
   - `Puregrain` — a facade, re-exports only: what a typical application
     needs plus the types for signatures; building blocks for
@@ -841,8 +842,8 @@ from the code alone.
   core, polymorphic over `Fifo f` and `Ring a, Scalable a`. Public image
   type (decided 2026-10-06): `Puregrain.Dither.ditherImage` takes and
   returns `Array (Array a)` (in memory, strict) and `ditherRows` a lazy
-  `List (Array a)` (streaming): `ditherImageWith`/`ditherRowsWith (Proxy
-  CatQueue)`, two thin drivers (a strict `mapAccumL`, a lazy unfold) over
+  `List (Array a)` (streaming): the internal `ditherImageVia`/`ditherRowsVia`,
+  two thin drivers (a strict `mapAccumL`, a lazy unfold) over
   one `stepRow`, pinned equal by a property in `DitherSpec`. No type
   aliases for rows or images (no safety, hides laziness, `Row` clashes).
   The stepper (decided 2026-10-07): `initDithering kernel quantize`
@@ -864,7 +865,7 @@ from the code alone.
   `ditherBands`) turn it into a runtime error with `orStop`, which lives
   next to `stepRow` in `Internal.Row` as the other half of its contract
   (moved from `Internal.Image` 2026-10-11), since their result types have
-  no error channel. `ditherRowsWith`
+  no error channel. `ditherRowsVia`
   does all its work inside `defer`, so each row is read and dithered
   only when its cell is forced (until 2026-10-04 a strict `let` outside
   the `defer` dithered each row one cell early); `DitherSpec` pins it
@@ -964,13 +965,14 @@ from the code alone.
     check at run time. One `DitherParams` serves all five drivers.
   - One driver per shape, `…By` (the user's choice over `…Using`):
     `ditherImageBy`, `ditherRowsBy`, `initDitheringBy`,
-    `ditherCellsBy`, `ditherBandsBy`. The old drivers and the `…With`
-    twins stay as shorthands (compatible); the plain ones need no
-    `ColorChannels`, so they call the internal drivers with
-    `noConversion`, the rest the `…By` drivers (`conversionFor gammaOff`
-    is `noConversion`). Deprecating the twins: a later question. The CLI
+    `ditherCellsBy`, `ditherBandsBy`. The old drivers stay as shorthands
+    (compatible); they need no `ColorChannels`, so they call the internal
+    drivers with `noConversion` (`conversionFor gammaOff` is
+    `noConversion`). The `…With` twins stayed too, until their removal
+    before 1.0 (2026-12-04, the user: fully replaceable by `…By`, so gone
+    before anyone starts using them; breaking, in 0.5.0). The CLI
     and the lab build their params in one pure `paramsOf` each
-    (`Pipeline`, `Web.Dither`), tested against the `…With` drivers; 23
+    (`Pipeline`, `Web.Dither`), tested against the `…With` drivers then; 23
     CLI configurations came out byte-identical to `master`.
 - **Serpentine scanning, `withScan serpentine`** (2026-11-22/23, branch
   `serpentine`, phase 1: the library; released in 0.3.1). The rows alternate, row 0 left to
@@ -1172,9 +1174,10 @@ from the code alone.
     0.067), and `imap` would decide on stored values, wrong for pure
     Bayer (50.0% against 21.9%).
   - **1, the API:** the plain drivers convert nothing and keep their
-    types; the twins take the `Gamma` first (`ditherImageWith`,
+    types; the twins took the `Gamma` first (`ditherImageWith`,
     `ditherRowsWith`, `initDitheringWith`, `ditherCellsWith`,
-    `ditherBandsWith`; `ditherRow` needs none, the state holds it), and
+    `ditherBandsWith`; removed before 1.0, since `withGamma` on the `…By`
+    drivers does the same; `ditherRow` needs none, the state holds it), and
     the internal drivers became `ditherImageVia`/`ditherRowsVia`.
     `Quantize` gets a `Conversion` (both directions and the curve) from
     the driver once per run, through `quantizerFor`: passed per pixel,
@@ -1183,7 +1186,7 @@ from the code alone.
     `quantize`/`quantizeWith` keep stored values in and out, at two
     conversions per pixel; `runQuantizeWith` runs one for a stored
     value. No tag on `Quantize` for a quantizer that ignores its curve
-    (a mismatch could only crash: no error channel). Only the twins need
+    (a mismatch could only crash: no error channel). Only the drivers taking a gamma need
     `ColorChannels`, a class of its own, since `MapChannels` maps alpha.
     No constructor for other curves (start closed: the self-check
     couldn't vouch for them; one would check its two functions as
@@ -1243,7 +1246,7 @@ from the code alone.
     engine) in `Puregrain.SelfCheck`, a module of its own since OKLab's
     arithmetic would join its report; not `Puregrain.Engine…`, the
     project's word for its dithering core. The facade has `Gamma`, the
-    presets, the twins and `toGray`; `toLight`, `quantizeInLight` and
+    presets and `toGray`; `toLight`, `quantizeInLight` and
     the self-check stay in their modules.
   - **Cost:** `srgb` about ×1.34 at 1024² in the median, the palette ×1.4
     to ×2.0 (`docs/benchmarks-dithering.md`, 2026-11-15). **Later, on

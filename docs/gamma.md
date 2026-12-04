@@ -179,21 +179,24 @@ left of Help shows the engine check's result. More:
 
 The presets are in `Puregrain.Gamma`, and in the `Puregrain` facade:
 `gammaOff`, `gamma1p2`, `gamma1p5`, `gamma1p8` and `gammaSrgb` ("p" for
-the point). Each driver has a twin that takes a gamma first; the plain
-drivers are the twins with `gammaOff`:
+the point). A gamma is a setting of the `…By` drivers, `withGamma`; the
+plain drivers, which take a kernel alone, dither with `gammaOff`:
 
 ```purescript
 import Puregrain as P
 
-P.ditherImageWith P.gammaSrgb P.floydSteinberg (P.threshold 128.0) image
-P.ditherRowsWith P.gamma1p5 P.atkinson (P.perChannel (P.nearestLevel (P.evenRamp 4))) rows
-P.initDitheringWith P.gammaSrgb P.floydSteinberg quantizer   -- the stepper
+fs = P.defaults # P.withKernel P.floydSteinberg # P.withGamma P.gammaSrgb
+
+P.ditherImageBy fs (P.threshold 128.0) image
+P.ditherRowsBy (P.defaults # P.withKernel P.atkinson # P.withGamma P.gamma1p5)
+  (P.perChannel (P.nearestLevel (P.evenRamp 4))) rows
+P.initDitheringBy fs quantizer   -- the stepper
 
 -- a color picture turned gray, as --gray does
-P.ditherImageWith gamma P.floydSteinberg (P.threshold 128.0) (map (map (P.toGray gamma)) image)
+P.ditherImageBy fs (P.threshold 128.0) (map (map (P.toGray P.gammaSrgb)) image)
 ```
 
-`Puregrain.Cells` has `ditherCellsWith` and `ditherBandsWith`, the same
+`Puregrain.Cells` has `ditherCellsBy` and `ditherBandsBy`, the same
 for machine screens. `Puregrain.Gamma.toLight` and `fromLight` convert a
 pixel's color channels (alpha stays as it is).
 
@@ -227,8 +230,8 @@ cases:
 
 `quantize` and `quantizeWith` still work under a curve: your function
 keeps seeing stored values, converted for it both ways for each pixel,
-which costs more. `runQuantizeWith` runs a quantizer as the twins do,
-for a stored value.
+which costs more. `runQuantizeWith` runs a quantizer as the drivers do
+under a gamma, for a stored value.
 
 ## Exact on every engine
 

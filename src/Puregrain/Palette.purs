@@ -96,7 +96,7 @@ nearestColorFast (CompiledPalette p) pixel =
 -- | ditherImage floydSteinberg (nearestColor websafe216) image
 -- | ```
 -- |
--- | With a gamma (`Puregrain.Dither.ditherImageWith`), the nearest color is
+-- | With a gamma (`withGamma`, `Puregrain.Dither`), the nearest color is
 -- | still chosen on stored values, as the eye sees them: each corrected
 -- | pixel is brought back from light for the comparison, and the chosen
 -- | color taken to light, while the error stays in light. A pixel that's

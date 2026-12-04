@@ -8,6 +8,25 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** the drivers' `…With` twins, which took a gamma and a
+  kernel: `ditherImageWith`, `ditherRowsWith` and `initDitheringWith`
+  (`Puregrain.Dither`, also in the facade), `ditherCellsWith` and
+  `ditherBandsWith` (`Puregrain.Cells`). Each was its `…By` driver with
+  the two settings, which is the replacement:
+
+  ```purescript
+  -- before
+  ditherImageWith gammaSrgb floydSteinberg (threshold 128.0) image
+  -- after
+  ditherImageBy (defaults # withKernel floydSteinberg # withGamma gammaSrgb) (threshold 128.0) image
+  ```
+
+  The `…By` drivers need `MapChannels a` as well, which `Number`, `RGB`
+  and `RGBA` have. `ditherImage`, `ditherRows` and `initDithering`, which
+  take a kernel alone, stay.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added

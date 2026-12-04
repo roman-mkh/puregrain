@@ -10,7 +10,7 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Ord (abs)
 import Data.Tuple (Tuple(..))
-import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, ditherImageWith, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
+import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
 import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
@@ -282,7 +282,7 @@ spec = describe "Puregrain.Cli.Pipeline" do
       -- The probe tells the two scans apart, so the lines above can't pass
       -- with the scan ignored.
       ditherImageBy (paramsOf { kernel: FloydSteinberg, gamma: GammaOff, serpentine: true }) q image
-        `shouldNotEqual` ditherImageWith gammaOff floydSteinberg q image
+        `shouldNotEqual` ditherImageBy (defaults # withKernel floydSteinberg) q image
 
   describe "scansSerpentine (the report line's scan)" do
     it "with --serpentine, and always with ostromoukhov and zhou-fang, which scan so" do

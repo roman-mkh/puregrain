@@ -42,7 +42,7 @@ dithering](ordered-dithering.md#with-error-diffusion-the-hybrid). Any
 kernel works with any quantizer, and inside the cells of [machine
 screens](machine-screens/README.md).
 
-With a gamma (`--gamma` in the CLI, `ditherImageWith` in the library;
+With a gamma (`--gamma` in the CLI, `withGamma` in the library;
 see [gamma.md](gamma.md)), the error is measured in the curve's light:
 `corrected` and `q` are amounts of light, so the tones kept are the
 light's, not the stored numbers' average. The nearest allowed value is

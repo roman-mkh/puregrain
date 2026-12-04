@@ -240,7 +240,7 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       should fit today's API, but going deeper may show otherwise, which must show before the freeze. Step 0
       first: the file format from two sources and checked against an emulator, and the palette's RGB values,
       which differ between sources (the chip gives analog signals, as the C64's does). The largest item.
-- [ ] **The `…With` twins removed** (the user: they're fully replaceable, so remove them before anyone starts
+- [x] **The `…With` twins removed** (the user: they're fully replaceable, so remove them before anyone starts
       using them): `ditherImageWith`, `ditherRowsWith`, `initDitheringWith`, `ditherCellsWith`,
       `ditherBandsWith`; each is its `…By` with `defaults # withKernel k # withGamma g`. Breaking, so a minor version
       before 1.0, the replacement shown in the CHANGELOG. The plain `ditherImage`, `ditherRows`, `initDithering`

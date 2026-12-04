@@ -110,7 +110,7 @@ dithering.
 
 ## In linear light
 
-With a gamma (`--gamma` in the CLI, `ditherImageWith` in the library;
+With a gamma (`--gamma` in the CLI, `withGamma` in the library;
 see [gamma.md](gamma.md)), the rule above works in the curve's light:
 `v`, `lo` and `hi` are amounts of light, so (v − lo) / (hi − lo) is a
 share of light, and a flat area gets as many dots as its light needs.

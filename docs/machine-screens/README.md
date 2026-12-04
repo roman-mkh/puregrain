@@ -164,8 +164,9 @@ diffused = ditherCells atkinson nearestInCell Zx.screen picture
 `ditherCells` returns `{ cells, image }`: the candidate chosen for each
 cell, row by row, and the dithered picture. `ditherBands` does the same
 for a lazy stream of rows, one band at a time, so only one band is in
-memory. `ditherCellsWith` and `ditherBandsWith` take a gamma first
-(`Puregrain.Gamma`), and with `gammaOff` are the same as the plain ones.
+memory. `ditherCellsBy` and `ditherBandsBy` take their settings as a
+`DitherParams` in place of the kernel, a gamma among them
+(`defaults # withKernel atkinson # withGamma gammaSrgb`).
 
 A machine's screen mode is a `CellMode`: the cell size, the candidates,
 and each candidate's colors (`Zx.screen` for the Spectrum,

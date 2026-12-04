@@ -35,9 +35,8 @@
 -- |
 -- | `ditherCellsBy` and `ditherBandsBy` take their settings as a
 -- | `Puregrain.Dither.DitherParams` (the kernel, the gamma, …) in place of
--- | the kernel; `ditherCellsWith` and `ditherBandsWith` take a `Gamma` from
--- | `Puregrain.Gamma` and a kernel. Under a gamma the cells are the same,
--- | with the rows dithered in light.
+-- | the kernel. Under a gamma the cells are the same, with the rows
+-- | dithered in light.
 module Puregrain.Cells
   ( CellSize
   , module Exports
@@ -50,10 +49,8 @@ module Puregrain.Cells
   , orderedInCell
   , ditherCellsBy
   , ditherCells
-  , ditherCellsWith
   , ditherBandsBy
   , ditherBands
-  , ditherBandsWith
   ) where
 
 import Prelude
@@ -71,9 +68,9 @@ import Data.Number (infinity)
 import Data.Traversable (mapAccumL)
 import Data.Tuple (Tuple(..), fst, snd)
 import Partial.Unsafe (unsafeCrashWith, unsafePartial)
-import Puregrain.Internal.Gamma (Conversion, Gamma, conversionFor, isOff)
+import Puregrain.Internal.Gamma (Conversion, conversionFor, isOff)
 import Puregrain.Internal.Image (rowsIn, rowsOut)
-import Puregrain.Internal.Params (CompiledParams, DitherParams, compileParams, defaults, gammaOf, withGamma, withKernel)
+import Puregrain.Internal.Params (CompiledParams, DitherParams, compileParams, defaults, gammaOf, withKernel)
 import Puregrain.Internal.Row (orStop, stepRow)
 import Puregrain.Internal.State (DitherState, initState)
 import Puregrain.Internal.Util (safeRange)
@@ -224,26 +221,6 @@ ditherCells
   -> { cells :: Array (Array c), image :: Array (Array RGB) }
 ditherCells kernel = ditherCellsBy (defaults # withKernel kernel)
 
--- | Dithers an image in memory with cells, with a gamma and a kernel.
--- |
--- | - `c`: as for `ditherCellsBy`.
--- | - `Gamma`: how the stored numbers turn into light: `gammaOff`, the same
--- |   as `ditherCells`, or a curve from `Puregrain.Gamma`.
--- | - `Kernel`, `CellQuantizer`, `CellMode c`, `Array (Array RGB)`: as for
--- |   `ditherCells`.
--- |
--- | Returns what `ditherCellsBy (defaults # withKernel kernel # withGamma
--- | gamma)` returns.
-ditherCellsWith
-  :: forall c
-   . Gamma
-  -> Kernel
-  -> CellQuantizer
-  -> CellMode c
-  -> Array (Array RGB)
-  -> { cells :: Array (Array c), image :: Array (Array RGB) }
-ditherCellsWith gamma kernel = ditherCellsBy (defaults # withKernel kernel # withGamma gamma)
-
 ditherCellsVia
   :: forall c
    . Conversion RGB
@@ -304,25 +281,6 @@ ditherBands
   -> LL.List (Array RGB)
   -> LL.List { cells :: Array c, rows :: Array (Array RGB) }
 ditherBands kernel = ditherBandsBy (defaults # withKernel kernel)
-
--- | Dithers a stream of rows with cells, one band at a time, with a gamma
--- | and a kernel.
--- |
--- | - `c` and `Gamma`: as for `ditherCellsWith`.
--- | - `Kernel`, `CellQuantizer`, `CellMode c`, `LL.List (Array RGB)`: as for
--- |   `ditherBands`.
--- |
--- | Returns what `ditherBandsBy (defaults # withKernel kernel # withGamma
--- | gamma)` returns.
-ditherBandsWith
-  :: forall c
-   . Gamma
-  -> Kernel
-  -> CellQuantizer
-  -> CellMode c
-  -> LL.List (Array RGB)
-  -> LL.List { cells :: Array c, rows :: Array (Array RGB) }
-ditherBandsWith gamma kernel = ditherBandsBy (defaults # withKernel kernel # withGamma gamma)
 
 ditherBandsVia
   :: forall c

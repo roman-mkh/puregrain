@@ -177,7 +177,7 @@ thresholdAt (ThresholdMap m) { x, y } =
 -- | the hybrid with error diffusion. For color, lift it with `perChannel`,
 -- | which gives every channel the same position.
 -- |
--- | With a gamma (`Puregrain.Dither.ditherImageWith`), `v`, `lo` and `hi`
+-- | With a gamma (`withGamma`, `Puregrain.Dither`), `v`, `lo` and `hi`
 -- | are amounts of light, so each pattern gives off the light it stands
 -- | for. With few
 -- | patterns, such as `bayer 2` over two levels, the darkest grays then

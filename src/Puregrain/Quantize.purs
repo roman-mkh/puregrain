@@ -9,7 +9,7 @@
 -- | in `Puregrain.Ordered`. Build your own with `quantize` (position-blind)
 -- | or `quantizeWith` (uses the position), or with `quantizeInLight`, which
 -- | decides in light when the dithering has a gamma
--- | (`Puregrain.Dither.ditherImageWith`).
+-- | (`withGamma`, `Puregrain.Dither`).
 module Puregrain.Quantize
   ( module Exports
   , quantize
@@ -48,7 +48,7 @@ import Puregrain.Pixel (class ColorChannels, class MapChannels, mapChannels, zip
 -- | quantize \v -> if v < 100.0 then 0.0 else 255.0
 -- | ```
 -- |
--- | With a gamma other than `gammaOff` (`Puregrain.Dither.ditherImageWith`),
+-- | With a gamma other than `gammaOff` (`withGamma`, `Puregrain.Dither`),
 -- | the function still gets and returns stored values: each pixel is
 -- | brought back from light before it and its result taken to light after,
 -- | while the error stays in light. That's two conversions per pixel; a
@@ -91,7 +91,7 @@ quantizeWith f = Quantize \conversion ->
 -- |   the output in light.
 -- |
 -- | The curve is `gammaOff` for `ditherImage`, where light and stored
--- | values are the same numbers, and the one given to `ditherImageWith`.
+-- | values are the same numbers, and the one given to `withGamma`.
 -- | Convert your own numbers with `Puregrain.Gamma.toLight` in a `let`
 -- | outside the function for each pixel: there they're converted once per
 -- | image, inside it once per pixel, since PureScript shares nothing by
@@ -123,7 +123,7 @@ quantizeInLight f = Quantize \conversion ->
 runQuantize :: forall a. Quantize a -> Context -> a -> a
 runQuantize q = (compileQuantize noConversion q).quantize
 
--- | Runs a quantizer as `ditherImageWith` does with a gamma, for a stored
+-- | Runs a quantizer as the drivers do with a gamma (`withGamma`), for a stored
 -- | value.
 -- |
 -- | - `Gamma`: the curve.
@@ -177,7 +177,7 @@ perChannel (Quantize q) = Quantize \conversion ->
 -- |
 -- | `nearestLevel (evenRamp 2)` is the same with the cut fixed at 127.5.
 -- |
--- | With a gamma (`ditherImageWith`), the cut stays at the stored value:
+-- | With a gamma (`withGamma`, `Puregrain.Dither`), the cut stays at the stored value:
 -- | it's converted to light once, so a gray below it still goes to black.
 threshold :: Number -> Quantize Number
 threshold t = Quantize \conversion ->
@@ -205,7 +205,7 @@ threshold t = Quantize \conversion ->
 -- | nearestLevel (evenRamp 4)   -- 0, 85, 170 or 255
 -- | ```
 -- |
--- | With a gamma (`ditherImageWith`), a value still takes the level
+-- | With a gamma (`withGamma`, `Puregrain.Dither`), a value still takes the level
 -- | nearest on stored values, while the error stays in light; whole
 -- | levels come back from light exactly.
 --
