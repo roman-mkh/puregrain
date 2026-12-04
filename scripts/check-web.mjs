@@ -22,6 +22,7 @@
 // Outputs go to samples/check-web/ (gitignored). Runs every check, then
 // exits non-zero if any failed, so one run shows every difference.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -103,6 +104,12 @@ const MACHINES = [
     dir: 'zx-spectrum-srgb', name: 'zx-spectrum-bayer4-srgb', cli: ['--gamma', 'srgb'] },
 ];
 const PICTURE = 'color-320x200';
+// The library's version, which the command line pins (v2.11).
+const VERSION = /version:\s*(\S+)/.exec(fs.readFileSync('spago.yaml', 'utf8').split('publish:')[1])[1];
+const LAUNCHER = path.resolve('cli/bin/puregrain-cli.mjs');
+// A command line's words, double quotes kept together (the page quotes a
+// name with spaces that way).
+const words = (line) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
 // With a gamma, the page fits and flattens in the curve's light (linear
 // light's decision 6, CLAUDE.md). The reference prepares the same
 // picture in Node with the page's own compiled code (Puregrain.Web.Prepare),
@@ -120,10 +127,13 @@ const PREPARED = [
 ];
 
 fs.rmSync(out, { recursive: true, force: true });
+// (zx.png, a short name, is made below from color-256x192.png: its tape's
+// name differs from the download's, which a longer name would hide.)
 for (const dir of ['downloads', 'prepared', ...MACHINES.map((m) => m.dir)]) fs.mkdirSync(`${out}/${dir}`, { recursive: true });
 for (const size of ['320x200', '256x192', '512', '2048x1024']) {
   execFileSync('node', ['scripts/generate-images.mjs', '--pattern', 'color', '--size', size, '--out', out]);
 }
+fs.copyFileSync(`${out}/color-256x192.png`, `${out}/zx.png`);
 {
   // Eight colors of 0s and 255s, a band of 8 rows each, at alpha 0 to 255
   // from left to right.
@@ -284,6 +294,32 @@ const checksIn = async (engine, page) => {
     await file.saveAs(saved);
     return { name: file.suggestedFilename(), bytes: fs.readFileSync(saved) };
   };
+  // The command line's box (v2.11): its line, run with the CLI in a folder
+  // holding the picture under its own name, must write the very file the
+  // page downloaded (a PNG's pixels, a machine's file byte for byte).
+  const commandGives = async (picture, file) => {
+    await page.locator('.cli-button').click();
+    const line = (await page.locator('.command-box code').textContent()).trim();
+    await page.keyboard.press('Escape');
+    const prefix = `npx puregrain@${VERSION} `;
+    if (!line.startsWith(prefix)) return `a line not starting with "${prefix}": ${line}`;
+    const args = words(line.slice(prefix.length));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'puregrain-command-'));
+    try {
+      fs.copyFileSync(`${out}/${picture}.png`, path.join(dir, args[0]));
+      execFileSync('node', [LAUNCHER, ...args], { cwd: dir, stdio: 'ignore' });
+      const made = fs.readFileSync(path.join(dir, args[1]));
+      const same = args[1].endsWith('.png') ? differing(pixelsOf(made), pixelsOf(file.bytes)) === 0 : made.equals(file.bytes);
+      // A tape is written under the picture's name, so the CLI names the tape
+      // inside as the page does; its bytes are the download's.
+      const expectedName = file.name.endsWith('.tap') ? `${picture}.tap` : file.name;
+      return same && args[1] === expectedName ? null : `"${line}" gives ${args[1]}, not the download ${file.name}${same ? '' : ' (other bytes)'}`;
+    } catch (error) {
+      return `"${line}" failed: ${error.message.split('\n')[0]}`;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
   const fromList = (format) => async () => {
     if (await page.locator('.formats').isHidden()) await page.locator('.downloads button.more').click();
     await page.locator('.formats button', { has: page.locator('.ext', { hasText: `.${format}` }) }).click();
@@ -359,6 +395,52 @@ const checksIn = async (engine, page) => {
   // The runs' workers start from the page's copy of worker.js in memory:
   // with the file blocked once the page has fetched it, a run still gives
   // the CLI's pixels (started from the file, no run worked without it).
+  // The command line's box, on a result (v2.11): opening it puts the focus
+  // on Copy; Copy by click, and Ctrl+C with nothing else selected, each
+  // show the toast, "Copied" or, refused, "Couldn't copy" with the line
+  // selected; Esc closes it, the focus back on the `>_` button; at a
+  // phone's width there's no button.
+  const checkCommandBox = async () => {
+    const toastSays = async () => {
+      const toast = page.locator('.command-box .toast');
+      await toast.waitFor({ state: 'visible', timeout: 5000 });
+      const text = (await toast.textContent()).trim();
+      const failed = await toast.evaluate((t) => t.classList.contains('failed'));
+      const selected = await page.evaluate(() => window.getSelection().toString().trim());
+      const line = (await page.locator('.command-box code').textContent()).trim();
+      return failed ? (text.startsWith("Couldn't copy") && selected === line ? 'refused, the line selected' : `refused, but "${text}", selected "${selected}"`) : (text === 'Copied' ? 'copied' : `"${text}"`);
+    };
+    await page.locator('.cli-button').click();
+    const onCopy = await page.evaluate(() => document.activeElement?.classList.contains('copy'));
+    await page.locator('.command-box .copy').click();
+    const byClick = await toastSays();
+    await page.locator('.command-box .toast').waitFor({ state: 'hidden', timeout: 5000 });
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.keyboard.press('Control+c');
+    const byKeys = await toastSays();
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.keyboard.press('Escape');
+    const closed = await page.locator('.command-box').isHidden();
+    const onButton = await page.evaluate(() => document.activeElement?.classList.contains('cli-button'));
+    const good = (r) => r === 'copied' || r === 'refused, the line selected';
+    report(onCopy && good(byClick) && good(byKeys) && closed && onButton,
+      `${engine}: the command line's box: the focus ${onCopy ? 'on Copy' : 'NOT on Copy'} when opened; Copy ${byClick}; Ctrl+C ${byKeys}; Esc ${closed ? 'closes it' : "DOESN'T close it"}, the focus ${onButton ? 'back on >_' : 'NOT back on >_'}`);
+    // Every link that leaves the lab opens in a new tab, without letting the
+    // new page reach back, and says so (v2.11): the picture lives only in
+    // the page. The header's Help and source are icons with names.
+    const links = await page.evaluate(() => [...document.querySelectorAll('a[href^="http"]')].map((a) => ({
+      href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') ?? '', name: a.getAttribute('aria-label') ?? '' })));
+    const wrong = links.filter((l) => l.target !== '_blank' || !l.rel.split(' ').includes('noopener') || !l.name.endsWith('(opens in a new tab)'));
+    const named = await page.evaluate(() => [...document.querySelectorAll('.top .links > a.icon-link')].map((a) => a.getAttribute('aria-label')));
+    const wantNamed = ['Help: how to use the lab (opens in a new tab)', 'Source code on GitHub (opens in a new tab)'];
+    report(links.length >= 6 && wrong.length === 0 && JSON.stringify(named) === JSON.stringify(wantNamed),
+      `${engine}: ${links.length} links leave the lab, ${wrong.length === 0 ? 'each in a new tab, saying so' : `NOT in a new tab or saying so: ${wrong.map((l) => l.href).join(', ')}`}; the header's icons named ${JSON.stringify(named)}`);
+    await page.setViewportSize({ width: 393, height: 760 });
+    const onPhone = await page.locator('.cli-button').isVisible();
+    await page.setViewportSize({ width: 1600, height: 1100 });
+    report(!onPhone, `${engine}: at a phone's width ${onPhone ? 'the >_ button SHOWS' : 'no >_ button'}`);
+  };
+
   const checkWorkerInMemory = async () => {
     const fetched = page.waitForResponse((r) => r.url().endsWith('/worker.js'), { timeout: 10000 }).catch(() => null);
     await page.goto(pageUrl);
@@ -778,6 +860,9 @@ const checksIn = async (engine, page) => {
     const expected = `${PICTURE}-${s.name}.png`;
     const file = await download(() => page.locator('.downloads button').first().click());
     const diff = differing(pixelsOf(file.bytes), pixelsOf(fs.readFileSync(`${out}/cli-${s.name}.png`)));
+    const commandFault = await commandGives(PICTURE, file);
+    report(commandFault === null, `${engine}: ${s.what}: the command line's line gives the downloaded file${commandFault ? `: ${commandFault}` : ''}`);
+    if (s.name === 'levels4-atkinson') await checkCommandBox();
     report(file.name === expected && diff === 0 && serpentineFirst && fixedScan && bayerOff,
       `${engine}: ${s.what}: ${file.name}${file.name === expected ? '' : ` (not ${expected})`}, ${diff === 0 ? "the CLI's pixels" : `${diff} pixels differ from the CLI's`}` +
       (s.serpentine ? `; its switch ${serpentineFirst ? 'disabled' : 'NOT disabled'} until a kernel` : '') +
@@ -809,7 +894,38 @@ const checksIn = async (engine, page) => {
         ? (diff === 0 ? "the CLI's pixels" : `${diff} pixels differ from the CLI's`)
         : (same ? "the CLI's file, byte for byte" : `not the CLI's file (${file.bytes.length} bytes, the CLI's ${reference.length})`);
       report(file.name === expected && same, `${engine}: ${m.what}: ${file.name}${file.name === expected ? '' : ` (not ${expected})`}, ${how}`);
+      const commandFault = await commandGives(m.picture, file);
+      report(commandFault === null, `${engine}: ${m.what}: the command line's line gives ${file.name}${commandFault ? `: ${commandFault}` : ''}`);
     }
+  }
+
+  // The format in the command line's box (v2.11), on a ZX Spectrum screen
+  // named zx.png: choosing TAP there changes the line and the download's
+  // button and downloads nothing, the tape's note shows; the line's tape,
+  // written as zx.tap, holds the name "zx" as the page's does, and is the
+  // download byte for byte. With the download's name the CLI would store
+  // "zx-zx-spec".
+  {
+    await open('zx');
+    const before = await runs();
+    await targetMenu.selectOption('zx-spectrum');
+    await pick('bayer', '8');
+    await finished(before);
+    let downloaded = 0;
+    const count = () => { downloaded++; };
+    page.on('download', count);
+    await page.locator('.cli-button').click();
+    await page.locator('.command-box select.inline-format').selectOption('tap');
+    await sleep(1000);
+    page.off('download', count);
+    const line = (await page.locator('.command-box code').textContent()).trim();
+    const button = (await page.locator('.downloads button').first().textContent()).trim();
+    const note = await page.getByText('The tape is written under the picture').isVisible();
+    await page.keyboard.press('Escape');
+    const file = await download(() => page.locator('.downloads button').first().click());
+    const fault = await commandGives('zx', file);
+    report(downloaded === 0 && line.includes(' zx.png zx.tap ') && line.endsWith('--format tap') && button === 'Download TAP' && note && fault === null,
+      `${engine}: TAP chosen in the command line's box: ${downloaded === 0 ? 'nothing downloaded' : `${downloaded} DOWNLOADED`}, the button "${button}", the note ${note ? 'shown' : 'NOT shown'}; the line's tape ${fault === null ? 'is the download, byte for byte' : fault}`);
   }
 
   for (const p of PREPARED) {
@@ -823,6 +939,14 @@ const checksIn = async (engine, page) => {
     if (p.bayer) await pick('bayer', p.bayer);
     await pick('gamma', p.gamma);
     await finished(before);
+    {
+      await page.locator('.cli-button').click();
+      const reason = (await page.locator('.command-box .reason').textContent()).trim();
+      const noLine = (await page.locator('.command-box code').count()) === 0;
+      await page.keyboard.press('Escape');
+      const want = p.fit ? "can't fit a picture" : "can't put a picture's transparent parts";
+      report(noLine && reason.includes(want), `${engine}: ${p.what}: the command line's box ${noLine ? 'gives no line' : 'GIVES A LINE'} and says: "${reason}"`);
+    }
     for (const format of p.formats) {
       const expected = `${p.picture}-${p.name}.${format}`;
       const file = await download(p.target ? fromList(format) : () => page.locator('.downloads button').first().click());

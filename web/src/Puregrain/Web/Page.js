@@ -30,3 +30,24 @@ export const keptInMemoryImpl = (path) => () =>
     .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(response.statusText))))
     .then((blob) => URL.createObjectURL(blob))
     .catch(() => path);
+
+// The command line's copy (v2.11): the text to the clipboard, true when it
+// got there; false when the browser refused, or has no clipboard (outside a
+// secure context).
+export const copyTextImpl = (text) => () =>
+  Promise.resolve()
+    .then(() => navigator.clipboard.writeText(text))
+    .then(() => true, () => false);
+
+// Whether the page holds a selection of text, which Ctrl+C should copy
+// instead of the command.
+export const hasSelection = () => (window.getSelection()?.toString() ?? '') !== '';
+
+// An element's text selected, for copying by hand after a refused copy.
+export const selectContents = (element) => () => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+};

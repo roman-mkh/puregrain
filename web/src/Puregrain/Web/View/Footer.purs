@@ -13,7 +13,7 @@ import Puregrain.Web.Status (EngineCheck)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.View.Engine (engineCheck)
 import Puregrain.Web.View.Icon as Icon
-import Puregrain.Web.View.Parts (helpUrl, inert, licenseUrl, logoTermsUrl, repositoryUrl)
+import Puregrain.Web.View.Parts (helpUrl, inert, licenseUrl, logoTermsUrl, outLink, repositoryUrl)
 
 -- | On a phone the header has no room for its links, so Help is here
 -- | too, and the repository, and the engine check's icon, which the
@@ -28,15 +28,15 @@ footer { libraryVersion, panelOpen, engine, engineOpen } =
   HH.footer [ HP.class_ (H.ClassName "foot"), inert panelOpen ]
     [ HH.span [ HP.class_ (H.ClassName "foot-about") ]
         [ HH.span_ (intercalate [ HH.text " " ] (map (\part -> [ HH.span [ HP.class_ (H.ClassName "nowrap") ] [ HH.text part ] ]) (texts.versions libraryVersion)))
-        , HH.a [ HP.href repositoryUrl, HP.class_ (H.ClassName "foot-github"), HP.title texts.onGitHub ]
+        , outLink { href: repositoryUrl, name: texts.onGitHub, classes: [ "foot-github" ] }
             [ Icon.github
             , HH.span [ HP.class_ (H.ClassName "sr-only") ] [ HH.text texts.onGitHub ]
             ]
         ]
     , HH.span [ HP.class_ (H.ClassName "foot-links") ]
         [ engineCheck { check: engine, open: engineOpen, place: "foot" }
-        , HH.a [ HP.href helpUrl ] [ HH.text texts.help ]
-        , HH.a [ HP.href licenseUrl ] [ HH.text texts.codeLicense ]
-        , HH.a [ HP.href logoTermsUrl ] [ HH.text texts.logoLicense ]
+        , outLink { href: helpUrl, name: texts.help, classes: [] } [ HH.text texts.help ]
+        , outLink { href: licenseUrl, name: texts.codeLicense, classes: [] } [ HH.text texts.codeLicense ]
+        , outLink { href: logoTermsUrl, name: texts.logoLicense, classes: [] } [ HH.text texts.logoLicense ]
         ]
     ]

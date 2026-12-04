@@ -1,0 +1,123 @@
+-- | The result shown, as a command for the command-line tool (v2.11): the
+-- | line the bar's `>_` button shows and copies. Pure, so specs test it.
+-- |
+-- | `npx puregrain@VERSION picture output options…`: the CLI pinned to the
+-- | library version the page runs, so a later release with other defaults
+-- | or other results can't change what the line gives; the picture's own
+-- | name and the name the download gets, so that run in the picture's
+-- | folder it writes the very file; and every setting written out, the
+-- | CLI's defaults included (`--kernel none`, `--gamma off`,
+-- | `--machine-palette full`, `--format png`), except the three that are
+-- | switches or optional with no value for "off": `--serpentine`, `--gray`
+-- | and `--bayer N`, absent when off. The settings' ids are the CLI's names
+-- | (`Puregrain.Web.Settings`), so the line can't drift from the options.
+-- |
+-- | A ZX Spectrum tape is the exception to "the download's name": the CLI
+-- | names the tape inside after its output file, the page after the
+-- | picture, so for a `.tap` the line writes `<picture>.tap`, whose tape
+-- | holds the page's name and the very bytes of the download (the user's
+-- | choice, 2026-12-04; a `--tape-name` option is a later idea, TODO.md).
+module Puregrain.Web.Command
+  ( Command(..)
+  , commandFor
+  , argumentOf
+  , outputOf
+  ) where
+
+import Prelude
+
+import Data.Array as Array
+import Data.Generic.Rep (class Generic)
+import Data.Maybe (Maybe(..))
+import Data.Show.Generic (genericShow)
+import Data.String (Pattern(..), contains)
+import Data.String.CodeUnits (toCharArray)
+import Data.String.Regex (test)
+import Data.String.Regex.Flags (noFlags)
+import Data.String.Regex.Unsafe (unsafeRegex)
+import Puregrain.Web.Download (Format(..), extension)
+import Puregrain.Web.Save (stem)
+import Puregrain.Web.Settings (Colors(..), Settings, Target(..), gammaId, kernelId, machineId, machinePaletteId, paletteId)
+
+-- | The line, as its words (shown with a space between them, so that the
+-- | line breaks only there), or why there's none: a picture fitted to a
+-- | machine's screen or one with transparent parts, which the CLI can't
+-- | prepare yet (TODO.md, `--fit` and `--background`); a file name no
+-- | quoting carries alike through bash, PowerShell and cmd; or nothing
+-- | to dither.
+data Command
+  = Line (Array String)
+  | NotFitted
+  | NotTransparent
+  | NameNotQuotable
+  | NothingDithered
+
+derive instance Eq Command
+derive instance Generic Command _
+instance Show Command where
+  show = genericShow
+
+commandFor
+  :: { version :: String
+     , picture :: String
+     , output :: String
+     , settings :: Settings
+     , format :: Format
+     , fitted :: Boolean
+     , transparent :: Boolean
+     }
+  -> Command
+commandFor r
+  | r.fitted = NotFitted
+  | r.transparent = NotTransparent
+  | otherwise = case colorOptions r.settings, argumentOf r.picture, argumentOf (outputOf r) of
+      Nothing, _, _ -> NothingDithered
+      _, Nothing, _ -> NameNotQuotable
+      _, _, Nothing -> NameNotQuotable
+      Just colors, Just picture, Just output ->
+        Line $
+          [ "npx", if r.version == "" then "puregrain" else "puregrain@" <> r.version, picture, output ]
+            <> colors
+            <> [ "--kernel", kernelId r.settings.kernel ]
+            <> (if r.settings.serpentine then [ "--serpentine" ] else [])
+            <> (case r.settings.bayer of
+                  Just side -> [ "--bayer", show side ]
+                  Nothing -> []
+               )
+            <> (if r.settings.gray then [ "--gray" ] else [])
+            <> [ "--gamma", gammaId r.settings.gamma, "--format", extension r.format ]
+
+-- | The file the line writes: the download's name, except a tape's, which
+-- | takes the picture's (see above).
+outputOf :: forall r. { picture :: String, output :: String, format :: Format | r } -> String
+outputOf r = if r.format == Tap then stem r.picture <> ".tap" else r.output
+
+-- | The colors' options: for any screen a threshold, levels or a palette;
+-- | for a machine its name and its palette. None for the original.
+colorOptions :: Settings -> Maybe (Array String)
+colorOptions s = case s.target, s.colors of
+  Machine machine, MachineColors palette -> Just [ "--machine", machineId machine, "--machine-palette", machinePaletteId palette ]
+  AnyScreen, Threshold t -> Just [ "--threshold", show t ]
+  AnyScreen, Levels n -> Just [ "--levels", show n ]
+  AnyScreen, Palette p -> Just [ "--palette", paletteId p ]
+  _, _ -> Nothing
+
+-- | A file name as one argument for bash, PowerShell and cmd alike: as it
+-- | is when it holds only characters none of them treats specially; in
+-- | double quotes when it holds others, such as spaces, that double
+-- | quotes keep literal in all three; none when it holds a character one
+-- | of them expands even inside double quotes (`"`, `$`, `` ` ``, `\`,
+-- | `!`, `%`). A name starting with `-` gets `./` in front, so it isn't
+-- | read as an option.
+argumentOf :: String -> Maybe String
+argumentOf name
+  | name == "" = Nothing
+  | Array.any (\c -> contains (Pattern c) name) [ "\"", "$", "`", "\\", "!", "%" ] = Nothing
+  | Array.any (\c -> c < ' ') (toCharArray name) = Nothing
+  | otherwise =
+      let
+        safe = if Array.head (toCharArray name) == Just '-' then "./" <> name else name
+      in
+        Just (if test plain safe then safe else "\"" <> safe <> "\"")
+  where
+  plain = unsafeRegex "^[A-Za-z0-9._+,@=:/-]+$" noFlags

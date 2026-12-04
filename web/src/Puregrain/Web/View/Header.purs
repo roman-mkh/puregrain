@@ -17,7 +17,7 @@ import Puregrain.Web.Text (texts)
 import Puregrain.Web.Theme (Theme(..))
 import Puregrain.Web.View.Engine (engineCheck)
 import Puregrain.Web.View.Icon as Icon
-import Puregrain.Web.View.Parts (helpUrl, inert, repositoryUrl)
+import Puregrain.Web.View.Parts (helpUrl, inert, outLink, repositoryUrl)
 
 -- | `settings`: whether the settings' button shows, which needs a
 -- | picture, and whether its panel is open, which makes the header
@@ -41,8 +41,10 @@ header { theme, settings, panelOpen, hint, engine, engineOpen } =
         ]
     , HH.nav [ HP.class_ (H.ClassName "links"), HP.attr (HH.AttrName "aria-label") texts.linksLabel ]
         [ engineCheck { check: engine, open: engineOpen, place: "top" }
-        , HH.a [ HP.href helpUrl ] [ HH.text texts.help ]
-        , HH.a [ HP.href repositoryUrl ] [ HH.text texts.source ]
+        -- Help and the source as icons framed like the theme switch (v2.11),
+        -- opening in a new tab.
+        , outLink { href: helpUrl, name: texts.helpTip, classes: [ "icon-link" ] } [ Icon.help ]
+        , outLink { href: repositoryUrl, name: texts.sourceTip, classes: [ "icon-link" ] } [ Icon.code ]
         -- Hidden rather than left out, so the theme's switch keeps its
         -- place (Halogen matches children by position).
         , HH.button

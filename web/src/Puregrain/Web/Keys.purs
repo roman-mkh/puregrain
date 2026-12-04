@@ -1,6 +1,7 @@
 -- | The page's shortcuts (decision 33 in web/ROADMAP.md): Ctrl+O to choose
--- | a picture, Ctrl+S to download, Esc to close the list of formats or to
--- | cancel a run, anywhere on the page; + and − to zoom in the picture
+-- | a picture, Ctrl+S to download, Ctrl+C to copy the command while its
+-- | box is open (v2.11), Esc to close the list of formats or to cancel a
+-- | run, anywhere on the page; + and − to zoom in the picture
 -- | area. Cmd works as Ctrl, on every system. And where the focus goes
 -- | when a picture arrives. Pure, so specs test it.
 module Puregrain.Web.Keys
@@ -34,14 +35,14 @@ type Pressed =
   , shift :: Boolean
   }
 
-data Shortcut = ChoosePicture | DownloadNow | Escape
+data Shortcut = ChoosePicture | DownloadNow | CopyNow | Escape
 
 derive instance Eq Shortcut
 derive instance Generic Shortcut _
 instance Show Shortcut where
   show = genericShow
 
--- | The page's shortcut a key stands for, if any: Ctrl or Cmd with O or S,
+-- | The page's shortcut a key stands for, if any: Ctrl or Cmd with O, S or C,
 -- | without Shift or Alt (Ctrl+Alt is AltGr on many keyboards), and Esc
 -- | without Ctrl, Alt or Cmd.
 shortcut :: Pressed -> Maybe Shortcut
@@ -51,6 +52,9 @@ shortcut p =
   else if (p.ctrl || p.meta) && not p.alt && not p.shift then case letter p of
     Just "o" -> Just ChoosePicture
     Just "s" -> Just DownloadNow
+    -- Taken only while the command line's box is open and nothing else is
+    -- selected (the app decides; otherwise the browser copies, v2.11).
+    Just "c" -> Just CopyNow
     _ -> Nothing
   else Nothing
 

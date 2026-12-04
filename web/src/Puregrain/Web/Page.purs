@@ -4,7 +4,7 @@
 -- | (web/build.mjs), whether the screen is a phone's, the platform's
 -- | name, a file of the page's kept in memory, and a warning in the
 -- | browser's console.
-module Puregrain.Web.Page (prefersDark, setTheme, setEngineCheck, libraryVersion, narrowScreen, platform, keptInMemory, warnInConsole) where
+module Puregrain.Web.Page (prefersDark, setTheme, setEngineCheck, libraryVersion, narrowScreen, platform, keptInMemory, warnInConsole, copyText, hasSelection, selectContents) where
 
 import Prelude
 
@@ -12,6 +12,7 @@ import Control.Promise (Promise, toAffE)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Web.HTML (window)
+import Web.HTML.HTMLElement (HTMLElement)
 import Web.HTML.Navigator as Navigator
 import Web.HTML.Window as Window
 
@@ -50,3 +51,15 @@ foreign import keptInMemoryImpl :: String -> Effect (Promise String)
 -- | lifetime, or the file's own address when it can't be fetched.
 keptInMemory :: String -> Aff String
 keptInMemory path = toAffE (keptInMemoryImpl path)
+
+foreign import copyTextImpl :: String -> Effect (Promise Boolean)
+
+-- | Puts the text on the clipboard; whether it got there.
+copyText :: String -> Aff Boolean
+copyText text = toAffE (copyTextImpl text)
+
+-- | Whether the page holds a selection of text.
+foreign import hasSelection :: Effect Boolean
+
+-- | Selects an element's text, for copying by hand.
+foreign import selectContents :: HTMLElement -> Effect Unit

@@ -1,0 +1,64 @@
+module Test.Puregrain.Web.CommandSpec (spec) where
+
+import Prelude
+
+import Data.Maybe (Maybe(..))
+import Data.String.Common (joinWith)
+import Puregrain.Web.Command (Command(..), argumentOf, commandFor)
+import Puregrain.Web.Download (Format(..))
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), initial)
+import Test.Spec (Spec, describe, it)
+import Test.Spec.Assertions (shouldEqual)
+
+lineOf :: Command -> String
+lineOf = case _ of
+  Line words -> joinWith " " words
+  other -> show other
+
+spec :: Spec Unit
+spec = describe "Puregrain.Web.Command" do
+  let
+    base = { version: "0.4.0", picture: "photo.png", output: "photo-levels4-atkinson.png", settings: initial, format: Png, fitted: false, transparent: false }
+
+  it "writes every setting out, the CLI's defaults included, pinned to the library's version" do
+    lineOf (commandFor base { settings = initial { colors = Levels 4, kernel = Atkinson } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png"
+    lineOf (commandFor base { output = "photo-threshold128.png", settings = initial { colors = Threshold 128 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png photo-threshold128.png --threshold 128 --kernel none --gamma off --format png"
+
+  it "adds the switches and the Bayer map only when on, in the CLI's order" do
+    lineOf (commandFor base { output = "o.png", settings = initial { colors = Palette Cga16, kernel = FloydSteinberg, serpentine = true, gray = true, gamma = Gamma1p5 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.png --palette cga16 --kernel floyd-steinberg --serpentine --gray --gamma 1.5 --format png"
+    lineOf (commandFor base { output = "o.png", settings = initial { colors = Levels 2, bayer = Just 8, gamma = GammaSrgb } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.png --levels 2 --kernel none --bayer 8 --gamma srgb --format png"
+
+  it "names a machine and its palette, and the format chosen" do
+    lineOf (commandFor base { output = "screen-zx-spectrum-bayer2.scr", format = Scr, settings = initial { target = Machine ZxSpectrumScreen, colors = MachineColors FullPalette, bayer = Just 2 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png screen-zx-spectrum-bayer2.scr --machine zx-spectrum --machine-palette full --kernel none --bayer 2 --gamma off --format scr"
+    lineOf (commandFor base { output = "o.prg", format = Prg, settings = initial { target = Machine C64HiresScreen, colors = MachineColors FullPalette, kernel = Ostromoukhov } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.prg --machine c64-hires --machine-palette full --kernel ostromoukhov --gamma off --format prg"
+
+  -- The CLI names a tape after its file, the page after the picture: the
+  -- line writes <picture>.tap, so the tape's name and bytes are the
+  -- download's.
+  it "writes a tape under the picture's name, so the tape inside is named as the page names it" do
+    lineOf (commandFor base { output = "photo-zx-spectrum-bayer2.tap", format = Tap, settings = initial { target = Machine ZxSpectrumScreen, colors = MachineColors FullPalette, bayer = Just 2 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png photo.tap --machine zx-spectrum --machine-palette full --kernel none --bayer 2 --gamma off --format tap"
+    lineOf (commandFor base { picture = "my picture.jpeg", output = "x.tap", format = Tap, settings = initial { target = Machine ZxSpectrumScreen, colors = MachineColors NormalPalette } })
+      `shouldEqual` "npx puregrain@0.4.0 \"my picture.jpeg\" \"my picture.tap\" --machine zx-spectrum --machine-palette normal --kernel none --gamma off --format tap"
+
+  it "gives no line for what the CLI can't prepare yet, or nothing dithered" do
+    commandFor base { fitted = true, settings = initial { colors = Levels 4 } } `shouldEqual` NotFitted
+    commandFor base { transparent = true, settings = initial { colors = Levels 4 } } `shouldEqual` NotTransparent
+    commandFor base `shouldEqual` NothingDithered
+
+  it "leaves the version out when the page doesn't know it" do
+    lineOf (commandFor base { version = "", output = "o.png", settings = initial { colors = Levels 4 } })
+      `shouldEqual` "npx puregrain photo.png o.png --levels 4 --kernel none --gamma off --format png"
+
+  it "quotes a file name only when it must, and refuses one no quoting carries through every shell" do
+    map argumentOf [ "photo.png", "my photo (1).png", "Ölbild.png", "-dash.png", "a&b.png" ]
+      `shouldEqual` [ Just "photo.png", Just "\"my photo (1).png\"", Just "\"Ölbild.png\"", Just "./-dash.png", Just "\"a&b.png\"" ]
+    map argumentOf [ "cost$.png", "say\"hi\".png", "back\\slash.png", "100%.png", "wow!.png", "tick`.png", "" ]
+      `shouldEqual` [ Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, Nothing ]
+    commandFor base { picture = "a$b.png", settings = initial { colors = Levels 4 } } `shouldEqual` NameNotQuotable

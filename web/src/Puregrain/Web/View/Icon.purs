@@ -1,7 +1,7 @@
 -- | Small icons, inline SVG drawn in the text's color (decision 34): a
 -- | character such as ☾ or ☼ would look different from system to system,
 -- | and as emoji on some.
-module Puregrain.Web.View.Icon (sun, moon, chevronsLeft, chevronsRight, leftRight, caretDown, sliders, cross, engineChecking, enginePassed, engineFailed, github) where
+module Puregrain.Web.View.Icon (sun, moon, chevronsLeft, chevronsRight, leftRight, caretDown, sliders, cross, copy, check, help, code, engineChecking, enginePassed, engineFailed, github) where
 
 import Prelude
 
@@ -44,6 +44,25 @@ sliders = icon
 -- | × : stops what's going on.
 cross :: forall w i. HH.HTML w i
 cross = icon [ "M3.4 2 8 6.6 12.6 2 14 3.4 9.4 8 14 12.6 12.6 14 8 9.4 3.4 14 2 12.6 6.6 8 2 3.4z" ]
+
+-- | Two sheets, one over the other: copy (v2.11).
+copy :: forall w i. HH.HTML w i
+copy = icon
+  [ "M5 5h9v9H5zM6.5 6.5v6h6v-6z"
+  , "M2 2h9v2H9.5v-.5h-6v6H4V11H2z"
+  ]
+
+-- | ✓ : done (v2.11).
+check :: forall w i. HH.HTML w i
+check = icon [ "M6.2 10.6 2.9 7.3 1.5 8.7l4.7 4.7L14.5 5.1 13.1 3.7z" ]
+
+-- | ? in a circle: help (v2.11). Drawn with lines, as `code`.
+help :: forall w i. HH.HTML w i
+help = stroked [ "M8 1.4a6.6 6.6 0 1 0 0 13.2a6.6 6.6 0 1 0 0-13.2z", "M6.1 6.2a2 2 0 1 1 2.9 1.8c-.6.3-1 .8-1 1.4v.5", "M8 11.6v.4" ]
+
+-- | </> : source code (v2.11).
+code :: forall w i. HH.HTML w i
+code = stroked [ "M5 4 1.5 8 5 12M11 4l3.5 4L11 12M9.4 2.8 6.6 13.2" ]
 
 -- | ▾ : a list opens from the button.
 caretDown :: forall w i. HH.HTML w i
@@ -97,4 +116,24 @@ icon paths =
     (map path paths)
   where
   path d = HH.elementNS svg (HH.ElemName "path") [ HP.attr (HH.AttrName "d") d, HP.attr (HH.AttrName "fill") "currentColor" ] []
+  svg = HH.Namespace "http://www.w3.org/2000/svg"
+
+-- | As `icon`, drawn with lines of 1.5 pixels, rounded, in the text's
+-- | color (v2.11).
+stroked :: forall w i. Array String -> HH.HTML w i
+stroked paths =
+  HH.elementNS svg (HH.ElemName "svg")
+    [ HP.attr (HH.AttrName "viewBox") "0 0 16 16"
+    , HP.attr (HH.AttrName "width") "16"
+    , HP.attr (HH.AttrName "height") "16"
+    , HP.attr (HH.AttrName "aria-hidden") "true"
+    , HP.attr (HH.AttrName "focusable") "false"
+    , HP.attr (HH.AttrName "fill") "none"
+    , HP.attr (HH.AttrName "stroke") "currentColor"
+    , HP.attr (HH.AttrName "stroke-width") "1.5"
+    , HP.attr (HH.AttrName "stroke-linecap") "round"
+    , HP.attr (HH.AttrName "stroke-linejoin") "round"
+    ]
+    (map (\d -> HH.elementNS svg (HH.ElemName "path") [ HP.attr (HH.AttrName "d") d ] []) paths)
+  where
   svg = HH.Namespace "http://www.w3.org/2000/svg"

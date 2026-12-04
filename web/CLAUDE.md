@@ -60,7 +60,8 @@ checklist in step.
   rounding as the CLI's PNG writer, and a file's bytes; FFI),
   `Puregrain.Web.Run` (the row loop with the stepper, and a machine's
   band loop with its files, progress as a callback), `Puregrain.Web.Save` (the files' names and the tape's,
-  pure, and the downloads; FFI), `Puregrain.Web.Worker` (the worker's
+  pure, and the downloads; FFI), `Puregrain.Web.Command` (pure: the
+  result as the CLI's command, v2.11), `Puregrain.Web.Worker` (the worker's
   entry: only its messaging). The page and the worker import the library
   through the `Puregrain` facade, and the specialty modules outside it
   (`Puregrain.Cells`, `Puregrain.Machine.*`) directly, as the CLI does;
@@ -71,7 +72,7 @@ checklist in step.
   copied by the build: they're under the logo's own terms, not MIT, so
   none of them lives in `web/static/`.
 - **Tests:** `web/test/`, `Test.Puregrain.Web.Main` listing the specs
-  (`SettingsSpec`, `DitherSpec`, `DownloadSpec`, `DragSpec`,
+  (`SettingsSpec`, `CommandSpec`, `DitherSpec`, `DownloadSpec`, `DragSpec`,
   `EstimateSpec`, `KeysSpec`, `MessageSpec`, `PrepareSpec`, `RunSpec`,
   `SaveSpec`, `SplitSpec`, `StatusSpec`, `TextSpec`, `ThemeSpec`,
   `ZoomSpec`), run by
@@ -131,6 +132,35 @@ checklist in step.
   of memory by the engines' own words, and the bar and the alert region
   say it in plain words. An engine at its hard limit may end a worker
   without any event: not handled yet (TODO.md, a watchdog).
+- **The command line** (v2.11, decision 40): `Puregrain.Web.Command`
+  builds the line from the settings, whose ids are the CLI's names, for
+  the download button's format (`State.commandOf`, `currentFormat`); a
+  tape is written as `<picture>.tap` (`outputOf`), since the CLI names
+  a tape after its file. The `>_` button (`cliButtonRef`) and its box
+  (`commandBoxRef`) sit in `.bar-actions`, the box absolute, its right
+  edge at the bar's end; its point's offset (`commandPoint`) is measured
+  when it opens and on `resize` (`placePoint`). The format in its
+  heading is a native select styled as a word (`.format-menu`, its ▾
+  drawn by CSS in the accent, since a `data:` image can't read the
+  theme), plain text where only PNG is possible; choosing sets `format`,
+  the button's, without downloading. The line's words are kept together
+  by option (`unbroken`), each a `nowrap` span, so it breaks only
+  between options. Copy goes through `Page.copyText` (`writeText`, true
+  or false), the toast (`copyNote`) lasts two seconds (`copies` counts,
+  so an older timer doesn't clear a newer toast), a refusal selects the
+  line (`selectContents`); Ctrl+C is `Keys.CopyNow`, taken only while
+  the box is open and `hasSelection` is false. Esc closes it after the
+  list of formats; a click outside both the button and the box, and a
+  new run (`restart`), too. Hidden on phones by the stylesheet.
+- **Links that leave the lab** (v2.11): every one through
+  `Parts.outLink`: `target="_blank"`, `rel="noopener"`, and its name and
+  tooltip ending "(opens in a new tab)", since the picture, the settings
+  and the result live only in the page. A click brings the tab to the
+  front; a middle click opens it behind, the user's own gesture, which a
+  page can't and shouldn't change. The header's Help and Source are such
+  links with icons (`Icon.help`, `Icon.code`, drawn with lines by
+  `Icon.stroked`), styled like the theme switch (`.icon-link`); on phones
+  hidden with the header's other links (the footer has them).
 - **The phone's hint** (v2.10): `nextHint` in the state, `HintNotYet`
   until the first picture, then `HintShown` if it loaded on a phone
   (`narrowScreen`, as `focusAfterLoad` reads it) or `HintDone`; opening
@@ -805,6 +835,23 @@ stay on the host.
   the page without its `error` listener, memory never recognised. The
   alert region keeps its last words, so the check asks for a change.
 
+- **The command line** (2026-12-04, v2.11): for every setting run and
+  every machine format, the box's line read from the page and run with
+  the CLI (`cli/bin/puregrain-cli.mjs` for `npx puregrain@VERSION`, the
+  version checked against `spago.yaml`) in a scratch folder holding the
+  picture under its own name: the file it writes is the download (a
+  PNG's pixels, a machine's file byte for byte, a tape as
+  `<picture>.tap`). TAP chosen in the box on `zx.png`, a short name
+  whose tape name the download's own name would change: nothing
+  downloaded, the button's format, the note, the tape the download's.
+  On the first run: the focus on Copy when opened, Copy and Ctrl+C each
+  with its toast ("Copied", or refused with the line selected), Esc
+  closing it with the focus back on `>_`, and no button at 393 pixels.
+  A fitted and a transparent picture: no line, the reason.
+- **Links that leave the lab** (2026-12-04, v2.11): on a page with a
+  result (so the command box's link is there too), every `a[href^=http]`
+  has `target="_blank"`, `rel` with `noopener` and a name ending "(opens
+  in a new tab)", and the header's two icon links have their names.
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

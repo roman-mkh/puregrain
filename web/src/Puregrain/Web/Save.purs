@@ -1,7 +1,7 @@
 -- | Saving the result: the files' names, made from the picture's name and
 -- | the settings, the name on a ZX Spectrum tape, and the downloads
 -- | themselves (FFI in `Save.js`).
-module Puregrain.Web.Save (fileName, tapeName, pastedName, savePng, saveBytes) where
+module Puregrain.Web.Save (fileName, tapeName, stem, pastedName, savePng, saveBytes) where
 
 import Prelude
 

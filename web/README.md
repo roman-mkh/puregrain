@@ -172,6 +172,22 @@ fills the page, and the settings open over it (see below).
    The name on the tape is the picture's name, as the command-line tool
    makes it from its output's: without the extension, printable ASCII
    only, at most 10 characters (`puregrain` when nothing is left).
+6. **Or on the command line.** The `>_` button left of the download shows
+   the result as a command for the command-line tool, to copy: "The same
+   PNG on the command line:", then
+   `npx puregrain@0.4.0 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png`.
+   Run in the picture's folder, it writes the very file the download
+   gives. The version is the one the page runs, and every setting is
+   written out, the command-line tool's defaults included, so a later
+   release can't change what it gives. For a machine, the format in the
+   heading is a menu: choosing one changes the command and the download's
+   button, without downloading. A ZX Spectrum tape is written under the
+   picture's name (`photo.tap`), so the name on the tape is the page's.
+   The copy button (or Ctrl+C while the box is open) puts the command on
+   the clipboard; where the browser refuses, the command is selected,
+   for Ctrl+C by hand. For a fitted picture or one with transparent
+   parts there's no command yet: the command-line tool can't prepare
+   them. Not on phones.
 
 **On a phone,** the settings open from the sliders button in the
 header, once a picture is loaded, over the whole screen. After the first
@@ -197,7 +213,10 @@ the split's handle has it, ← and → move it a column (ten with Shift),
 Home and End to the edges. The tooltips show the keys.
 
 **Light or dark:** the page follows the system's setting each time it
-loads; the switch in the header changes it until the next load.
+loads; the switch in the header changes it until the next load. Beside
+it, `?` opens this help and `</>` the source code on GitHub. Every link
+that leaves the page opens in a new tab, so the picture and its settings
+stay where they were (a middle click opens it behind, as usual).
 
 **With the keyboard alone, or a screen reader:** the first Tab shows two
 skip links, to the settings and to the picture. Every control is
@@ -219,6 +238,10 @@ chosen, is in the command-line tool's documentation:
 [gamma](../docs/gamma.md).
 
 ## The same settings in the command-line tool
+
+The `>_` button gives the command for the result shown (Using it, step
+6). The table, for reading a download's name or writing a command by
+hand:
 
 | On the page | `npm run dither-cli -- IN.png OUT.png ...` |
 |---|---|
@@ -294,7 +317,7 @@ gives the command-line tool's results only if the browser does that
 arithmetic exactly as the reference does. The curves use only the
 operations that JavaScript defines exactly, so every correct browser
 does; when the page opens, it checks this one, once, in the background,
-in about half a second. The icon left of Help (in the footer on a phone)
+in about half a second. The icon left of Help, the ? (in the footer on a phone)
 shows the result, and a click on it says it in a sentence:
 
 - **A gray disc:** the check is running, or couldn't run.
@@ -368,7 +391,8 @@ AAA isn't aimed at.
     `Save.purs` (the files' names and the tape's), `Status.purs` (what
     the picture area and the bar show for a run), `Split.purs` (the split
     handle's drag and keys), `Drag.purs` (a drag of files over the page),
-    `Download.purs` (the download's formats), `Keys.purs` (the
+    `Download.purs` (the download's formats), `Command.purs` (the result as
+    the command-line tool's command), `Keys.purs` (the
     shortcuts) and `Zoom.purs` are pure, and tested.
   - `Worker.purs` is the worker's entry; `Run.purs` dithers row by row
     with the library's stepper, or a machine's screen band by band, a row
@@ -458,7 +482,11 @@ ideally in each of the browsers above:
    stays in sight while it scrolls.
 7. The downloaded file has the settings in its name and shows the result.
    For a machine, ▾ lists the formats; one chosen there becomes the
-   button's, and PNG takes its place while it isn't possible.
+   button's, and PNG takes its place while it isn't possible. The `>_`
+   button's command, copied and run in a terminal in the picture's
+   folder (Chrome, Firefox and Safari each), writes the very file; the
+   format chosen in its heading changes the command and the button
+   without downloading.
 8. A result looks like the command-line tool's with the same settings
    (the table above), both viewed at 100%.
 9. A machine as the target: its colors only, its screen dithered at
@@ -504,7 +532,7 @@ ideally in each of the browsers above:
    than Off, 1.5 in between; the note shows at "none" and with a
    palette alone, and goes with a kernel; a new gamma changes the
    original shown only for a picture with transparency or a fitted one.
-19. The engine check: the icon left of Help (in the footer on a phone)
+19. The engine check: the icon left of Help, the ? (in the footer on a phone)
    shows a check mark; a click opens its sentence with the link to
    [The engine check](#the-engine-check), and Esc or a click elsewhere
    closes it.

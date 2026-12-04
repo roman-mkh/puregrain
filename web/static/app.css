@@ -154,6 +154,14 @@ input[type="color"] {
 
 .theme, .settings-button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
 
+/* Help and the source as icons (v2.11): links framed like the theme
+   switch, the engine check's status icon left unframed. */
+.links a.icon-link {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  color: var(--text); background: var(--field); border: 1px solid var(--control); border-radius: var(--radius);
+}
+.links a.icon-link:hover { color: var(--text); text-decoration: none; border-color: var(--accent); }
+
 /* The hint to the settings after a phone's first picture (v2.10): under
    the settings button, its right edge at the theme switch's, the point
    (a turned square, its top and left borders) under the button's middle:
@@ -486,6 +494,61 @@ input[type="color"] {
   margin: 0; padding: 6px; list-style: none;
   background: var(--panel); border: 1px solid var(--control); border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
 }
+/* The command line (v2.11): the `>_` button left of the download, and its
+   box above the bar, its right edge at the bar's end and its point under
+   the button (--point, measured by the app). The line breaks only between
+   its words; the toast points at the copy button. */
+.bar-actions { position: relative; }
+.cli-button { display: grid; place-items: center; min-width: 40px; padding: 6px 0; font: 600 14px var(--mono); color: var(--accent); }
+.cli-button[aria-expanded="true"] { border-color: var(--accent); }
+.command-box {
+  position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 5;
+  width: min(620px, calc(100vw - 28px)); padding: 10px 14px 12px;
+  background: var(--panel); border: 1px solid var(--control); border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.command-box::after {
+  content: ''; position: absolute; bottom: -7px; right: var(--point, 20px); width: 12px; height: 12px; transform: rotate(45deg);
+  background: var(--panel); border-right: 1px solid var(--control); border-bottom: 1px solid var(--control);
+}
+.command-box .head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.command-box .head p, .command-box .reason { margin: 0; font-size: 13.5px; color: var(--muted); }
+.command-box .copy { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; }
+/* The format in the heading: a word of the sentence, in its font and
+   the text's color, with a small ▾ in the accent where it opens a menu
+   (a native select: its list is the browser's). Every format's name has
+   three letters, so one width fits all. */
+.command-box .format { color: var(--text); }
+.inline-format {
+  appearance: none; -webkit-appearance: none; width: calc(2.3em + 13px); margin: 0; padding: 0 13px 0 1px;
+  font: inherit; color: var(--text); background: transparent; border: 0; border-radius: 2px; cursor: pointer;
+}
+.format-menu { position: relative; display: inline-block; }
+.format-menu::after {
+  content: ''; position: absolute; right: 2px; top: 50%; margin-top: -2px; pointer-events: none;
+  border: 4px solid transparent; border-top: 5px solid var(--accent); border-bottom: 0;
+}
+.inline-format:hover { text-decoration: underline; }
+.inline-format:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.inline-format option { color: var(--text); background: var(--panel); }
+.command-box code {
+  display: block; padding: 9px 11px; font: 13px/1.5 var(--mono); color: var(--text); overflow-x: auto;
+  background: var(--field); border: 1px solid var(--line); border-radius: 4px;
+}
+.command-box code .word { white-space: nowrap; }
+.command-box small { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.command-box small a { color: var(--accent); }
+.toast {
+  position: absolute; right: 42px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  font-size: 13px; color: var(--text); background: var(--panel); border: 1.5px solid var(--accent); border-radius: 4px;
+}
+.toast::after {
+  content: ''; position: absolute; right: -6px; top: calc(50% - 5px); width: 9px; height: 9px; transform: rotate(45deg);
+  background: var(--panel); border-top: 1.5px solid var(--accent); border-right: 1.5px solid var(--accent);
+}
+.toast svg { color: var(--accent); }
+.toast.failed, .toast.failed::after { border-color: var(--warn); }
+.toast.failed svg { color: var(--warn); }
+
 .formats button {
   display: grid; grid-template-columns: 44px 1fr; gap: 1px 10px; width: 100%; padding: 7px 8px;
   text-align: left; background: none; border: 0;
@@ -543,13 +606,15 @@ input[type="color"] {
   .tagline { flex: 1 1 0; min-width: 0; }
   .tagline .long { display: none; }
   .tagline .short { display: inline; }
-  .links a { display: none; }
+  .links a, .links a.icon-link { display: none; }
   /* The engine check's icon goes to the footer, with Help. */
   .top .engine { display: none; }
   .foot .engine { display: inline-flex; align-self: center; }
   .work, .work.column-hidden { grid-template-columns: minmax(0, 1fr); }
   .column-tab { display: none; }
   .settings-button { display: grid; }
+  /* No command line on a phone: no terminal there (v2.11). */
+  .cli-button, .command-box { display: none; }
   .next-hint { display: block; }
   .off-phone { display: none; }
   .on-phone { display: inline; }

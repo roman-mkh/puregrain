@@ -183,26 +183,6 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 - [ ] **Browser demo:** compare all the dithering variants visually, with the Canvas API through FFI
       (purescript-canvas). A sibling package in the workspace, after the public API; built on the row-by-row
       stepper, in a Web Worker so the page stays responsive.
-- [ ] **The lab shows its settings as the CLI's command, with Copy** (lab v2.11, after the 0.4.0 release; the
-      user, 2026-11-29; decision 31 in web/ROADMAP.md, postponed on 2026-10-31 until `npx puregrain …` runs without
-      a checkout, which it has since 0.3.0). In the column, for the result shown: `npx puregrain <picture>
-      <download's name> --levels 4 --kernel atkinson --gamma 1.5 …`, the picture's own name and the name the
-      download gets, so that running it in the picture's folder gives the very file. After the release because the
-      line runs the CLI from npm: only once 0.4.0 is published there do the lab's library and the CLI give the
-      same pixels (`--kernel zhou-fang`, the rounded levels). The parts:
-      - the line built from the settings by the CLI's own names (`kernelName`, `paletteName`, `machineName`,
-        `formatName`, the gamma's), so it can't drift from the options; only what differs from the CLI's
-        defaults, or every setting (to decide: short to read, or immune to a change of defaults, as the logo's
-        script chooses);
-      - where the CLI can't follow yet, said next to the line instead of a wrong command: a picture fitted to a
-        screen (no `--fit`) or with transparent parts (no `--background`), both items under "Command-line
-        tool"; the line comes back for them when those options do;
-      - Copy through the browser's clipboard (HTTPS or localhost: Pages and the dev server are; decision 32);
-        the line selectable too, for a browser that refuses;
-      - checks: a spec that the line, parsed by the CLI's own option parser (`Options`), gives the lab's
-        settings, for every target, method and gamma; `check:web` copies the line in each engine, runs it with
-        the CLI on the host, and compares the file with the lab's download, byte for byte;
-      - docs: `web/README.md` (the table of options stays, the line shows it live) and its checklist.
 - [ ] **The lab and large pictures on phones** (the user's report, 2026-11-30): a 3072 × 4096 photo, `cga16`
       with JJN under sRGB, stopped at 2560 of 4096 rows in Brave on a Xiaomi 12. Lab v2.10 made a run whose worker
       throws end with a message, which then named the cause: not memory but the stack, the row loop's `for_` in
@@ -282,6 +262,11 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       representable in this architecture today but isn't real print-
       quality CMYK output on its own (no per-channel screen angles, no
       moiré avoidance). Needs a concrete print/halftone target to justify.
+- [ ] **A ZX Spectrum tape's name as the CLI's option, `--tape-name NAME`** (the user, 2026-12-04): today the CLI
+      names a tape after its output file, the lab after the picture, so the lab's command line (v2.11) writes a
+      `.tap` under the picture's name (`photo.tap`) to give the download's bytes. With the option, the line could
+      write the download's own name. A new public option, for a minor release; the lab's line could use it only
+      once a release with it is on npm, since the line pins the version.
 - [ ] The C64 `.prg` viewer's border as the user's choice (the user, 2026-11-20): automatic (today's rule, the edge's
       most frequent color), black, or a color, with a color picker in the lab and an option in the CLI; in the
       library a function or field next to `toHiresPrg`, so nothing breaks. Why: blending is a matter of taste. On a

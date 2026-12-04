@@ -245,6 +245,15 @@ users is a separate task, see TODO.md.)
   from screen readers, who hear the picture loaded, have the focus on the
   button, and hear the bar's "Open the settings to dither it." Not on a
   desktop, where the settings show beside the picture.
+- **v2.11, the command line, with Copy** (2026-12-03/04, on `master`;
+  decision 40): the result as a command for the command-line tool, in a
+  box the bar's `>_` button opens, with a copy button; not on phones.
+  And the header's Help and Source as icon links, `?` and `</>`, framed
+  like the theme switch, the engine check's status icon left unframed
+  (the user's idea, the icons chosen from a sketch in the real header);
+  every link that leaves the lab opens in a new tab, saying so (the
+  user's point: the picture lives only in the page, and Help would lose
+  it).
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -992,6 +1001,59 @@ these decisions are phase 6's reference (the user).
       by the lab's suite (Zhou–Fang keeping the map, the map allowed with
       it, its scan not fixed, the worker taking the pair, Zhou–Fang mapped
       to Ostromoukhov).
+
+40. **The command line, with Copy** (2026-12-03/04, v2.11; designed with
+    the user from mockups in the real page, the user's own sketches
+    included; decision 31's postponed "command line" item).
+    - **Where:** a `>_` button, icon only, left of the download (which
+      stays the bar's main action at its end), its tooltip "Command line:
+      the same result with puregrain's command-line tool"; it opens a box
+      above the bar like the list of formats, its right edge at the bar's
+      end and a point under the button (placed by measuring). Not on
+      phones: no terminal there (the user). Rejected: a step in the
+      column (it describes the result, not settings being changed), the
+      bar turning into the line (the user's sketch B: it hid the zoom and
+      the progress).
+    - **The line:** `npx puregrain@VERSION picture output options`, pinned
+      to the library version the page runs, with every setting written
+      out, the CLI's defaults included (the user's request, so a change of
+      defaults can't change it; only `--serpentine`, `--gray` and
+      `--bayer N` are absent when off, having no value for off). The
+      picture's name and the download's; names quoted only when needed,
+      and refused when no quoting carries through bash, PowerShell and cmd
+      alike (`" $ ` \ ! %`); a name starting with `-` gets `./`. The
+      line breaks only between whole options (an option with its value).
+      No line, but the reason, for a fitted picture or one with
+      transparent parts (the CLI has no `--fit` or `--background` yet).
+    - **The format:** the line follows the download button's format, named
+      in the box's heading as a word of the sentence, "The same PNG▾ on
+      the command line:" (the user's design, after segments looked
+      bulky): a native select in the sentence's font, ▾ in the accent,
+      plain text where only PNG is possible. Choosing there changes the
+      line and the button, without downloading; the ▾ list keeps
+      downloading (rejected: the list changing behaviour while the box is
+      open).
+    - **A tape** is written as `<picture>.tap`: the CLI names the tape
+      after its file, the page after the picture, so this keeps the tape's
+      name and bytes the download's (the user's choice of three; a
+      `--tape-name` option is a later idea, TODO.md). A note under the
+      line says so.
+    - **Copy:** a copy icon at the heading's end, "Copy the command";
+      a toast pointing to it, "Copied" with ✓ in the accent, or "Couldn't
+      copy: it's selected, press Ctrl+C" with ✕ in the warning color (the
+      theme's, the user's "red"), the line then selected; icons of our own,
+      not emoji. The box stays open after a copy (the user). Opening it
+      puts the focus on Copy (Enter copies); Ctrl+C copies while it's open
+      and nothing else is selected; Esc and a click outside close it.
+    - **Checked:** `CommandSpec` (the line for each kind of setting, the
+      tape, the reasons, the quoting); `check:web` in three engines: for
+      every setting run and every machine format, the line run with the
+      CLI writes the downloaded file (a PNG's pixels, a machine's file byte
+      for byte); TAP chosen in the box on a picture named `zx.png`
+      (nothing downloaded, the button's format, the note, the tape the
+      download's, which the download's own name would break); the focus,
+      Copy and Ctrl+C with their toasts, Esc; the reasons for a fitted and
+      a transparent picture; no button at a phone's width.
 
 ## v1 in detail
 

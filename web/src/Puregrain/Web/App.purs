@@ -35,7 +35,8 @@ import Puregrain.Web.Drag (DragStep(..), counted, holdsPicture)
 import Puregrain.Web.Estimate (clock, next)
 import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, shortcut, zoomStep)
 import Puregrain.Web.Message (Reply(..), checkMessage, describe, errorEventMessage, jobMessage, readReply)
-import Puregrain.Web.Page (keptInMemory, narrowScreen, setEngineCheck, setTheme, warnInConsole)
+import Puregrain.Web.Command (Command(..))
+import Puregrain.Web.Page (copyText, hasSelection, keptInMemory, narrowScreen, selectContents, setEngineCheck, setTheme, warnInConsole)
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Picture as Picture
 import Puregrain.Web.Pixels (copyPixels, toImageData, transferable)
@@ -45,7 +46,7 @@ import Puregrain.Web.Save (pastedName, saveBytes, savePng, tapeName)
 import Puregrain.Web.Screen (pixelRatio)
 import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId)
 import Puregrain.Web.Split (columnAt, grabAt, keyed)
-import Puregrain.Web.State (Action(..), Input, Load(..), Prepared, Said, State, chooserRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, settingsButtonRef, targetRef)
+import Puregrain.Web.State (Action(..), CopyNote(..), Input, Load(..), Prepared, Said, State, chooserRef, cliButtonRef, commandBoxRef, commandLineRef, commandOf, copyRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, settingsButtonRef, targetRef)
 import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), NextHint(..), Run(..), engineCheckName, held, hintAfterLoad, outOfMemory, progressDelay, resultShows)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.Theme (themeName, toggled)
@@ -57,6 +58,7 @@ import Puregrain.Web.View.Parts (inert)
 import Puregrain.Web.View.Stage (stage)
 import Puregrain.Web.Zoom (stepped)
 import Web.Clipboard.ClipboardEvent as ClipboardEvent
+import Web.DOM.Element as Element
 import Web.DOM.Node as Node
 import Web.Event.Event (EventType(..))
 import Web.Event.Event as Event
@@ -99,6 +101,10 @@ component = H.mkComponent
       , dragged: 0
       , format: Png
       , formatsOpen: false
+      , commandOpen: false
+      , commandPoint: 0.0
+      , copyNote: Nothing
+      , copies: 0
       , theme: input.theme
       , libraryVersion: input.libraryVersion
       , mac: input.mac
@@ -234,6 +240,8 @@ handleAction = case _ of
       startEngineCheck
   Resized -> do
     readPixelRatio
+    showing <- H.gets _.commandOpen
+    when showing placePoint
     -- A phone turned sideways, a window widened: no panel any more.
     narrow <- liftEffect narrowScreen
     open <- H.gets _.panelOpen
@@ -269,6 +277,14 @@ handleAction = case _ of
       liftEffect (Event.preventDefault (KE.toEvent event))
       chooser <- H.getHTMLElementRef chooserRef
       for_ chooser (liftEffect <<< HTMLElement.click)
+    -- Ctrl+C copies the command while its box is open, unless other text
+    -- is selected; otherwise the browser copies as always (v2.11).
+    CopyNow -> do
+      s <- H.get
+      selected <- liftEffect hasSelection
+      when (s.commandOpen && not selected) do
+        liftEffect (Event.preventDefault (KE.toEvent event))
+        copyCommand
     DownloadNow -> do
       liftEffect (Event.preventDefault (KE.toEvent event))
       H.modify_ _ { formatsOpen = false }
@@ -284,6 +300,9 @@ handleAction = case _ of
       else if s.formatsOpen then do
         liftEffect (Event.preventDefault (KE.toEvent event))
         closeFormats
+      else if s.commandOpen then do
+        liftEffect (Event.preventDefault (KE.toEvent event))
+        closeCommand
       else if s.engineOpen then do
         liftEffect (Event.preventDefault (KE.toEvent event))
         closeEngine
@@ -304,6 +323,10 @@ handleAction = case _ of
     when s.formatsOpen do
       inside <- within downloadsRef
       unless inside (H.modify_ _ { formatsOpen = false })
+    when s.commandOpen do
+      onButton <- within cliButtonRef
+      inBox <- within commandBoxRef
+      unless (onButton || inBox) (H.modify_ _ { commandOpen = false })
     when s.engineOpen do
       top <- within (engineRef "top")
       foot <- within (engineRef "foot")
@@ -494,7 +517,25 @@ handleAction = case _ of
   DownloadClicked -> do
     s <- H.get
     download (buttonFormat s.format (choicesOf s))
-  FormatsToggled -> H.modify_ \s -> s { formatsOpen = not s.formatsOpen, engineOpen = false }
+  FormatsToggled -> H.modify_ \s -> s { formatsOpen = not s.formatsOpen, engineOpen = false, commandOpen = false }
+  -- The command line's box (v2.11): opened, its point placed under the
+  -- `>_` button and the focus on the copy button, so Enter copies.
+  CommandToggled -> do
+    s <- H.modify \now -> now { commandOpen = not now.commandOpen, formatsOpen = false, engineOpen = false }
+    when s.commandOpen do
+      placePoint
+      copy <- H.getHTMLElementRef copyRef
+      for_ copy (liftEffect <<< HTMLElement.focus)
+  CopyCommand -> copyCommand
+  -- A format chosen in the box's heading: the line's and the download
+  -- button's, without downloading (v2.11).
+  CommandFormatChosen value -> do
+    s <- H.get
+    for_ (Array.find (\c -> extension c.format == value && c.possible) (choicesOf s)) \c ->
+      H.modify_ _ { format = c.format }
+  CopyNoteExpired n -> do
+    s <- H.get
+    when (s.copies == n) (H.modify_ _ { copyNote = Nothing })
   -- The engine check (v2.3): its popup opens and closes
   -- as the list of formats does, one of them at a time; its worker's
   -- answer ends the worker and shows the result. A failure is said at
@@ -550,6 +591,10 @@ handleAction = case _ of
     button <- H.getHTMLElementRef (engineButtonRef (if narrow then "foot" else "top"))
     for_ button (liftEffect <<< HTMLElement.focus)
   -- Closed, the focus goes back to the ▾ that opened it.
+  closeCommand = do
+    H.modify_ _ { commandOpen = false }
+    button <- H.getHTMLElementRef cliButtonRef
+    for_ button (liftEffect <<< HTMLElement.focus)
   closeFormats = do
     H.modify_ _ { formatsOpen = false }
     more <- H.getHTMLElementRef formatsRef
@@ -679,7 +724,7 @@ closePanel fromHistory = do
 restart :: forall o m. MonadAff m => H.HalogenM State Action () o m Unit
 restart = do
   stopWorker
-  H.modify_ _ { loadFailed = Nothing, formatsOpen = false }
+  H.modify_ _ { loadFailed = Nothing, formatsOpen = false, commandOpen = false }
   s <- H.get
   case s.load of
     Loaded l | not (isOriginal s.settings) ->
@@ -865,3 +910,36 @@ loadFile file = do
         -- The state change rendered the canvases; draw, and dither.
         drawOriginal prepared
         restart
+
+-- | Puts the command line's box's point under the `>_` button's middle:
+-- | the box keeps its right edge at the bar's end, so the point's distance
+-- | from that edge is measured (v2.11).
+placePoint :: forall o m. MonadAff m => H.HalogenM State Action () o m Unit
+placePoint = do
+  button <- H.getHTMLElementRef cliButtonRef
+  box <- H.getHTMLElementRef commandBoxRef
+  case button, box of
+    Just b, Just x -> do
+      br <- liftEffect (Element.getBoundingClientRect (HTMLElement.toElement b))
+      xr <- liftEffect (Element.getBoundingClientRect (HTMLElement.toElement x))
+      H.modify_ _ { commandPoint = xr.right - (br.left + br.width / 2.0) - 6.0 }
+    _, _ -> pure unit
+
+-- | Copies the command, then shows the toast for two seconds and says it;
+-- | a refused copy selects the line, for Ctrl+C by hand (v2.11).
+copyCommand :: forall o m. MonadAff m => H.HalogenM State Action () o m Unit
+copyCommand = do
+  s <- H.get
+  case commandOf s of
+    Line words -> do
+      done <- liftAff (copyText (joinWith " " words))
+      now <- H.modify \st -> st { copyNote = Just (if done then Copied else CopyFailed), copies = st.copies + 1 }
+      if done then say texts.commandCopied
+      else do
+        line <- H.getHTMLElementRef commandLineRef
+        for_ line (liftEffect <<< selectContents)
+        alarm (texts.copyFailed now.mac)
+      void $ H.fork do
+        liftAff (delay (Milliseconds 2000.0))
+        handleAction (CopyNoteExpired now.copies)
+    _ -> pure unit

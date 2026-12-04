@@ -16,7 +16,7 @@ import Puregrain.Web.State (Action(..), engineButtonRef, engineRef)
 import Puregrain.Web.Status (EngineCheck(..))
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.View.Icon as Icon
-import Puregrain.Web.View.Parts (engineCheckUrl)
+import Puregrain.Web.View.Parts (engineCheckUrl, outLink)
 
 -- | `place`: `"top"` in the header, `"foot"` in the footer, which opens
 -- | its popup upwards. Each place has its own ids and refs; the
@@ -37,7 +37,7 @@ engineCheck { check, open, place } =
         ]
     , HH.div [ HP.id box, HP.class_ (H.ClassName "engine-box"), HP.prop (H.PropName "hidden") (not open) ]
         [ HH.p_ [ HH.text (texts.engineStatus check) ]
-        , HH.a [ HP.href engineCheckUrl ] [ HH.text texts.engineDetails ]
+        , outLink { href: engineCheckUrl, name: texts.engineDetails, classes: [] } [ HH.text texts.engineDetails ]
         ]
     ]
   where

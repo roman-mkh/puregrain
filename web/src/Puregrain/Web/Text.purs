@@ -19,6 +19,9 @@ texts
      , taglineShort :: String
      , help :: String
      , source :: String
+     , helpTip :: String
+     , sourceTip :: String
+     , newTab :: String -> String
      , darkTheme :: String
      , toLightTheme :: String
      , toDarkTheme :: String
@@ -119,6 +122,20 @@ texts
      , needsScreen :: { width :: Int, height :: Int } -> String
      , moreFormats :: String
      , saveFailed :: String
+     , commandLine :: String
+     , commandTip :: String
+     , commandHeading :: { before :: String, after :: String }
+     , commandFormat :: String
+     , formatLabel :: Format -> String
+     , tapeNote :: String
+     , copyCommand :: String
+     , copied :: String
+     , commandCopied :: String
+     , copyFailed :: Boolean -> String
+     , commandNeeds :: { before :: String, link :: String, after :: String }
+     , commandNotFitted :: String
+     , commandNotTransparent :: String
+     , commandNameNotQuotable :: String
      , withKeys :: String -> String -> String
      , chooseKeys :: String
      , downloadKeys :: String
@@ -133,6 +150,11 @@ texts =
   , taglineShort: "Your pictures are never uploaded."
   , help: "Help"
   , source: "Source"
+  -- The header's icon links (v2.11), and every link that leaves the lab,
+  -- which opens in a new tab so the picture stays: they say so.
+  , helpTip: "Help: how to use the lab"
+  , sourceTip: "Source code on GitHub"
+  , newTab: \name -> name <> " (opens in a new tab)"
   , darkTheme: "Dark theme"
   -- The theme switch's tooltip, which says what a click does; its name
   -- for screen readers stays "Dark theme", pressed or not.
@@ -185,7 +207,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.10" ] else [ "puregrain lab v2.10,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.11" ] else [ "puregrain lab v2.11,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -381,6 +403,26 @@ texts =
   , needsScreen: \screen -> "needs a " <> size screen <> " picture"
   , moreFormats: "More formats"
   , saveFailed: "The browser couldn't make the PNG."
+  -- The command line (v2.11): the same result with the CLI.
+  , commandLine: "Command line"
+  , commandTip: "Command line: the same result with puregrain's command-line tool"
+  , commandHeading: { before: "The same ", after: " on the command line:" }
+  , commandFormat: "The command's file format"
+  , formatLabel: \format -> case format of
+      Png -> "PNG"
+      Scr -> "SCR"
+      Tap -> "TAP"
+      Prg -> "PRG"
+      Art -> "ART"
+  , tapeNote: "The tape is written under the picture's name, as the page names it: the command-line tool names a tape after its file."
+  , copyCommand: "Copy the command"
+  , copied: "Copied"
+  , commandCopied: "Command copied."
+  , copyFailed: \mac -> "Couldn't copy: it's selected, press " <> (if mac then "⌘C" else "Ctrl+C")
+  , commandNeeds: { before: "Needs ", link: "Node.js 22", after: " or later; run it in the picture's folder." }
+  , commandNotFitted: "No command gives this result yet: the command-line tool can't fit a picture to a machine's screen."
+  , commandNotTransparent: "No command gives this result yet: the command-line tool can't put a picture's transparent parts onto a background."
+  , commandNameNotQuotable: "No command for this picture's name: it holds a character a command line would change (\" $ ` \\ ! %). Rename the file to get one."
   -- The shortcuts in the tooltips (decision 33), written the same way on
   -- every system: Ctrl works on a Mac too, as does Cmd.
   , withKeys: \label keys -> label <> " (" <> keys <> ")"

@@ -18,6 +18,8 @@ spec = describe "Puregrain.Web.Keys" do
   it "takes Ctrl+O and Ctrl+S, and Cmd for Ctrl, on every system" do
     shortcut (ctrl "o" "KeyO") `shouldEqual` Just ChoosePicture
     shortcut (ctrl "s" "KeyS") `shouldEqual` Just DownloadNow
+    shortcut (ctrl "c" "KeyC") `shouldEqual` Just CopyNow
+    shortcut (cmd "c" "KeyC") `shouldEqual` Just CopyNow
     shortcut (cmd "o" "KeyO") `shouldEqual` Just ChoosePicture
     shortcut (cmd "s" "KeyS") `shouldEqual` Just DownloadNow
     -- With Caps Lock on

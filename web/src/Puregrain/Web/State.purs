@@ -8,6 +8,13 @@ module Puregrain.Web.State
   , Said
   , Action(..)
   , downloadName
+  , CopyNote(..)
+  , currentFormat
+  , commandOf
+  , cliButtonRef
+  , commandBoxRef
+  , copyRef
+  , commandLineRef
   , originalRef
   , resultRef
   , layersRef
@@ -30,12 +37,13 @@ import Foreign (Foreign)
 import Graphics.Canvas (ImageData)
 import Halogen as H
 import Halogen.Subscription as HS
-import Puregrain.Web.Download (Format, extension)
+import Puregrain.Web.Command (Command(..), commandFor)
+import Puregrain.Web.Download (Format, buttonFormat, extension, formatsFor)
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Prepare (Background, Placement, backgroundShows, white)
 import Puregrain.Web.Save (fileName)
 import Puregrain.Web.Settings (Settings)
-import Puregrain.Web.Status (EngineCheck, LoadFailure, NextHint, Run)
+import Puregrain.Web.Status (EngineCheck, LoadFailure, NextHint, Run(..))
 import Puregrain.Web.Theme (Theme)
 import Web.Clipboard.ClipboardEvent (ClipboardEvent)
 import Web.Event.Event (Event)
@@ -108,6 +116,10 @@ type State =
   , dragged :: Int
   , format :: Format
   , formatsOpen :: Boolean
+  , commandOpen :: Boolean
+  , commandPoint :: Number
+  , copyNote :: Maybe CopyNote
+  , copies :: Int
   , theme :: Theme
   , libraryVersion :: String
   , mac :: Boolean
@@ -121,6 +133,12 @@ type State =
   , status :: Said
   , alert :: Said
   }
+
+-- | The toast after a copy of the command (v2.11): copied, or the
+-- | browser refused.
+data CopyNote = Copied | CopyFailed
+
+derive instance Eq CopyNote
 
 -- | What a live region says, and how many times it has spoken: the same
 -- | words said again must still change the region, or screen readers
@@ -138,6 +156,10 @@ data Action
   | SkippedToSettings MouseEvent
   | SkippedToPicture MouseEvent
   | PageKey KeyboardEvent
+  | CommandToggled
+  | CommandFormatChosen String
+  | CopyCommand
+  | CopyNoteExpired Int
   | PageClicked Event
   | FileChosen Event
   | SampleChosen
@@ -175,6 +197,31 @@ data Action
   | EngineToggled
   | EngineReplied Foreign
   | EngineCouldNotRun
+
+-- | The format the download's button names for the picture as it's
+-- | prepared: the one chosen last while it's possible, else PNG.
+currentFormat :: State -> { picture :: Picture, prepared :: Prepared } -> Format
+currentFormat s l = buttonFormat s.format (formatsFor s.settings.target { width: l.prepared.width, height: l.prepared.height })
+
+-- | The result shown as a command for the command-line tool (v2.11): for
+-- | the file the download's button gives, under the name it gets; none
+-- | without a finished result.
+commandOf :: State -> Command
+commandOf s = case s.load, s.run of
+  Loaded l, Finished _ ->
+    let
+      format = currentFormat s l
+    in
+      commandFor
+        { version: s.libraryVersion
+        , picture: l.picture.name
+        , output: downloadName s l format
+        , settings: s.settings
+        , format
+        , fitted: isJust l.prepared.fitted
+        , transparent: l.picture.transparent
+        }
+  _, _ -> NothingDithered
 
 -- | A download's name (`Puregrain.Web.Save.fileName`): the picture's
 -- | name and the settings; `fit` when the picture was fitted to a
@@ -214,6 +261,20 @@ downloadsRef = H.RefLabel "downloads"
 
 formatsRef :: H.RefLabel
 formatsRef = H.RefLabel "formats"
+
+-- | The command line's `>_` button, its box, the box's copy button and
+-- | the line itself (v2.11).
+cliButtonRef :: H.RefLabel
+cliButtonRef = H.RefLabel "cli-button"
+
+commandBoxRef :: H.RefLabel
+commandBoxRef = H.RefLabel "command-box"
+
+copyRef :: H.RefLabel
+copyRef = H.RefLabel "copy"
+
+commandLineRef :: H.RefLabel
+commandLineRef = H.RefLabel "command-line"
 
 -- | The settings' column, which is the phone's panel, and the header's
 -- | button that opens the panel.
