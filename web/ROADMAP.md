@@ -255,7 +255,7 @@ users is a separate task, see TODO.md.)
   user's point: the picture lives only in the page, and Help would lose
   it).
 - **v2.12, the MSX1** (2026-12-05, on the branch `msx1`, with the
-  library's MSX1 work, `docs/msx1-spec.md`): a third machine, as the
+  library's MSX1 work, `git show 2d6221d:docs/msx1-spec.md`; user docs `docs/machine-screens/msx.md`): a third machine, as the
   CLI's `--machine msx1-screen2`. "MSX1" in the target's menu, its line
   "256 × 192, 2 colors per 8×1 cell" (the line now names each machine's
   cells); its 15 colors as the machine's only palette, `full`, as the

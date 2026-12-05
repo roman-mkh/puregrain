@@ -43,7 +43,8 @@ of interior. Benchmarks pass their sizes explicitly. Non-square sizes are
 useful there: 1024×64 against 64×1024 separates cost per row from the number
 of rows. `npm run generate-images` also writes the color composite at
 256×192, the ZX Spectrum's screen size, for `--machine zx-spectrum`
-(`npm run dither:zx`), and at 320×200, the C64's hires screen, for
+(`npm run dither:zx`) and the MSX1's for `--machine msx1-screen2`
+(`npm run dither:msx1`), and at 320×200, the C64's hires screen, for
 `--machine c64-hires` (`npm run dither:c64`).
 
 ## How to look at dithered output
@@ -344,6 +345,18 @@ stay flat, since the C64 has no pure red, green or blue. Bayer 4, Bayer
 8 and Atkinson keep the tones equally well here (measured after
 blurring, 2026-10-18); with Floyd–Steinberg, the streaks known from the
 Spectrum appear.
+
+For the visual check of `--machine msx1-screen2`, use the color
+composite at 256×192. `npm run dither:msx1` writes it with `--bayer 2`
+as `samples/output-msx1-bayer2.png` (and as `.sc2`, for an emulator)
+and `--bayer 4` as `samples/output-msx1-bayer4.png`, and with Atkinson
+as `samples/output-msx1-atkinson.png`. Look for every row of 8 pixels
+in at most two colors: vertical edges step by 8 pixels, horizontal ones
+don't step at all. The colors are about half saturated, so the patches
+with exact Spectrum colors don't stay flat. Bayer 2, 4 and 8 and
+Atkinson keep the tones equally well here (measured after blurring,
+2026-12-05); Floyd–Steinberg leaves long horizontal streaks, worse than
+on the other machines.
 
 ## Exact checks
 

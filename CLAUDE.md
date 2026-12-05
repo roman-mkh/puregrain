@@ -59,9 +59,9 @@ from the code alone.
   Steinberg stays the general default: it passes on all the error (true
   tones), with few neighbours (of the kernels that do, only Sierra Lite,
   since 0.2.1, has fewer: 3 to its 4), and it's the classic. `--machine NAME`
-  (2026-10-11; names from `machineName`, now `zx-spectrum` and, since
-  2026-10-17, `c64-hires`; constructors `ZxSpectrumScreen` and
-  `C64HiresScreen`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
+  (2026-10-11; names from `machineName`, now `zx-spectrum`, since
+  2026-10-17 `c64-hires`, and since 2026-12-05 `msx1-screen2`; constructors `ZxSpectrumScreen`,
+  `C64HiresScreen` and `Msx1Screen2`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
   CLI name was renamed from `zx-spectrum` to `zx15` on 2026-10-11, named by
   its color count like `cga16`, so `zx-spectrum` means only the real
   look; the CLI isn't published, so nobody outside broke) is a quantizer
@@ -78,7 +78,7 @@ from the code alone.
   machine (`ZxDithered`, `C64HiresDithered`), since each holds its own
   machine's cells, which its files need; `screenImage` reads the picture.
   The output
-  format, `png`, `scr`, `tap`, `prg` or `art` (names from `formatName`), comes from the
+  format, `png`, `scr`, `tap`, `prg`, `art` or `sc2` (names from `formatName`), comes from the
   output file's extension, in any case (since 2026-10-16; the user's
   suggestion), or from `--format NAME`, which always wins: `--format png`
   writes a PNG under any name, on purpose. An extension that names no
@@ -89,15 +89,16 @@ from the code alone.
   for the format and for the tape name alike. Only the chosen file is
   written (decided 2026-10-12: one option for the format, no second file
   next to the PNG). `resolve` rejects `scr` and `tap` output without
-  `--machine zx-spectrum`, and `prg` and `art` without `--machine c64-hires`,
-  matching the machine without a wildcard, so a
+  `--machine zx-spectrum`, `prg` and `art` without `--machine c64-hires`,
+  and `sc2` without `--machine msx1-screen2` (one table, `fileOf`, names
+  each format's machine), matching the machine without a wildcard, so a
   new machine must decide its formats. `--machine-palette NAME`
   (2026-10-17, the user's design) picks which of the machine's colors
   the cells may use: `full` (the default), `normal` and `bright`, the
   Spectrum's own terms (preferred wherever there are some; `no-bright`
   was rejected for `normal`). It needs `--machine`; `machinePalettesOf`
   lists each machine's palettes, the default first (no wildcard, so a new
-  machine must list its own): `c64-hires` offers only `full`, and
+  machine must list its own): `c64-hires` and `msx1-screen2` offer only `full`, and
   `resolve` rejects the others, naming the machine's. Kept narrow on purpose: it chooses a
   set of colors and nothing else. A machine's screen modes with other
   cell sizes, or variants of its color values, would be another option
@@ -106,7 +107,7 @@ from the code alone.
   means per-pixel colors without cells. `screenSizeCheck`
   runs before dithering: for an image other than the machine's screen
   (256×192, or 320×200 for `c64-hires`), a note with a
-  PNG (any size works, e.g. a poster), an error with `scr`, `tap`, `prg` or `art` (exit
+  PNG (any size works, e.g. a poster), an error with `scr`, `tap`, `prg`, `art` or `sc2` (exit
   1, no file). `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
   `tapeFile` to its tape writer (`Zx.toTap`, 2026-10-16, `--format tap`),
   with the name from `tapeName`: the output file's name without directory
@@ -116,7 +117,8 @@ from the code alone.
   `C64.toHiresPrg`, a `.prg` with a BASIC viewer (its layout and viewer:
   `docs/machine-screens/c64.md`), and
   `artStudioFile` (2026-10-18, `--format art`) to `C64.toArtStudio`, an
-  Art Studio picture; for a ZX screen both are `Left`. `Main` writes the bytes
+  Art Studio picture; for a ZX screen both are `Left`. `sc2File`
+  (2026-12-05) maps an MSX1 screen (`Msx1Dithered`) to `Msx.toSc2`. `Main` writes the bytes
   with `node-fs`/`node-buffer`, no JS of our own.
   `--gamma NAME` (2026-11-14; "Linear light" under Key design decisions):
   `off` (the default; `1.0` and `1` are accepted too, the help shows
@@ -413,7 +415,7 @@ from the code alone.
   picture included, and one page per machine, `zx-spectrum.md` first,
   with the colors, attributes, file layouts and sources; mirrors
   `Puregrain.Cells` and `Puregrain.Machine.<Name>`; `c64.md` since
-  2026-10-18),
+  2026-10-18, `msx.md` since 2026-12-05),
   `weights-by-tone/` (2026-11-28/29: the methods by tone, a page per
   method, `ostromoukhov.md` and `zhou-fang.md`, with their tables, the
   values chosen between paper and code, sources, measurements, *seen
@@ -820,6 +822,52 @@ from the code alone.
   online version and in ty64 (ty64 defaults to Colodore, VICE to Pepto
   2001), the `.art` in RECOIL's web viewer (RECOIL's own C64 palette is
   Pepto 2001). User docs: `docs/machine-screens/c64.md`.
+- `Puregrain.Machine.Msx` (2026-12-04/05, branch `msx1`; step 2 of the
+  road to 1.0) — the MSX1's SCREEN 2 (TMS9918A Graphics II), imported
+  `as Msx`: 256 × 192 in cells of 8 × 1, any two of 15 colors. It fit
+  `Puregrain.Cells` unchanged, the lighter of the two real cases before
+  the cells API is frozen. The spec, with every source and the
+  candidates' colors: `git show 2d6221d:docs/msx1-spec.md`.
+  - **Names** (the user): the CLI's `msx1-screen2`, `--format sc2`, the
+    preset `msx1`; `screen2`, `screen2Cells`, `screen2Palette`,
+    `Screen2Cell` (opaque, `foreground`/`background` as codes 1–15; 0 is
+    transparent, unused), after MSX BASIC's mode numbers, which leave room
+    for MSX2 modes. `toSc2` after the file, as `toScr`.
+  - **The colors** (D1, the user, 2026-12-05): no official RGB, the chip
+    is analog; emulators split into about half saturation (WebMSX,
+    RECOIL, openMSX for most machines) and full (openMSX's Japanese
+    TMS9918A machines), MAME between. Default WebMSX's "V9928" (neutral
+    black, gray, white; what WebMSX shows), chosen by eye on the sample
+    picture over MAME (vivid) and openMSX at 100% (dirty greens).
+    `mamePalette` public in the module, with `screen2With` (any 15
+    colors, `Left` otherwise); only `msx1` joins the facade: every
+    machine-specific value is public in its machine module, none
+    re-exported. The CLI and the lab offer only the default.
+  - **The cells carry their colors** (the user, over a mode as
+    `toSc2`'s argument): `Screen2Cell` holds its codes and its two RGB
+    colors, so `toSc2` takes only the dithered result, a mode from
+    `screen2With` works, and another mode's colors can't be passed. Cells
+    with the same codes from different palettes aren't equal. The 120
+    cells: 15 single colors, 105 pairs, the darker by luma the
+    foreground (equal luma: the lower code); order as the C64's.
+  - **`.sc2`:** `BSAVE`'s header `FE 0000 37FF 0000`, then VRAM to
+    `37FF` (end inclusive), 14,343 bytes; names 0–255 three times; each
+    sprite 209, 0, 0, 0 (`CLRSPR`'s height; not 208, which hides every
+    later sprite, nor zeros, 32 sprites on the top rows); `1B80`–`1FFF`
+    zeros (RECOIL reads an MSX2 palette there). Checked by the user in
+    WebMSX (MSX1E): a test file, every part as expected, and the macaw;
+    loaded by `10 COLOR 15,1,1:SCREEN 2:BLOAD "PIC.SC2",S` / `20 GOTO
+    20`, the space after `BLOAD` needed, from a disk only (`,S` doesn't
+    reach VRAM from a tape). A self-showing file (a disk image with an
+    `AUTOEXEC.BAS`) and the border: later, if at all. `MsxSpec` and
+    check 21 read `.sc2` as RECOIL does.
+  - **The modes, measured** (2026-12-05, blurred ΔE, the composite and
+    the macaw at 256 × 192): Bayer 2, 4 and 8 alike (within 0.5; on the
+    ZX Bayer 2 is worse, 13.9 against 11.9), Atkinson alike;
+    Floyd–Steinberg streaks badly (31.7 against 25.8), long horizontal
+    streaks. So the same recommendation, `--bayer 2` costing nothing,
+    and Floyd–Steinberg to avoid. User docs: `docs/machine-screens/msx.md`.
+
 - `Puregrain.Gamma` (2026-11-14) — `Gamma` (opaque; defined in
   `Puregrain.Internal.Gamma`, with `Conversion`, `conversionFor`,
   `noConversion` and each curve's lazy table), the presets `gammaOff`,
@@ -1348,7 +1396,9 @@ Spectrum's screen) for `npm run dither:zx`: Bayer 2 inside the cells as
 a PNG, a `.scr` and a `.tap`, and Bayer 4 and Atkinson as PNGs, to
 compare. Likewise at 320×200 (the C64's hires screen) for
 `npm run dither:c64`: Bayer 2 as a PNG, a `.prg` and an `.art`, and
-Bayer 4 and Atkinson as PNGs. The recommendation since 2026-11-03 (the
+Bayer 4 and Atkinson as PNGs; at 256×192 for `npm run dither:msx1`:
+Bayer 2 as a PNG and an `.sc2`, Bayer 4 and Atkinson as PNGs. The
+recommendation since 2026-11-03 (the
 user found 2×2 more authentic): Bayer 2 for the look of the time, Bayer
 4 for smooth tones, Atkinson for photos with fine detail; 8 and 16 stay.
 Measured: in 300 real ZX loading screens (ZXDB's 150 most voted games of

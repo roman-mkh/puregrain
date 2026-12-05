@@ -223,7 +223,7 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 2026-12-04 and 05. The road, in this order:
 
 1. remove the `…With` twins (small and breaking, one minor version);
-2. MSX1: step 0, then the machine, the lighter test of the cells API;
+2. MSX1: step 0, then the machine, the lighter test of the cells API (done 2026-12-05: it fit unchanged);
 3. C64 multicolor: the cells API made general, on a branch of its own;
 4. `--fit` and `--background` in the CLI;
 5. the API review, the version rules, the status note.

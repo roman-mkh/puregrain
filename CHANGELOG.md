@@ -17,7 +17,9 @@ raises the minor version (0.1 → 0.2).
   `screen2Palette`; `screen2`, the screen mode). The machine gives no
   RGB values, so `screen2With` builds the mode from any 15 colors, such
   as `mamePalette`, MAME's. `toSc2` writes an `.sc2` file, the video
-  memory as Disk BASIC's `BSAVE` saves it, for `BLOAD "PIC.SC2",S`.
+  memory as Disk BASIC's `BSAVE` saves it, for `BLOAD "PIC.SC2",S`. Described in
+  `docs/machine-screens/msx.md`, with how to load the file and which mode
+  suits which picture.
 - `msx1` (`Puregrain.Palette.Presets`, also in the facade): the MSX1's
   15 colors per pixel, WebMSX's palette V9928.
 

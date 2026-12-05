@@ -183,7 +183,8 @@ values, more vivid, as `Puregrain.Machine.Msx.mamePalette`.
 As a palette, it gives each pixel an MSX color, but **not the real MSX1
 look**: SCREEN 2 allows only 2 colors in each 8×1 cell. For that look,
 use the CLI's `--machine msx1-screen2`, or in the library
-`Puregrain.Machine.Msx` with `Puregrain.Cells`.
+`Puregrain.Machine.Msx` with `Puregrain.Cells` (see
+[machine-screens/msx.md](machine-screens/msx.md)).
 
 ## Why RGB distance
 
