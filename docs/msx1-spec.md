@@ -21,7 +21,11 @@ msx1-screen2`, `--format sc2`, `--palette msx1`; the tile
 `color:msx1-cells`; `check:cli`'s checks 6, 8, 13, 14 and 18 run the
 MSX too, and check 21 reads an `.sc2` as RECOIL does (mutation-checked:
 swapped nibbles, mirrored bits, a wrong name, a sprite at 208, a byte
-short).
+short). **Phase 4** (2026-12-05): the lab, v2.12: MSX1 as a
+target, its SC2 download, the `msx1` palette; `RunSpec` compares 6 MSX
+settings with the CLI, `check:web` the PNG, the `.sc2` and the command
+lines in all three engines (mutation-checked: the MAME palette, the
+line saying 8×8).
 
 ## The screen: Graphics II mode, MSX BASIC's SCREEN 2
 

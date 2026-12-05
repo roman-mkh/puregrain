@@ -37,6 +37,8 @@ spec = describe "Puregrain.Web.Command" do
       `shouldEqual` "npx puregrain@0.4.0 photo.png screen-zx-spectrum-bayer2.scr --machine zx-spectrum --machine-palette full --kernel none --bayer 2 --gamma off --format scr"
     lineOf (commandFor base { output = "o.prg", format = Prg, settings = initial { target = Machine C64HiresScreen, colors = MachineColors FullPalette, kernel = Ostromoukhov } })
       `shouldEqual` "npx puregrain@0.4.0 photo.png o.prg --machine c64-hires --machine-palette full --kernel ostromoukhov --gamma off --format prg"
+    lineOf (commandFor base { output = "o.sc2", format = Sc2, settings = initial { target = Machine Msx1Screen2, colors = MachineColors FullPalette, bayer = Just 4 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.sc2 --machine msx1-screen2 --machine-palette full --kernel none --bayer 4 --gamma off --format sc2"
 
   -- The CLI names a tape after its file, the page after the picture: the
   -- line writes <picture>.tap, so the tape's name and bytes are the

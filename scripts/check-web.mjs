@@ -91,6 +91,7 @@ const KERNEL_MENU = { name: 'Error diffusion' };
 const TARGETS = [
   { value: 'zx-spectrum', title: 'ZX Spectrum', line: '256 × 192, 2 colors per 8×8 cell' },
   { value: 'c64-hires', title: 'Commodore 64', line: '320 × 200, 2 colors per 8×8 cell' },
+  { value: 'msx1-screen2', title: 'MSX1', line: '256 × 192, 2 colors per 8×1 cell' },
   { value: 'any', title: 'Any screen', line: 'any size, the colors you choose' },
 ];
 // `dir` keeps each entry's CLI files apart; the names in it are the
@@ -102,6 +103,8 @@ const MACHINES = [
     dir: 'c64-hires', name: 'c64-hires-bayer8', cli: [] },
   { what: 'the ZX Spectrum, Bayer 4, sRGB', picture: 'color-256x192', target: 'zx-spectrum', bayer: '4', gamma: 'srgb', formats: ['png', 'scr'],
     dir: 'zx-spectrum-srgb', name: 'zx-spectrum-bayer4-srgb', cli: ['--gamma', 'srgb'] },
+  { what: 'the MSX1, Bayer 4', picture: 'color-256x192', target: 'msx1-screen2', bayer: '4', formats: ['png', 'sc2'],
+    dir: 'msx1-screen2', name: 'msx1-screen2-bayer4', cli: [] },
 ];
 const PICTURE = 'color-320x200';
 // The library's version, which the command line pins (v2.11).

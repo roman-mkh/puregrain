@@ -80,7 +80,7 @@ instance Show KernelName where
   show = genericShow
 
 -- | The palettes, as the CLI calls them.
-data PaletteName = BlackWhite | Websafe216 | Cga16 | Ansi16 | Ansi256 | C64 | ZxSpectrum
+data PaletteName = BlackWhite | Websafe216 | Cga16 | Ansi16 | Ansi256 | C64 | ZxSpectrum | Msx1
 
 derive instance Eq PaletteName
 derive instance Generic PaletteName _
@@ -88,8 +88,8 @@ instance Show PaletteName where
   show = genericShow
 
 -- | The machines, as the CLI calls them, named for their screens:
--- | `ZxSpectrum` and `C64` are the palettes.
-data MachineName = ZxSpectrumScreen | C64HiresScreen
+-- | `ZxSpectrum`, `C64` and `Msx1` are the palettes.
+data MachineName = ZxSpectrumScreen | C64HiresScreen | Msx1Screen2
 
 derive instance Eq MachineName
 derive instance Generic MachineName _
@@ -178,10 +178,10 @@ kernelMenu =
   }
 
 allPalettes :: Array PaletteName
-allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum ]
+allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum, Msx1 ]
 
 allMachines :: Array MachineName
-allMachines = [ ZxSpectrumScreen, C64HiresScreen ]
+allMachines = [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ]
 
 -- | The palettes a machine offers, the default first, as the CLI's
 -- | `machinePalettesOf`.
@@ -189,6 +189,7 @@ machinePalettesOf :: MachineName -> Array MachinePaletteName
 machinePalettesOf = case _ of
   ZxSpectrumScreen -> [ FullPalette, NormalPalette, BrightPalette ]
   C64HiresScreen -> [ FullPalette ]
+  Msx1Screen2 -> [ FullPalette ]
 
 -- | The Bayer maps offered, by side, as on the command line.
 bayerSides :: Array Int
@@ -222,11 +223,13 @@ paletteId = case _ of
   Ansi256 -> "ansi256"
   C64 -> "c64"
   ZxSpectrum -> "zx15"
+  Msx1 -> "msx1"
 
 machineId :: MachineName -> String
 machineId = case _ of
   ZxSpectrumScreen -> "zx-spectrum"
   C64HiresScreen -> "c64-hires"
+  Msx1Screen2 -> "msx1-screen2"
 
 machinePaletteId :: MachinePaletteName -> String
 machinePaletteId = case _ of
@@ -252,6 +255,7 @@ screenSizeOf :: MachineName -> { width :: Int, height :: Int }
 screenSizeOf = case _ of
   ZxSpectrumScreen -> { width: 256, height: 192 }
   C64HiresScreen -> { width: 320, height: 200 }
+  Msx1Screen2 -> { width: 256, height: 192 }
 
 -- | Whether nothing is dithered: the colors are "none".
 isOriginal :: Settings -> Boolean

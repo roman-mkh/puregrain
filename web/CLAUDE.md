@@ -83,10 +83,10 @@ checklist in step.
   picture, with the CLI's gray conversion and rounding, for 29 settings,
   8 of them under a curve, 4 with serpentine scanning, 6 with
   Ostromoukhov, 6 with Zhou-Fang; and the band loop: the same pixels and
-  files as `ditherCellsBy` and the machines' writers, for 18 machine
-  settings, 6 under a curve, 3 serpentine, 3 with Ostromoukhov, 3 with
-  Zhou-Fang, with progress after
-  each band. The CLI's side builds its settings with the library's own
+  files as `ditherCellsBy` and the machines' writers, for 24 machine
+  settings (6 of them the MSX1's), 7 under a curve, 4 serpentine, 4 with
+  Ostromoukhov, 4 with Zhou-Fang, with progress after
+  each band (the MSX1's cells are a row tall: a band per row). The CLI's side builds its settings with the library's own
   functions (`cliParams`, the kernels by its own table,
   `libraryDiffusion`), not the lab's `paramsOf`; a
   first test checks that the serpentine settings compared really have it
@@ -852,6 +852,14 @@ stay on the host.
   result (so the command box's link is there too), every `a[href^=http]`
   has `target="_blank"`, `rel` with `noopener` and a name ending "(opens
   in a new tab)", and the header's two icon links have their names.
+- **The MSX1** (2026-12-05, v2.12): the target's menu offers it, its
+  face and line ("256 × 192, 2 colors per 8×1 cell") following the
+  choice; Bayer 4 on the 256 × 192 composite gives the CLI's PNG and
+  `.sc2` byte for byte, and the command lines give both files, in all
+  three engines: 225 checks, in 178 s. Mutation-checked in the built
+  page, each failing only its own checks in each engine: the MAME
+  palette in place of the default (26,505 pixels off, the `.sc2` not
+  the CLI's, both command lines), and "8×8" in the target's line.
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

@@ -261,7 +261,8 @@ from the code alone.
   say "puregrain lab", or "the lab" after the first mention; the developer
   material (the code, `web/spago.yaml`, CLAUDE.md files, the roadmap,
   CONTRIBUTING.md) keeps "puregrain-web" and "the web UI". The lab has
-  its own version numbers (v2.11, the command line with Copy; v2.10, a
+  its own version numbers (v2.12, the MSX1; v2.11, the command line
+  with Copy; v2.10, a
   failed run ends; v2.9, the tagline
   from the one-liner; v2.7 and v2.8 added the methods by tone, decisions
   38 and 39), apart from the library's. Its plan,

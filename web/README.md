@@ -2,7 +2,7 @@
 
 Dithering in the browser, built on the puregrain library in this
 repository (its package here is `puregrain-web`): choose a picture, choose how to dither it, for any screen or
-for a ZX Spectrum's or a Commodore 64's, and compare the result with the
+for a ZX Spectrum's, a Commodore 64's or an MSX1's, and compare the result with the
 original, pixel for pixel, before saving it as a PNG or as the machine's
 own files. The same settings give the same pixels and files as the
 [command-line tool](../cli/README.md), for pictures without transparency
@@ -69,13 +69,15 @@ fills the page, and the settings open over it (see below).
    original. As in the command-line tool, they choose:
    - **the target** (step 2): any screen, or a machine's: the ZX
      Spectrum's, or the Commodore 64's hires screen, where each 8×8 cell
-     may use only two colors
+     may use only two colors, or the MSX1's SCREEN 2, where each cell of
+     8×1 pixels may
      ([machine screens](../docs/machine-screens/README.md));
    - **the colors** (step 3), which follow the target: for any screen,
      gray, black and white at a threshold (0–255, with a slider and a
      number), a number of levels per channel (2–256, with − and +), or
      one of the palettes; for the Spectrum all its 15 colors, the normal
-     ones only or the bright ones only; for the C64 its 16;
+     ones only or the bright ones only; for the C64 its 16; for the MSX1
+     its 15;
    - **the method** (step 4): error diffusion with one of 11 kernels
      (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke first, and eight
      more, grouped in the menu under the one each derives from), or with
@@ -124,8 +126,9 @@ fills the page, and the settings open over it (see below).
    method while the colors are still "none" chooses them too: a threshold
    at 128 for a kernel, 2 levels for a Bayer map, or a machine's colors.
    With a machine and no method, each pixel just takes the nearer of its
-   cell's colors, and the page recommends ordered dithering, 8×8, with a
-   button that chooses it.
+   cell's colors, and the page recommends ordered dithering, 2×2 for the
+   look of the time or 4×4 for smoother tones, with a button that chooses
+   2×2.
 3. **Dithering starts by itself** with each change, in the background, so
    the page keeps responding. A run that takes more than a second shows a
    progress bar (at once for a picture of 2 megapixels or more), × to
@@ -148,7 +151,8 @@ fills the page, and the settings open over it (see below).
 5. **Download.** As a PNG, or for a machine's screen also as the
    machine's own files: the Spectrum's screen file (`.scr`) and a tape
    that loads it (`.tap`), or a C64 program that shows the picture
-   (`.prg`) and an Art Studio picture (`.art`)
+   (`.prg`) and an Art Studio picture (`.art`), or the MSX's screen file
+   (`.sc2`), which MSX BASIC shows with `BLOAD`
    ([what they are, and how to open them](../docs/machine-screens/README.md)).
    The button under the picture names its format, "Download PNG"; for a
    machine, ▾ beside it lists the formats, each with the name it's saved
@@ -245,11 +249,11 @@ hand:
 
 | On the page | `npm run dither-cli -- IN.png OUT.png ...` |
 |---|---|
-| Target: a machine | `--machine NAME` (`zx-spectrum`, `c64-hires`) |
+| Target: a machine | `--machine NAME` (`zx-spectrum`, `c64-hires`, `msx1-screen2`) |
 | Colors, for a machine | `--machine-palette NAME` (`full`, `normal`, `bright`) |
 | Colors: gray, black and white at a threshold | `--threshold T` |
 | Colors: levels per channel | `--levels N` |
-| Colors: a palette | `--palette NAME` (`bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15`) |
+| Colors: a palette | `--palette NAME` (`bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15`, `msx1`) |
 | Error diffusion | `--kernel NAME` (`none`, `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`) |
 | Serpentine: every other row right to left | `--serpentine` |
 | Ordered dithering (Bayer map) | `--bayer N` |
@@ -416,7 +420,7 @@ AAA isn't aimed at.
   downloaded PNG has the command-line tool's pixels and its name (with
   the methods by tone, the serpentine switch on and disabled; with
   Zhou-Fang, chosen after a Bayer map, the map off and disabled, with its
-  note); for both machines,
+  note); for the three machines,
   the PNG too, and their files are the tool's, byte for byte; the split
   is exact to the screen pixel, dragging its handle selects nothing, and
   a click on "Original" or "Result" moves it to that end.
@@ -493,7 +497,8 @@ ideally in each of the browsers above:
    once, with the hint until a method is chosen. At the screen's size
    (`npm run generate-images` makes `samples/color-256x192.png` and
    `samples/color-320x200.png`), the machine's files are in the list of
-   formats and open in an emulator; at any other size, the note, and
+   formats and open in an emulator (an `.sc2` in WebMSX, on its disk,
+   with `10 COLOR 15,1,1:SCREEN 2:BLOAD "NAME.SC2",S` and `20 GOTO 20`); at any other size, the note, and
    only the PNG possible.
 10. Fitting to the screen: a large picture is scaled down and cropped, a
    small one centered on the background, each with a note saying so; the

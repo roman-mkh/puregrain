@@ -7,12 +7,13 @@ import Data.Foldable (for_)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
-import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216)
+import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, ansi16, ansi256, blackWhite, c64, cga16, msx1, zxSpectrum)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Machine.C64 as C64
+import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Gamma (toLight)
-import Puregrain.Web.Dither (Pipeline(..), diffusionOf, gammaOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
+import Puregrain.Web.Dither (Pipeline(..), diffusionOf, gammaOf, paletteOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
 import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseTarget, initial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual)
@@ -70,6 +71,8 @@ shouldBeScreen pipeline machine palette expected = case pipeline of
         ditherCells noDiffusion s.rule (zxModeOf palette) screenProbe `shouldEqual` ditherCells noDiffusion expected (zxModeOf palette) screenProbe
       C64HiresScreen ->
         ditherCells noDiffusion s.rule C64.hiresScreen screenProbe `shouldEqual` ditherCells noDiffusion expected C64.hiresScreen screenProbe
+      Msx1Screen2 ->
+        ditherCells noDiffusion s.rule Msx.screen2 screenProbe `shouldEqual` ditherCells noDiffusion expected Msx.screen2 screenProbe
   Just _ -> fail "expected a machine's screen"
   Nothing -> fail "expected a machine's screen, got nothing"
 
@@ -135,6 +138,8 @@ spec = describe "Puregrain.Web.Dither" do
         Just m8, Just m4 -> do
           shouldBeScreen (pipelineFor (chooseBayer (Just 8) zx) false) ZxSpectrumScreen FullPalette (orderedInCell m8)
           shouldBeScreen (pipelineFor (chooseBayer (Just 4) (chooseTarget (Machine C64HiresScreen) initial)) false) C64HiresScreen FullPalette (orderedInCell m4)
+          shouldBeScreen (pipelineFor (chooseBayer (Just 4) (chooseTarget (Machine Msx1Screen2) initial)) false) Msx1Screen2 FullPalette (orderedInCell m4)
+          shouldBeScreen (pipelineFor (chooseTarget (Machine Msx1Screen2) initial) false) Msx1Screen2 FullPalette nearestInCell
         _, _ -> fail "no Bayer maps"
 
     it "has nothing to dither for a machine's colors without the machine, which the rules rule out" do
@@ -177,6 +182,11 @@ spec = describe "Puregrain.Web.Dither" do
       -- with the scan ignored.
       ditherImageBy (paramsOf (initial { kernel = FloydSteinberg, serpentine = true })) q image
         `shouldNotEqual` ditherImage floydSteinberg q image
+
+  describe "paletteOf" do
+    it "gives the library's preset for each palette's name" do
+      map paletteOf [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum, Msx1 ]
+        `shouldEqual` [ blackWhite, websafe216, cga16, ansi16, ansi256, c64, zxSpectrum, msx1 ]
 
   describe "gammaOf" do
     -- A Gamma can't be compared directly; its light on a few values can.

@@ -34,6 +34,8 @@ spec = describe "Puregrain.Web.Save" do
         `shouldEqual` "photo-zx-spectrum-bright-atkinson.png"
       fileName "photo.jpg" (chooseGray true (chooseBayer (Just 8) (chooseTarget (Machine C64HiresScreen) initial))) asIs "prg"
         `shouldEqual` "photo-c64-hires-bayer8-gray.prg"
+      fileName "photo.jpg" (chooseBayer (Just 4) (chooseTarget (Machine Msx1Screen2) initial)) asIs "sc2"
+        `shouldEqual` "photo-msx1-screen2-bayer4.sc2"
 
     it "says when the picture was fitted, and names a background that shows and isn't white" do
       let zx = chooseTarget (Machine ZxSpectrumScreen) initial
