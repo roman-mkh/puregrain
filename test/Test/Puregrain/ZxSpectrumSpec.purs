@@ -20,9 +20,10 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck, quickCheck')
 
-import Puregrain.Cells (cellColors, ditherCells, ditherCellsWith, nearestInCell, orderedInCell)
-import Puregrain.Gamma (gammaSrgb)
-import Puregrain.Kernel (floydSteinberg)
+import Puregrain.Cells (cellColors, ditherCells, ditherCellsBy, nearestInCell, orderedInCell)
+import Puregrain.Dither (DitherParams, defaults, withGamma, withKernel)
+import Puregrain.Gamma (Gamma, gammaSrgb)
+import Puregrain.Kernel (Kernel, floydSteinberg)
 import Puregrain.Machine.ZxSpectrum (Attribute, attributePalette, attributes, bright, brightScreen, ink, normalScreen, paper, screen, toScr, toTap)
 import Puregrain.Palette (distance2)
 import Puregrain.Pixel (RGB(..))
@@ -184,6 +185,10 @@ newtype FullScreen = FullScreen Screen
 instance Arbitrary FullScreen where
   arbitrary = FullScreen <$> genScreen 32 24
 
+-- | A gamma and a kernel, the two settings these specs vary.
+paramsIn :: Gamma -> Kernel -> DitherParams
+paramsIn gamma kernel = defaults # withKernel kernel # withGamma gamma
+
 spec :: Spec Unit
 spec = describe "Puregrain.Machine.ZxSpectrum" do
 
@@ -258,12 +263,12 @@ spec = describe "Puregrain.Machine.ZxSpectrum" do
     it "leaves a picture made only of valid cells unchanged under each curve, with any kernel and rule" do
       for_ curves \c ->
         quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (TestScreen picture) ->
-          (ditherCellsWith c.gamma kernel rule screen picture).image === picture
+          (ditherCellsBy (paramsIn c.gamma kernel) rule screen picture).image === picture
 
     it "gives toScr a screen it accepts when dithered in light (gammaSrgb), with either rule" do
       let
         picture = grid 256 192 \x y -> RGB { r: 0.99 * toNumber x, g: 1.3 * toNumber y, b: toNumber ((x + y) `mod` 256) }
-        size rule = map Array.length (toScr (ditherCellsWith gammaSrgb floydSteinberg rule screen picture))
+        size rule = map Array.length (toScr (ditherCellsBy (paramsIn gammaSrgb floydSteinberg) rule screen picture))
       size nearestInCell `shouldEqual` Right 6912
       size (orderedInCell (bayerMap 2)) `shouldEqual` Right 6912
 

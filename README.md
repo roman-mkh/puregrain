@@ -13,8 +13,8 @@ and authentic 8-bit screens alike.
 
 Dithering for pictures: error diffusion with 13 kernels, Ostromoukhov's
 and Zhou–Fang's among them, ordered (Bayer) dithering, retro palettes,
-and the screens of the ZX Spectrum and the Commodore 64, written as the
-machines' own files. Written in PureScript, with the same results
+and the screens of the ZX Spectrum, the Commodore 64 and the MSX1,
+written as the machines' own files. Written in PureScript, with the same results
 everywhere: a library, a command-line tool and a web app.
 
 ![A scarlet macaw's head three times: the original photo, dithered to 16 colors, and to black and white; under each, a circle magnifies the eye seven times, where the single pixels show](pictures/showcase.png)
@@ -102,14 +102,15 @@ pixels.
   so the library, the command-line tool and puregrain lab give the same
   results on every JavaScript engine. See [docs/gamma.md](docs/gamma.md).
 - **Ready-made palettes:** black & white, web-safe, CGA/EGA/VGA, ANSI
-  16/256 (xterm), Commodore 64, ZX Spectrum. Every palette's values are
+  16/256 (xterm), Commodore 64, ZX Spectrum, MSX1. Every palette's values are
   checked against a cited source. See [docs/palettes.md](docs/palettes.md).
 - **Machine screens:** the real look of 8-bit machines whose cells allow
   only a few colors: the ZX Spectrum and the Commodore 64's hires mode,
-  two colors per 8×8 cell, with ordered dithering or error diffusion
-  inside the cells. Written as a PNG, or as the machine's own files: the
+two colors per 8×8 cell, and the MSX1's SCREEN 2, two per row of 8
+pixels, with ordered dithering or error diffusion inside the cells. Written as a PNG, or as the machine's own files: the
   Spectrum's screen file and a tape that loads it, a C64 program that
-  shows the picture, and an Art Studio picture. See
+  shows the picture, an Art Studio picture, and the MSX's screen file
+for `BLOAD`. See
   [docs/machine-screens/](docs/machine-screens/README.md).
 - **In memory or as a stream** (the library): dither a whole image at once, or a lazy
   stream of rows, each dithered only when it's needed, so only the rows in
@@ -253,7 +254,7 @@ workspace and are built together.
 | [docs/gamma.md](docs/gamma.md) | Gamma and linear light: the five values, which for which view, measured, and the engine check |
 | [docs/exact-arithmetic.md](docs/exact-arithmetic.md) | Why the light curves give the same bits on every JavaScript engine, and how |
 | [docs/palettes.md](docs/palettes.md) | The preset palettes: values, sources, equivalences |
-| [docs/machine-screens/](docs/machine-screens/README.md) | Machine screens: dithering with cells, which mode for which picture; one page per machine, the ZX Spectrum and the Commodore 64 |
+| [docs/machine-screens/](docs/machine-screens/README.md) | Machine screens: dithering with cells, which mode for which picture; one page per machine, the ZX Spectrum, the Commodore 64 and the MSX1 |
 | [docs/test-images.md](docs/test-images.md) | The generated test images, and what to look for in the results |
 | [docs/benchmarks-dithering.md](docs/benchmarks-dithering.md) | Current performance, per mode and kernel |
 | [docs/benchmarks-fifo.md](docs/benchmarks-fifo.md) | History: how an O(N³) slowdown was found and fixed |

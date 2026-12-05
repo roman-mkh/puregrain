@@ -17,6 +17,7 @@ node scripts/generate-images.mjs --pattern color:palette-exact --size 128 --out 
 node scripts/generate-images.mjs --pattern color:channel-ramps --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color:zx-cells --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color:c64-cells --size 320x200 --out $out >/dev/null
+node scripts/generate-images.mjs --pattern color:msx1-cells --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color --size 320x200 --out $out >/dev/null
 
@@ -105,20 +106,22 @@ for kernel in none floyd-steinberg; do
     || fail "color:palette-exact alone, --levels 6 --bayer 4 --kernel $kernel: output differs from input"
 done
 
-# 6. An image made only of valid cells of a machine's screen (each 8×8
-#    cell only the two colors of one of its cells: a ZX Spectrum
-#    attribute's ink and paper, or a C64 hires cell's two colors) fits the
+# 6. An image made only of valid cells of a machine's screen (each cell
+#    only the two colors of one of its cells: a ZX Spectrum attribute's
+#    ink and paper, a C64 hires cell's two colors, or an MSX1 SCREEN 2
+#    cell's, 8×1) fits the
 #    machine's own cells exactly, so the error is zero everywhere and it
 #    must come back unchanged: with every kernel, none included, and with
 #    ordered dithering inside the cells, pure and combined with
 #    Floyd-Steinberg (every threshold lies strictly between a cell's two
 #    colors). A kernel only passes the error on, zero here, so one kernel
 #    is enough for the combination. The CLI twin of the properties in
-#    Test.Puregrain.ZxSpectrumSpec and Test.Puregrain.C64Spec.
+#    Test.Puregrain.ZxSpectrumSpec, Test.Puregrain.C64Spec and
+#    Test.Puregrain.MsxSpec.
 modes=()
 for kernel in $kernels; do modes+=("--kernel $kernel"); done
 modes+=("--bayer 8" "--bayer 8 --kernel floyd-steinberg")
-for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200"; do
+for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
   set -- $screen
   for mode in "${modes[@]}"; do
     $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode >/dev/null
@@ -158,10 +161,10 @@ result=$(node -e '
   && pass "color composite at 256x192, --machine zx-spectrum --format scr: the .scr decodes to the PNG" \
   || fail "color composite at 256x192, --machine zx-spectrum --format scr: $result"
 
-# 8. A .scr file, a tape, a .prg or an .art holds exactly one screen
-#    (256×192, or 320×200 for the C64), so another size is rejected before dithering:
+# 8. A .scr file, a tape, a .prg, an .art or an .sc2 holds exactly one
+#    screen (256×192, or 320×200 for the C64), so another size is rejected before dithering:
 #    exit code 1, an error naming the size, and no file written.
-for target in "zx-spectrum scr 256x192" "zx-spectrum tap 256x192" "c64-hires prg 320x200" "c64-hires art 320x200"; do
+for target in "zx-spectrum scr 256x192" "zx-spectrum tap 256x192" "c64-hires prg 320x200" "c64-hires art 320x200" "msx1-screen2 sc2 256x192"; do
   set -- $target
   rm -f $out/wrong-size.$2
   code=0
@@ -353,7 +356,8 @@ gamma_default() {  # input, output extension, options
 gamma_default $out/color-256x192.png png --gray
 gamma_default $out/color-256x192.png png --levels 4 --kernel atkinson
 gamma_default $out/color-256x192.png scr --machine zx-spectrum --bayer 2
-pass "color composite at 256x192, --gamma off, 1.0 and 1: the same bytes as no --gamma (--gray; --levels 4 with atkinson; a ZX Spectrum .scr)"
+gamma_default $out/color-256x192.png sc2 --machine msx1-screen2 --kernel atkinson
+pass "color composite at 256x192, --gamma off, 1.0 and 1: the same bytes as no --gamma (--gray; --levels 4 with atkinson; a ZX Spectrum .scr; an MSX .sc2)"
 
 # 14. Checks 1, 2, 4 and 6 under each curve. The levels, the palettes'
 #     colors and the machines' colors are bytes, which come back exactly
@@ -388,7 +392,7 @@ for gamma in 1.2 1.5 1.8 srgb; do
     console.log(colored);' $out/color-512.png $out/bayer-none.png)
   [ "$colored" -eq 0 ] \
     || fail "color composite, --bayer 4 --kernel none --levels 4 --gamma $gamma: $colored neutral pixels came out colored"
-  for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200"; do
+  for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
     set -- $screen
     for mode in "--kernel floyd-steinberg" "--bayer 8"; do
       $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode --gamma $gamma >/dev/null
@@ -396,7 +400,7 @@ for gamma in 1.2 1.5 1.8 srgb; do
         || fail "color:$2 alone, --machine $1 $mode --gamma $gamma: output differs from input"
     done
   done
-  pass "--gamma $gamma: websafe216 == --levels 6; color:palette-exact unchanged; neutral pixels stay neutral; color:zx-cells and color:c64-cells unchanged"
+  pass "--gamma $gamma: websafe216 == --levels 6; color:palette-exact unchanged; neutral pixels stay neutral; color:zx-cells, color:c64-cells and color:msx1-cells unchanged"
 done
 
 # 15. With srgb, 128 has 21.6% of white's light, and pure ordered dithering
@@ -500,7 +504,7 @@ for mode in "--palette websafe216" "--levels 6"; do
       || fail "color:palette-exact alone, $mode --kernel $kernel --serpentine: output differs from input"
   done
 done
-for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200"; do
+for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
   set -- $screen
   for mode in "--kernel floyd-steinberg" "--bayer 8 --kernel floyd-steinberg"; do
     $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode --serpentine >/dev/null
@@ -508,7 +512,7 @@ for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200"; do
       || fail "color:$2 alone, --machine $1 $mode --serpentine: output differs from input"
   done
 done
-pass "--serpentine: changes the result in the gray pipeline, per channel and on a ZX Spectrum screen, and the report names it; a row alone unchanged; color:palette-exact, color:zx-cells and color:c64-cells unchanged"
+pass "--serpentine: changes the result in the gray pipeline, per channel and on a ZX Spectrum screen, and the report names it; a row alone unchanged; color:palette-exact, color:zx-cells, color:c64-cells and color:msx1-cells unchanged"
 
 # 19. --kernel ostromoukhov: weights by the pixel's tone (the library's
 #     ostromoukhov). The library checks it against its reference
@@ -589,3 +593,45 @@ for colors in "10 10 10 30 30 30" "32 32 32 96 96 96" "64 64 64 192 192 192" "80
     || fail "--kernel zhou-fang: a flat ($1, $2, $3) with --levels 4 isn't a flat ($4, $5, $6) with --levels 2, scaled"
 done
 pass "--kernel zhou-fang: always serpentine, and the report says so; not Ostromoukhov's result; rejected with --bayer; a flat v with 4 levels is a flat 3v with 2, scaled, in gray and per channel"
+
+# 21. An .sc2 (the format from the extension) is the MSX's video memory as
+#     Disk BASIC's BSAVE saves it, read here as RECOIL, the library behind
+#     many picture viewers, reads one (its DecodeSc2Sc4): the header (254,
+#     then 0, 14335 and 0, low byte first), the pattern of a pixel through
+#     the name table (each third of the screen its own 2048 bytes), its
+#     color byte at the same offset plus 8192, a 1 bit the upper half (the
+#     foreground) and a 0 bit the lower; with WebMSX's V9928 colors written
+#     out here. It must match the PNG of the same run pixel for pixel, be
+#     14,343 bytes long, hold the names 0 to 255 three times, and its 32
+#     sprites must sit above the screen (Y 209), with zeros up to the colors.
+$cli $out/color-256x192.png $out/msx1-color.png --machine msx1-screen2 --bayer 4 >/dev/null
+$cli $out/color-256x192.png $out/msx1-color.sc2 --machine msx1-screen2 --bayer 4 >/dev/null
+result=$(node -e '
+  const fs = require("fs"); const { PNG } = require("pngjs");
+  const sc2 = fs.readFileSync(process.argv[1]);
+  const png = PNG.sync.read(fs.readFileSync(process.argv[2]));
+  const problems = [];
+  if (sc2.length !== 14343) problems.push(sc2.length + " bytes, not 14343");
+  const word = (i) => sc2[i] | (sc2[i + 1] << 8);
+  if (sc2[0] !== 254 || word(1) !== 0 || word(3) !== 0x37ff || word(5) !== 0) problems.push("the header: " + [...sc2.subarray(0, 7)].join());
+  const vram = (address) => sc2[7 + address];
+  for (let i = 0; i < 768; i++) if (vram(0x1800 + i) !== i % 256) { problems.push("the name table at " + i); break; }
+  for (let i = 0; i < 128; i++) if (vram(0x1b00 + i) !== (i % 4 === 0 ? 209 : 0)) { problems.push("the sprites at " + i); break; }
+  for (let a = 0x1b80; a < 0x2000; a++) if (vram(a) !== 0) { problems.push("not zero at " + a); break; }
+  const colors = [null, 0x000000, 0x40b74a, 0x75cf7e, 0x5956d7, 0x8077ef, 0xb85f51, 0x66dbee, 0xd9665a,
+    0xfd8a7e, 0xccc360, 0xded088, 0x3ba142, 0xb667b4, 0xcccccc, 0xffffff];
+  let wrong = 0;
+  for (let y = 0; y < 192; y++) for (let x = 0; x < 256; x++) {
+    const offset = (y >> 6) * 2048 + vram(0x1800 + (y >> 3) * 32 + (x >> 3)) * 8 + (y & 7);
+    const bit = (vram(offset) >> (7 - (x & 7))) & 1;
+    const c = vram(0x2000 + offset);
+    const rgb = colors[bit ? c >> 4 : c & 15];
+    const i = (y * 256 + x) * 4;
+    if (rgb == null || png.data[i] !== rgb >> 16 || png.data[i + 1] !== ((rgb >> 8) & 255) || png.data[i + 2] !== (rgb & 255)) wrong++;
+  }
+  if (wrong > 0) problems.push(wrong + " pixels differ");
+  console.log(problems.length > 0 ? problems.join("; ") : "ok");' \
+  $out/msx1-color.sc2 $out/msx1-color.png)
+[ "$result" = ok ] \
+  && pass "color composite at 256x192, --machine msx1-screen2 to an .sc2: read as RECOIL does, the PNG's picture" \
+  || fail "color composite at 256x192, --machine msx1-screen2 to an .sc2: $result"

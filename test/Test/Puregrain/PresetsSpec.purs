@@ -18,7 +18,7 @@ import Test.Spec.QuickCheck (quickCheck)
 
 import Puregrain.Dither (ditherImage)
 import Puregrain.Palette (compilePalette, distance2, nearestColor, nearestColorFast)
-import Puregrain.Palette.Presets (ansi16, ansi256, blackWhite, c64, cga16, websafe216, zxSpectrum)
+import Puregrain.Palette.Presets (ansi16, ansi256, blackWhite, c64, cga16, msx1, websafe216, zxSpectrum)
 import Puregrain.Pixel (RGB(..))
 import Puregrain.Quantize (nearestLevel, perChannel)
 import Test.Puregrain.Arbitrary (TestKernel(..), TestRGB(..), TestSample(..))
@@ -44,6 +44,7 @@ presets :: Array (Tuple String (NonEmptyArray RGB))
 presets =
   [ Tuple "blackWhite" blackWhite, Tuple "websafe216" websafe216, Tuple "cga16" cga16
   , Tuple "ansi16" ansi16, Tuple "ansi256" ansi256, Tuple "c64" c64, Tuple "zxSpectrum" zxSpectrum
+  , Tuple "msx1" msx1
   ]
 
 spec :: Spec Unit
@@ -196,6 +197,20 @@ spec = describe "Puregrain.Palette.Presets" do
     it "follows the ZX color codes: normal 0-7 at 0xD8, then bright 1-7 at 0xFF" do
       let color v c = rgb (v * bit 2 c) (v * bit 4 c) (v * bit 1 c)
       NEA.toArray zxSpectrum `shouldEqual` (map (color 0xD8) (0 .. 7) <> map (color 0xFF) (1 .. 7))
+
+  describe "msx1 (WebMSX's V9928)" do
+    it "has 15 distinct colors, for the codes 1 to 15" do
+      NEA.length msx1 `shouldEqual` 15
+      distinctCount msx1 `shouldEqual` 15
+
+    -- The whole table is written out in MsxSpec; these are samples.
+    it "matches WebMSX's palette V9928, in color-code order" do
+      NEA.index msx1 0 `shouldEqual` Just black
+      NEA.index msx1 1 `shouldEqual` Just (rgb 0x40 0xB7 0x4A)
+      NEA.index msx1 5 `shouldEqual` Just (rgb 0xB8 0x5F 0x51)
+      NEA.index msx1 12 `shouldEqual` Just (rgb 0xB6 0x67 0xB4)
+      NEA.index msx1 13 `shouldEqual` Just (rgb 0xCC 0xCC 0xCC)
+      NEA.index msx1 14 `shouldEqual` Just white
 
   describe "every preset" do
     for_ presets \(Tuple name palette) ->

@@ -2,7 +2,8 @@
 
 Some 8-bit home computers couldn't color every pixel freely. Their screens
 are divided into **cells**, and each cell may use only a few colors: on the
-ZX Spectrum and in the Commodore 64's hires mode, two per 8×8 cell.
+ZX Spectrum and in the Commodore 64's hires mode, two per 8×8 cell, and
+on the MSX1 two per row of 8 pixels.
 puregrain dithers a picture to such a
 screen, cell by cell, so the result is a picture the machine could really
 show.
@@ -14,6 +15,7 @@ of its own:
 |---|---|---|---|---|
 | ZX Spectrum | 8×8 | 2 of 15: an ink and a paper, both normal or both bright | `--machine zx-spectrum` | [zx-spectrum.md](zx-spectrum.md) |
 | Commodore 64, hires mode | 8×8 | 2 of 16, any two: a foreground and a background | `--machine c64-hires` | [c64.md](c64.md) |
+| MSX1, SCREEN 2 | 8×1 | 2 of 15, any two: a foreground and a background | `--machine msx1-screen2` | [msx.md](msx.md) |
 
 In the library, `Puregrain.Cells` dithers with cells of any size and any
 candidate colors, and a `Puregrain.Machine.<Name>` module describes one
@@ -64,7 +66,9 @@ either rule.
 
 The threshold comes from the pixel's position in the picture, not in its
 cell, so a map of any size works. A map whose side divides the cell's
-repeats in every cell: the 2×2, 4×4 and 8×8 Bayer maps on 8×8 cells. The 16×16 map spreads its 257 tone steps over 2×2 cells.
+repeats in every cell: the 2×2, 4×4 and 8×8 Bayer maps on 8×8 cells.
+On the MSX's cells of 8×1, the map's rows run on through the cells
+below, so its patterns are whole as on the other machines. The 16×16 map spreads its 257 tone steps over 2×2 cells.
 How ordered dithering works in general: [ordered-dithering.md](../ordered-dithering.md).
 
 ## Which mode for which picture
@@ -87,8 +91,11 @@ the screens) or stripes and hatching (in 28); patterns that need the 4×4
 map show in 4 screens, and patterns of the 8×8 map in none. After
 blurring, as the eye blends at a distance, `--bayer 4` keeps the tones of
 the test images as well as `--bayer 8`, and `--bayer 2` about as well as
-Atkinson. Only the Spectrum's screens were counted: the C64's hires mode,
-with the same two colors per 8×8 cell, follows by analogy.
+Atkinson. Only the Spectrum's screens were counted: the C64's hires mode, with
+the same two colors per 8×8 cell, follows by analogy. On the MSX1, whose
+cells are a row of 8 pixels, the 2×2, 4×4 and 8×8 maps keep the tones
+equally well after blurring, so `--bayer 2` costs nothing there
+([msx.md](msx.md#which-mode)).
 
 On the Spectrum, an alternative worth trying for photos is two steps:
 `--palette zx15 --kernel atkinson` first, then `--machine zx-spectrum
@@ -107,6 +114,8 @@ Two things to know about error diffusion inside cells:
   all of it on, so it builds up to the right and downwards, until a cell
   whose colors can express it turns it into a line of extreme pixels.
   Atkinson passes on only 3/4 of each error, so such error dies out.
+  On the MSX1, whose cells of one row can use up even less of it, the
+  streaks are long and horizontal: avoid Floyd–Steinberg there.
 
 **Keep `--gamma off`,** the default, on these screens. Each cell's two
 colors decide most of how close the result comes, under any gamma: a
@@ -116,7 +125,7 @@ screen is scaled, and with `--bayer 2` under `srgb` turns
 the dark tones black. The measurements: [gamma.md](../gamma.md#machine-screens).
 
 The rest of this advice comes from the generated [test
-images](../test-images.md), on both machines, and from a portrait photo
+images](../test-images.md), on all three machines, and from a portrait photo
 at 256×192. On the C64's test image too, ordered dithering and Atkinson
 keep the tones about equally well, and Floyd–Steinberg streaks.
 
@@ -136,8 +145,7 @@ keep the tones about equally well, and Floyd–Steinberg streaks.
 
 Any size works, for a poster in a machine's style, say. If the size isn't
 a multiple of the cell size, the cells at the right and bottom edges are
-smaller. A machine's own files need the exact size of its screen, 256×192
-on the Spectrum and 320×200 on the C64. To bring a picture to that size,
+smaller. A machine's own files need the exact size of its screen, 256×192 on the Spectrum and the MSX1, 320×200 on the C64. To bring a picture to that size,
 resize it with another
 tool first, for example ImageMagick, where the `!` ignores the aspect
 ratio:
@@ -164,12 +172,13 @@ diffused = ditherCells atkinson nearestInCell Zx.screen picture
 `ditherCells` returns `{ cells, image }`: the candidate chosen for each
 cell, row by row, and the dithered picture. `ditherBands` does the same
 for a lazy stream of rows, one band at a time, so only one band is in
-memory. `ditherCellsWith` and `ditherBandsWith` take a gamma first
-(`Puregrain.Gamma`), and with `gammaOff` are the same as the plain ones.
+memory. `ditherCellsBy` and `ditherBandsBy` take their settings as a
+`DitherParams` in place of the kernel, a gamma among them
+(`defaults # withKernel atkinson # withGamma gammaSrgb`).
 
 A machine's screen mode is a `CellMode`: the cell size, the candidates,
 and each candidate's colors (`Zx.screen` for the Spectrum,
-`C64.hiresScreen` for the C64). For cells of
+`C64.hiresScreen` for the C64, `Msx.screen2` for the MSX1). For cells of
 your own, write the record; the candidates can be the palettes themselves:
 
 ```purescript
@@ -194,8 +203,7 @@ dots come in as a pixel nears it.
 ## Not supported (yet)
 
 - **Other machines,** such as the Commodore 64's multicolor mode (4 colors
-  per 4×8 cell, one of them shared by the whole screen), the MSX (8×1
-  cells) and pseudo-graphics with characters. They're in
+  per 4×8 cell, one of them shared by the whole screen), the MSX2's screens and pseudo-graphics with characters. They're in
   [TODO.md](../../TODO.md).
 - **Calmer error diffusion inside cells,** by clamping the error or by
   stopping it at cell borders: an idea in [TODO.md](../../TODO.md).

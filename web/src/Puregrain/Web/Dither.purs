@@ -21,7 +21,7 @@ import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Partial.Unsafe (unsafeCrashWith)
-import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, msx1, nearestColor, nearestLevel, noDiffusion, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
 import Puregrain.Cells (CellMode, CellQuantizer, nearestInCell, orderedInCell)
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName, MachinePaletteName(..), PaletteName(..), Settings, Target(..))
@@ -95,6 +95,7 @@ paletteOf = case _ of
   Ansi16 -> ansi16
   Ansi256 -> ansi256
   C64 -> c64
+  Msx1 -> msx1
   ZxSpectrum -> zxSpectrum
 
 -- | The ZX Spectrum's screen mode with these of its colors.

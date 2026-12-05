@@ -254,6 +254,17 @@ users is a separate task, see TODO.md.)
   every link that leaves the lab opens in a new tab, saying so (the
   user's point: the picture lives only in the page, and Help would lose
   it).
+- **v2.12, the MSX1** (2026-12-05, on the branch `msx1`, with the
+  library's MSX1 work, `git show 2d6221d:docs/msx1-spec.md`; user docs `docs/machine-screens/msx.md`): a third machine, as the
+  CLI's `--machine msx1-screen2`. "MSX1" in the target's menu, its line
+  "256 × 192, 2 colors per 8×1 cell" (the line now names each machine's
+  cells); its 15 colors as the machine's only palette, `full`, as the
+  C64's; the SC2 download ("MSX screen, for BLOAD"), byte for byte the
+  CLI's `.sc2`; "MSX1, 15 colors" among the palettes for any screen; the
+  same hint for flat cells (2×2, or 4×4), by analogy with the other
+  machines. The command line, pinned to the published CLI, runs only
+  once a release with the MSX1 is on npm, so the branch goes into
+  `master`, which publishes the lab, with that release.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under

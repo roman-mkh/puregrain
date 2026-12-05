@@ -28,15 +28,16 @@
 -- | - `ditherImageBy`, `ditherRowsBy` and `initDitheringBy` take a
 -- |   `DitherParams`: the kernel, the gamma and the scan (`raster` or
 -- |   `serpentine`), built from `defaults` with the `with…` functions;
--- | - `ditherImage`, `ditherRows` and `initDithering` take just a kernel,
--- |   and their twins `ditherImageWith`, `ditherRowsWith` and
--- |   `initDitheringWith` a `Puregrain.Gamma.Gamma` and a kernel: shorthands
--- |   for the `…By` drivers with those settings.
+-- | - `ditherImage`, `ditherRows` and `initDithering` take just a kernel:
+-- |   shorthands for the `…By` drivers with that setting alone.
 -- |
 -- | ```purescript
 -- | -- the same rows, twice
+-- | ditherImageBy (defaults # withKernel floydSteinberg) (threshold 128.0) image
+-- | ditherImage floydSteinberg (threshold 128.0) image
+-- |
+-- | -- with a gamma: a setting of the `…By` drivers
 -- | ditherImageBy (defaults # withKernel floydSteinberg # withGamma gammaSrgb) (threshold 128.0) image
--- | ditherImageWith gammaSrgb floydSteinberg (threshold 128.0) image
 -- | ```
 -- |
 -- | A gamma keeps the amount of light, by that curve, rather than the
@@ -47,14 +48,11 @@ module Puregrain.Dither
   ( module Exports
   , ditherImageBy
   , ditherImage
-  , ditherImageWith
   , ditherRowsBy
   , ditherRows
-  , ditherRowsWith
   , Dithering
   , initDitheringBy
   , initDithering
-  , initDitheringWith
   , ditherRow
   ) where
 
@@ -64,7 +62,7 @@ import Data.CatQueue (CatQueue)
 import Data.Either (Either)
 import Data.List.Lazy as LL
 import Data.Tuple (Tuple(..))
-import Puregrain.Internal.Gamma (Conversion, Gamma, conversionFor, noConversion)
+import Puregrain.Internal.Gamma (Conversion, conversionFor, noConversion)
 import Puregrain.Internal.Image (ditherImageVia, ditherRowsVia, rowsIn, rowsOut)
 import Puregrain.Internal.Params (Diffusion, DitherParams, Scan, defaults, fixedKernel, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang) as Exports
 import Puregrain.Internal.Params (CompiledParams, DitherParams, compileKernelParams, compileParams, gammaOf)
@@ -127,33 +125,6 @@ ditherImage
   -> Array (Array a)
 ditherImage kernel = ditherImageVia (Proxy :: Proxy CatQueue) noConversion (compileKernelParams kernel)
 
--- | Dithers an image in memory, with a gamma and a kernel.
--- |
--- | - `a`: the pixel type, as for `ditherImageBy` but without
--- |   `MapChannels`: any type with `Ring`, `Scalable` and `ColorChannels`.
--- | - `Gamma`: how the stored numbers turn into light: `gammaOff`, the
--- |   same as `ditherImage`, or `gamma1p2`, `gamma1p5`, `gamma1p8` or
--- |   `gammaSrgb` (linear light).
--- | - `Kernel`, `Quantize a`, `Array (Array a)`: as for `ditherImage`.
--- |
--- | Returns what `ditherImageBy (defaults # withKernel kernel # withGamma
--- | gamma)` returns.
--- |
--- | ```purescript
--- | ditherImageWith gammaSrgb floydSteinberg (threshold 128.0) image
--- | ```
-ditherImageWith
-  :: forall a
-   . Ring a
-  => Scalable a
-  => ColorChannels a
-  => Gamma
-  -> Kernel
-  -> Quantize a
-  -> Array (Array a)
-  -> Array (Array a)
-ditherImageWith gamma kernel = ditherImageVia (Proxy :: Proxy CatQueue) (conversionFor gamma) (compileKernelParams kernel)
-
 -- | Dithers a lazy stream of rows, with the settings given.
 -- |
 -- | - `a`, `DitherParams` and `Quantize a`: as for `ditherImageBy`.
@@ -193,25 +164,6 @@ ditherRows
   -> LL.List (Array a)
 ditherRows kernel = ditherRowsVia (Proxy :: Proxy CatQueue) noConversion (compileKernelParams kernel)
 
--- | Dithers a lazy stream of rows, with a gamma and a kernel.
--- |
--- | - `a` and `Gamma`: as for `ditherImageWith`.
--- | - `Kernel`, `Quantize a`, `LL.List (Array a)`: as for `ditherRows`.
--- |
--- | Returns what `ditherRowsBy (defaults # withKernel kernel # withGamma
--- | gamma)` returns.
-ditherRowsWith
-  :: forall a
-   . Ring a
-  => Scalable a
-  => ColorChannels a
-  => Gamma
-  -> Kernel
-  -> Quantize a
-  -> LL.List (Array a)
-  -> LL.List (Array a)
-ditherRowsWith gamma kernel = ditherRowsVia (Proxy :: Proxy CatQueue) (conversionFor gamma) (compileKernelParams kernel)
-
 -- | An image being dithered one row at a time, for `ditherRow`: the
 -- | settings, the quantizer, and the error waiting for the rows still to
 -- | come; `a` is the pixel type. Opaque.
@@ -246,25 +198,14 @@ initDitheringBy params = initDitheringVia (conversionFor (gammaOf params)) (comp
 initDithering :: forall a. Ring a => Scalable a => Kernel -> Quantize a -> Dithering a
 initDithering kernel = initDitheringVia noConversion (compileKernelParams kernel)
 
--- | The state before the first row, for `ditherRow`, with a gamma and a
--- | kernel.
--- |
--- | - `a` and `Gamma`: as for `ditherImageWith`.
--- | - `Kernel` and `Quantize a`: as for `initDithering`.
--- |
--- | Returns what `initDitheringBy (defaults # withKernel kernel # withGamma
--- | gamma)` returns.
-initDitheringWith :: forall a. Ring a => Scalable a => ColorChannels a => Gamma -> Kernel -> Quantize a -> Dithering a
-initDitheringWith gamma kernel = initDitheringVia (conversionFor gamma) (compileKernelParams kernel)
-
 initDitheringVia :: forall a. Conversion a -> CompiledParams a -> Quantize a -> Dithering a
 initDitheringVia conversion compiled quantize =
   Dithering { compiled, quantizer: compileQuantize conversion quantize, conversion, state: initState compiled.kernel }
 
 -- | Dithers the next row.
 -- |
--- | - `Dithering a`: the state, from `initDitheringBy`, `initDithering`,
--- |   `initDitheringWith` or the previous row.
+-- | - `Dithering a`: the state, from `initDitheringBy`, `initDithering`
+-- |   or the previous row.
 -- | - `Array a`: the row, as long as the first one.
 -- |
 -- | Returns the dithered row and the state for the next one: the same rows

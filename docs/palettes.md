@@ -20,6 +20,7 @@ In the library they're plain `NonEmptyArray RGB` values in
 | `ansi256` | `ansi256` | 256 (249 distinct) | xterm's 256 colors | xterm's [256colres.pl](https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/256colres.pl) |
 | `c64` | `c64` | 16 | Commodore 64 | [Colodore](https://www.pepto.de/projects/colorvic/), as in VICE's [colodore.vpl](https://raw.githubusercontent.com/VICE-Team/svn-mirror/main/vice/data/C64/colodore.vpl) |
 | `zxSpectrum` | `zx15` | 15 | ZX Spectrum, normal and bright | [lospec](https://lospec.com/palette-list/zx-spectrum), from the 85% rule in [Wikipedia: ZX Spectrum graphic modes](https://en.wikipedia.org/wiki/ZX_Spectrum_graphic_modes) |
+| `msx1` | `msx1` | 15 | MSX1 (the TMS9918A video chip) | WebMSX's default palette, "V9928", in its [ColorCache.js](https://github.com/ppeccin/WebMSX/blob/master/src/main/msx/video/ColorCache.js) |
 
 Old computers had analog video, and terminals let users change their
 colors, so most of these palettes have **no single official set of RGB
@@ -162,6 +163,28 @@ ink and a paper, both normal or both bright. For that look, use the CLI's
 `--machine zx-spectrum`, or in the library `Puregrain.Machine.ZxSpectrum`
 with `Puregrain.Cells` (see
 [machine-screens/zx-spectrum.md](machine-screens/zx-spectrum.md)).
+
+### `msx1`
+
+The MSX1's 15 colors, in color-code order from 1 to 15 (code 0 is
+transparent): black, medium green, light green, dark blue, light blue,
+dark red, cyan, medium red, light red, dark yellow, light yellow, dark
+green, magenta, gray, white. So a color's code is its index plus 1. The
+video chip, Texas Instruments' TMS9918A and its family (the same chip
+drives the ColecoVision, the SG-1000 and the TI-99/4A), puts out analog
+signals, not RGB, and emulators differ widely: some show the colors at
+about half their full saturation, others at full. These are WebMSX's
+default, its palette "V9928", which it credits to Fabio R. Schmidlin:
+about half the full saturation, as WebMSX and RECOIL show the colors by
+default and openMSX most machines, with neutral black, gray and white,
+so gray pictures dither among true grays. The library also has MAME's
+values, more vivid, as `Puregrain.Machine.Msx.mamePalette`.
+
+As a palette, it gives each pixel an MSX color, but **not the real MSX1
+look**: SCREEN 2 allows only 2 colors in each 8×1 cell. For that look,
+use the CLI's `--machine msx1-screen2`, or in the library
+`Puregrain.Machine.Msx` with `Puregrain.Cells` (see
+[machine-screens/msx.md](machine-screens/msx.md)).
 
 ## Why RGB distance
 

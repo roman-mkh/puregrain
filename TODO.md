@@ -217,6 +217,52 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
       looks on the test images. `docs/error-diffusion.md` and cli/README.md describe them by their sources only,
       and say so; observations would go in the page's *seen here* notes.
 
+## Before 1.0
+
+1.0 says the public API is stable: a breaking change then needs 2.0. The criteria, agreed with the user on
+2026-12-04 and 05. The road, in this order:
+
+1. remove the `…With` twins (small and breaking, one minor version);
+2. MSX1: step 0, then the machine, the lighter test of the cells API (done 2026-12-05: it fit unchanged);
+3. C64 multicolor: the cells API made general, on a branch of its own;
+4. `--fit` and `--background` in the CLI;
+5. the API review, the version rules, the status note.
+
+- **What 1.0 promises:** the library's public modules (the facade, `Dither`, `Kernel`, `Pixel`, `Quantize`,
+  `Palette`, `Palette.Presets`, `Ordered`, `Gamma`, `SelfCheck`), `Puregrain.Cells` and `Puregrain.Machine.*`
+  included, and the CLI's options, exit codes and file formats (public since 0.3.0). Not `Puregrain.Internal.*`
+  (each says so), not the lab (its own versions), not a future JavaScript API (an addition when it comes).
+- [ ] **The cells API made general before the freeze** (the user's choice over leaving `Cells` and `Machine.*`
+      experimental in 1.x): designed with the C64's multicolor mode as the real case (up to 4 colors per cell, one
+      shared by the whole screen, double-wide pixels; "More block-constrained output" below), which comes with it,
+      a new machine screen. And MSX1 (the TMS9918's Screen 2, as on the ColecoVision and SG-1000: 256 × 192, 15
+      fixed colors, 2 per cell of 8 × 1 pixels, `.sc2` files) as a second real case (the user, 2026-12-05): it
+      should fit today's API, but going deeper may show otherwise, which must show before the freeze. Step 0
+      first: the file format from two sources and checked against an emulator, and the palette's RGB values,
+      which differ between sources (the chip gives analog signals, as the C64's does). The largest item.
+- [x] **The `…With` twins removed** (the user: they're fully replaceable, so remove them before anyone starts
+      using them): `ditherImageWith`, `ditherRowsWith`, `initDitheringWith`, `ditherCellsWith`,
+      `ditherBandsWith`; each is its `…By` with `defaults # withKernel k # withGamma g`. Breaking, so a minor version
+      before 1.0, the replacement shown in the CHANGELOG. The plain `ditherImage`, `ditherRows`, `initDithering`
+      stay, the simplest entry. Only difference: `…By` needs `MapChannels a`, which `Number`, `RGB` and `RGBA`
+      have.
+- [ ] **`--fit` and `--background` in the CLI** (the user, 2026-12-05): not needed by semantic versioning (new
+      options only add), but the lab and the CLI giving the same pixels for every setting is puregrain's claim,
+      and a fitted picture or one with transparent parts breaks it (the lab's command line says it has no command
+      for them). The fit's and the flattening's rules move from the lab into the library, a public API best
+      designed before the freeze. The two items under "Command-line tool" above.
+- [ ] **A final API review:** names, the facade's contents, every public doc comment complete for Pursuit.
+- [ ] **The version rules after 1.0 in CONTRIBUTING.md:** a major version only when the API breaks; a change of
+      output (a corrected palette, fixed arithmetic, a better rule, a changed default, a bug fix) comes in a minor
+      version, named clearly in the CHANGELOG (the user's choice over "an output change needs a major version":
+      whoever needs the same pixels pins the version, `npx puregrain@1.2.0`, an exact npm version, `spago.lock`,
+      as the lab's command line does).
+- [ ] **The status:** the README's note from "0.x" to 1.0; the docs current (Pursuit, the READMEs, the examples).
+
+Not needed for 1.0, as none breaks the API and none leaves a gap between the clients: the JavaScript API, more
+machines beyond multicolor and MSX1, palettes chosen from the picture, the ST-based core, the lab's v3 and its work
+on phones (its own versions).
+
 ## Future directions (not in scope now)
 
 - [ ] **CI on the newest Node too** (discussed 2026-11-24): a second CI job on the newest Node (26), next to 22, to

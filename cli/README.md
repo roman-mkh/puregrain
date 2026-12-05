@@ -73,16 +73,16 @@ puregrain --version
 | Option | Argument | Default | What it does |
 |---|---|---|---|
 | `INPUT.png` | path | required | The image to dither: any PNG pngjs can decode (grayscale, RGB, indexed, with or without alpha). Alpha is ignored. |
-| `OUTPUT` | path | required | Where to write the result. Its extension picks the format: `.png`, `.scr`, `.tap`, `.prg` or `.art`, in any case; `--format` overrides it. An existing file is overwritten; the directory must already exist. |
+| `OUTPUT` | path | required | Where to write the result. Its extension picks the format: `.png`, `.scr`, `.tap`, `.prg`, `.art` or `.sc2`, in any case; `--format` overrides it. An existing file is overwritten; the directory must already exist. |
 | `-k`, `--kernel` | `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`, `none` | `floyd-steinberg`; `none` with `--bayer` | The error-diffusion kernel; `none` passes no error on. `zhou-fang` doesn't combine with `--bayer`. See [Kernels](#kernels). |
 | `--serpentine` | | off | Serpentine scanning: every other row runs right to left, starting with the second, with the kernel mirrored on those rows. Needs error diffusion. `ostromoukhov` and `zhou-fang` always scan so. See [Kernels](#kernels). |
 | `--threshold` | number `T` | `128` | 1-bit gray: a pixel, with the error diffused into it, becomes black below `T` and white otherwise. |
 | `--levels` | whole number `N` ≥ 2 | | `N` evenly spaced levels from 0 to 255, rounded to whole numbers (3 levels: 0, 128, 255). Gray input gets `N` grays; color input gets `N` levels per channel (up to `N`³ colors). |
-| `--palette` | `bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15` | | Each pixel becomes the nearest palette color, with all three channels chosen together. See [Palettes](#palettes). |
+| `--palette` | `bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15`, `msx1` | | Each pixel becomes the nearest palette color, with all three channels chosen together. See [Palettes](#palettes). |
 | `--bayer` | `N` = 2, 4, 8 or 16 | | Ordered dithering with the `N`×`N` Bayer map, over the `--levels` (2 without it), or inside `--machine`'s cells. Pure by default; combined with error diffusion when `--kernel` names a kernel. See [Ordered dithering](#ordered-dithering). |
-| `--machine` | `zx-spectrum`, `c64-hires` | | Dithers to a machine's screen, where each cell may use only a few colors, chosen per cell: the ZX Spectrum's, or the Commodore 64's hires screen. See [Machine screens](#machine-screens). |
-| `--machine-palette` | `full`, `normal`, `bright` | `full` | Which of the machine's colors the cells may use. On the ZX Spectrum, `normal` is without BRIGHT, `bright` is BRIGHT only, with black; `c64-hires` offers only `full`. Needs `--machine`. |
-| `--format` | `png`, `scr`, `tap`, `prg`, `art` | from `OUTPUT`'s extension | The output file's format, for an output name whose extension doesn't say it, or to override it: `--format png` writes a PNG under any name. `scr` is the ZX Spectrum's own screen file, `tap` a tape image that loads and shows it, both for `--machine zx-spectrum` on a 256×192 image; `prg` is a C64 program that shows it, and `art` an Art Studio picture, both for `--machine c64-hires` on a 320×200 image. See [Machine screens](#machine-screens). |
+| `--machine` | `zx-spectrum`, `c64-hires`, `msx1-screen2` | | Dithers to a machine's screen, where each cell may use only a few colors, chosen per cell: the ZX Spectrum's, the Commodore 64's hires screen, or the MSX1's SCREEN 2. See [Machine screens](#machine-screens). |
+| `--machine-palette` | `full`, `normal`, `bright` | `full` | Which of the machine's colors the cells may use. On the ZX Spectrum, `normal` is without BRIGHT, `bright` is BRIGHT only, with black; `c64-hires` and `msx1-screen2` offer only `full`. Needs `--machine`. |
+| `--format` | `png`, `scr`, `tap`, `prg`, `art`, `sc2` | from `OUTPUT`'s extension | The output file's format, for an output name whose extension doesn't say it, or to override it: `--format png` writes a PNG under any name. `scr` is the ZX Spectrum's own screen file, `tap` a tape image that loads and shows it, both for `--machine zx-spectrum` on a 256×192 image; `prg` is a C64 program that shows it, and `art` an Art Studio picture, both for `--machine c64-hires` on a 320×200 image; `sc2` is the MSX's screen file, which Disk BASIC's `BLOAD` shows, for `--machine msx1-screen2` on a 256×192 image. See [Machine screens](#machine-screens). |
 | `--gray` | | off | Converts a color input to gray before dithering: by luma with `--gamma off`, else to the gray that gives off as much light as the color. See [How the output is chosen](#how-the-output-is-chosen). |
 | `--gamma` | `off`, `1.2`, `1.5`, `1.8`, `srgb` | `off` | How the screen turns the stored values into light, which the dithering then keeps: the error and the ordered patterns work in that light. `off` (also `1.0` or `1`) keeps the stored values' average, as dithering traditionally does; `srgb` is linear light. It doesn't adjust the picture. See [Gamma](#gamma). |
 | `--check-engine` | | | Checks that this JavaScript engine computes the light curves exactly as the reference does, then exits: 0 if it does, 1 if not. Takes no other arguments. |
@@ -104,7 +104,8 @@ threshold by noise, and the Bayer map sets it already.
 `--kernel none`, or `--bayer` without `--kernel`, no error is passed on,
 so the rows' direction would change nothing, and it's rejected. A `.scr` or `.tap` output, or `--format scr` or `tap`,
 holds the ZX Spectrum's screen, so it needs `--machine zx-spectrum`; a
-`.prg` or `.art` holds a C64 hires screen, so it needs `--machine c64-hires`. An
+`.prg` or `.art` holds a C64 hires screen, so it needs `--machine c64-hires`;
+an `.sc2` holds an MSX1 SCREEN 2, so it needs `--machine msx1-screen2`. An
 output whose extension names no format, `out.jpg` say, is rejected
 unless `--format` says what to write.
 
@@ -123,8 +124,8 @@ unless `--format` says what to write.
 - **Output file type:** gray results are written as 8-bit grayscale PNGs,
   everything else as 8-bit RGB PNGs. Alpha is never written. As `.scr`
   or `.tap`, the output is the ZX Spectrum's screen file or a tape image
-  instead, and as `.prg` or `.art` a C64 program or an Art Studio
-  picture.
+  instead, as `.prg` or `.art` a C64 program or an Art Studio
+  picture, and as `.sc2` the MSX's screen file.
 - **Per channel versus whole pixel.** There are two ways to dither color:
   - `--levels` treats red, green and blue as three independent gray
     images (the project calls this *scalarED*).
@@ -247,6 +248,7 @@ The math, the matrices, and what to look for in the results are in
 | `ansi256` | 256 | xterm's 256 colors |
 | `c64` | 16 | Commodore 64 |
 | `zx15` | 15 | ZX Spectrum colors, normal and bright |
+| `msx1` | 15 | MSX1 (Texas Instruments' TMS9918A video chip), as WebMSX shows them by default |
 
 Where each palette's values come from, and notes on each, are in
 [docs/palettes.md](../docs/palettes.md). Three things matter when using
@@ -261,18 +263,20 @@ the CLI:
 - **`--palette zx15` gives each pixel a Spectrum color, not the real
   Spectrum look.** The machine allowed only 2 colors per 8×8 cell:
   for that, use `--machine zx-spectrum` (see [Machine screens](#machine-screens)).
-  The same holds for `--palette c64` and `--machine c64-hires`.
+  The same holds for `--palette c64` and `--machine c64-hires`, and for
+  `--palette msx1` and `--machine msx1-screen2`.
 
 ## Machine screens
 
-`--machine NAME` dithers to a machine's screen, where each 8×8 cell may
-use only two colors. Each cell gets the pair that fits its pixels best,
+`--machine NAME` dithers to a machine's screen, where each cell, 8×8
+pixels or on the MSX 8×1, may use only two colors. Each cell gets the pair that fits its pixels best,
 and its pixels are dithered with just those two colors.
 
 | `--machine` | Screen | Colors per cell | Its own files |
 |---|---|---|---|
 | `zx-spectrum` | ZX Spectrum, 256×192 | an ink and a paper, both normal or both bright | `.scr`, `.tap` |
 | `c64-hires` | Commodore 64, hires mode, 320×200 | any two of 16, a foreground and a background | `.prg`, `.art` |
+| `msx1-screen2` | MSX1, SCREEN 2, 256×192, cells of 8×1 | any two of 15, a foreground and a background | `.sc2` |
 
 How that works, what it looks like, and each machine's colors and files
 are described in [docs/machine-screens/](../docs/machine-screens/README.md).
@@ -282,8 +286,7 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
   period's artists used; `--bayer 4` suits smooth shading, and `--bayer 8`
   and `--bayer 16` are smoother still. `--kernel atkinson`, error
   diffusion, suits photos with fine detail; on the Spectrum, two steps
-  are an alternative worth trying for photos. Floyd–Steinberg, the
-  default without `--bayer`, can leave streaks. Details, and how this was
+  are an alternative worth trying for photos. Floyd–Steinberg, the default without `--bayer`, can leave streaks, long ones on the MSX1: avoid it there. Details, and how this was
   found: [which mode for which
   picture](../docs/machine-screens/README.md#which-mode-for-which-picture).
 - **Options:** any `--kernel` works; `--kernel none` gives flat cells.
@@ -292,11 +295,11 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
   `--machine-palette normal` uses normal brightness only: neighbouring
   cells never switch between normal and BRIGHT, so large light areas stay
   even, and the picture is calmer; `--machine-palette bright` uses BRIGHT
-  only, for vivid pictures. `c64-hires` offers only `full`. `--gray`
+  only, for vivid pictures. `c64-hires` and `msx1-screen2` offer only `full`. `--gray`
   converts the input to gray first.
 - **Size:** a PNG can have any size, a poster in a machine's style, say;
   the CLI then prints a note. A machine's own files need exactly its
-  screen's size, 256×192 or 320×200: for any other size the CLI stops
+  screen's size, 256×192 (the Spectrum, the MSX) or 320×200 (the C64): for any other size the CLI stops
   with an error before dithering. To bring a picture to the screen's
   size, resize it with another tool first, for example ImageMagick (the
   `!` ignores the aspect ratio): `magick photo.png -resize '256x192!'
@@ -315,12 +318,18 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
   - `.art`: an Art Studio picture, 9009 bytes, the C64's best-known hires
     picture format, which many viewers and converters open, such as those
     built on [RECOIL](https://recoil.sourceforge.net/).
+  - `.sc2`: the MSX's video memory as Disk BASIC's `BSAVE` saves it,
+    14,343 bytes, which many viewers open too. To show it on an MSX1 with
+    a disk drive, or in an emulator such as [WebMSX](https://webmsx.org/)
+    with the file on its disk, run
+    `10 COLOR 15,1,1:SCREEN 2:BLOAD "PIC.SC2",S` and `20 GOTO 20`
+    (keep the space after `BLOAD`; CTRL+STOP ends it).
 
   The CLI writes only the format you choose; for several, run it once per
-  format, as `npm run dither:zx` and `npm run dither:c64` do. The files'
+  format, as `npm run dither:zx`, `npm run dither:c64` and `npm run dither:msx1` do. The files'
   layouts, and emulators and viewers to try them in:
   [zx-spectrum.md](../docs/machine-screens/zx-spectrum.md),
-  [c64.md](../docs/machine-screens/c64.md).
+  [c64.md](../docs/machine-screens/c64.md), [msx.md](../docs/machine-screens/msx.md).
 - **Speed:** like the other color modes, it's several times slower than
   gray dithering; a large poster can take minutes. Pure ordered dithering
   is faster than error diffusion, since no error is passed on.
@@ -329,7 +338,8 @@ The library side is `Puregrain.Cells` (cells of any size, with any
 candidate colors), `Puregrain.Machine.ZxSpectrum` (the Spectrum's
 screen mode, and `toScr` and `toTap` for its files) and
 `Puregrain.Machine.C64` (the C64's hires screen mode, and `toHiresPrg`
-and `toArtStudio` for its files).
+and `toArtStudio` for its files) and `Puregrain.Machine.Msx` (the
+MSX1's SCREEN 2, and `toSc2` for its file).
 
 ## Examples
 
@@ -449,6 +459,7 @@ npm run dither-cli -- samples/color-320x200.png samples/c64-bayer2.art --machine
 | `npm run dither:color:bayer` | `color-512.png` with `--bayer 4 --kernel none --levels 4` |
 | `npm run dither:zx` | `color-256x192.png` with `--machine zx-spectrum`: `--bayer 2` as a PNG, a screen file and a tape (`.scr`, `.tap`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
 | `npm run dither:c64` | `color-320x200.png` with `--machine c64-hires`: `--bayer 2` as a PNG, a program and an Art Studio picture (`.prg`, `.art`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
+| `npm run dither:msx1` | `color-256x192.png` with `--machine msx1-screen2`: `--bayer 2` as a PNG and a screen file (`.sc2`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
 
 ## Output and timing
 
@@ -474,7 +485,7 @@ error.
 | Code | When |
 |---|---|
 | `0` | Success, `--help`, `--version`, or `--check-engine` passing. |
-| `1` | Anything else: `--check-engine` failing, invalid options, an input that can't be read or decoded, an image that isn't 256×192 for a `.scr` or `.tap` output or 320×200 for a `.prg` or `.art`, an output that can't be written, or the CLI not built yet. |
+| `1` | Anything else: `--check-engine` failing, invalid options, an input that can't be read or decoded, an image that isn't 256×192 for a `.scr`, `.tap` or `.sc2` output or 320×200 for a `.prg` or `.art`, an output that can't be written, or the CLI not built yet. |
 
 ## Limitations
 
@@ -508,7 +519,8 @@ error.
     defined once there; the parser and the help text are derived from it.
     Checks across options that optparse can't express (`--bayer` only with
     `--levels` or `--machine`, `scr` and `tap` output only with
-    `--machine zx-spectrum`, `prg` and `art` only with `--machine c64-hires`) are
+    `--machine zx-spectrum`, `prg` and `art` only with `--machine c64-hires`,
+    `sc2` only with `--machine msx1-screen2`) are
     in `resolve`, and reported like
     optparse's own errors. `resolve` also picks the default kernel, which
     depends on `--bayer`, and the format, from `--format` or else the

@@ -248,6 +248,24 @@ const C64_HIRES_CELLS = (() => {
   return list;
 })();
 
+// The MSX1's 15 colors by code, 1 to 15 (0 is transparent), written out
+// here independently of the library: WebMSX's palette "V9928", as in its
+// src/main/msx/video/ColorCache.js.
+const MSX1_COLORS = [
+  0x000000, 0x40b74a, 0x75cf7e, 0x5956d7, 0x8077ef, 0xb85f51, 0x66dbee, 0xd9665a,
+  0xfd8a7e, 0xccc360, 0xded088, 0x3ba142, 0xb667b4, 0xcccccc, 0xffffff,
+].map((n) => [n >> 16, (n >> 8) & 0xff, n & 0xff]);
+
+// The MSX1's SCREEN 2 cells: every single color and every pair of two of
+// the 15 colors, 120 in all, as for the C64.
+const MSX1_SCREEN2_CELLS = (() => {
+  const list = [];
+  for (let a = 0; a < 15; a++) {
+    for (let b = a; b < 15; b++) list.push([MSX1_COLORS[a], MSX1_COLORS[b]]);
+  }
+  return list;
+})();
+
 // Where a cell shows its first color (true) rather than its second, by the
 // pixel's position in the cell: a checkerboard, stripes, a half, sparse
 // dots.
@@ -258,12 +276,14 @@ const CELL_PATTERNS = [
   (x, y) => (x + 2 * y) % 5 === 0,
 ];
 
-// 8×8 cells, row by row, each in only the two colors of one of `cells`
-// (pairs of colors), all of them in turn, with the patterns in turn.
-function drawCells(img, rect, cells) {
+// Cells 8 wide and `height` tall (8 by default), row by row, each in only
+// the two colors of one of `cells` (pairs of colors), all of them in turn,
+// with the patterns in turn. A pattern sees the pixel's row within 8 rows,
+// so cells 1 row tall get each pattern's rows in turn too.
+function drawCells(img, rect, cells, height = 8) {
   const columns = Math.ceil(rect.w / 8);
   forEachPixel(rect, (x, y) => {
-    const cell = Math.floor((y - rect.y0) / 8) * columns + Math.floor((x - rect.x0) / 8);
+    const cell = Math.floor((y - rect.y0) / height) * columns + Math.floor((x - rect.x0) / 8);
     const [first, second] = cells[cell % cells.length];
     const firstHere = CELL_PATTERNS[cell % CELL_PATTERNS.length]((x - rect.x0) % 8, (y - rect.y0) % 8);
     setRGB(img, x, y, firstHere ? first : second);
@@ -414,6 +434,11 @@ export const TILES = [
     id: 'color:c64-cells',
     description: 'C64 hires cells, rendered alone: each 8×8 cell only the two colors of one hires cell, all 136 in turn. Must come out unchanged with --machine c64-hires.',
     draw: (img, rect) => drawCells(img, rect, C64_HIRES_CELLS),
+  },
+  {
+    id: 'color:msx1-cells',
+    description: 'MSX1 SCREEN 2 cells, rendered alone: each 8×1 cell only the two colors of one cell, all 120 in turn. Must come out unchanged with --machine msx1-screen2.',
+    draw: (img, rect) => drawCells(img, rect, MSX1_SCREEN2_CELLS, 1),
   },
 ];
 

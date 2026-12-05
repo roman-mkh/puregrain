@@ -13,6 +13,7 @@ spec = describe "Puregrain.Web.Download" do
   let
     zx = Machine ZxSpectrumScreen
     c64 = Machine C64HiresScreen
+    msx = Machine Msx1Screen2
 
   it "offers a PNG only for any screen" do
     formatsFor AnyScreen { width: 320, height: 200 } `shouldEqual` [ { format: Png, possible: true } ]
@@ -27,6 +28,10 @@ spec = describe "Puregrain.Web.Download" do
     -- The Spectrum's screen size isn't the C64's.
     formatsFor c64 { width: 256, height: 192 } `shouldEqual`
       [ { format: Png, possible: true }, { format: Prg, possible: false }, { format: Art, possible: false } ]
+    formatsFor msx { width: 256, height: 192 } `shouldEqual`
+      [ { format: Png, possible: true }, { format: Sc2, possible: true } ]
+    formatsFor msx { width: 320, height: 200 } `shouldEqual`
+      [ { format: Png, possible: true }, { format: Sc2, possible: false } ]
 
   it "names the format chosen last on the button, while it's possible" do
     buttonFormat Tap (formatsFor zx { width: 256, height: 192 }) `shouldEqual` Tap
@@ -42,7 +47,7 @@ spec = describe "Puregrain.Web.Download" do
     buttonFormat Tap (formatsFor zx { width: 256, height: 192 }) `shouldEqual` Tap
 
   it "uses the CLI's extensions, and names the format on the button in capitals" do
-    map extension [ Png, Scr, Tap, Prg, Art ] `shouldEqual` [ "png", "scr", "tap", "prg", "art" ]
-    map texts.downloadAs [ Png, Scr, Tap, Prg, Art ] `shouldEqual`
-      [ "Download PNG", "Download SCR", "Download TAP", "Download PRG", "Download ART" ]
+    map extension [ Png, Scr, Tap, Prg, Art, Sc2 ] `shouldEqual` [ "png", "scr", "tap", "prg", "art", "sc2" ]
+    map texts.downloadAs [ Png, Scr, Tap, Prg, Art, Sc2 ] `shouldEqual`
+      [ "Download PNG", "Download SCR", "Download TAP", "Download PRG", "Download ART", "Download SC2" ]
     texts.needsScreen { width: 256, height: 192 } `shouldEqual` "needs a 256 × 192 picture"

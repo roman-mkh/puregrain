@@ -59,9 +59,9 @@ from the code alone.
   Steinberg stays the general default: it passes on all the error (true
   tones), with few neighbours (of the kernels that do, only Sierra Lite,
   since 0.2.1, has fewer: 3 to its 4), and it's the classic. `--machine NAME`
-  (2026-10-11; names from `machineName`, now `zx-spectrum` and, since
-  2026-10-17, `c64-hires`; constructors `ZxSpectrumScreen` and
-  `C64HiresScreen`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
+  (2026-10-11; names from `machineName`, now `zx-spectrum`, since
+  2026-10-17 `c64-hires`, and since 2026-12-05 `msx1-screen2`; constructors `ZxSpectrumScreen`,
+  `C64HiresScreen` and `Msx1Screen2`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
   CLI name was renamed from `zx-spectrum` to `zx15` on 2026-10-11, named by
   its color count like `cga16`, so `zx-spectrum` means only the real
   look; the CLI isn't published, so nobody outside broke) is a quantizer
@@ -78,7 +78,7 @@ from the code alone.
   machine (`ZxDithered`, `C64HiresDithered`), since each holds its own
   machine's cells, which its files need; `screenImage` reads the picture.
   The output
-  format, `png`, `scr`, `tap`, `prg` or `art` (names from `formatName`), comes from the
+  format, `png`, `scr`, `tap`, `prg`, `art` or `sc2` (names from `formatName`), comes from the
   output file's extension, in any case (since 2026-10-16; the user's
   suggestion), or from `--format NAME`, which always wins: `--format png`
   writes a PNG under any name, on purpose. An extension that names no
@@ -89,15 +89,16 @@ from the code alone.
   for the format and for the tape name alike. Only the chosen file is
   written (decided 2026-10-12: one option for the format, no second file
   next to the PNG). `resolve` rejects `scr` and `tap` output without
-  `--machine zx-spectrum`, and `prg` and `art` without `--machine c64-hires`,
-  matching the machine without a wildcard, so a
+  `--machine zx-spectrum`, `prg` and `art` without `--machine c64-hires`,
+  and `sc2` without `--machine msx1-screen2` (one table, `fileOf`, names
+  each format's machine), matching the machine without a wildcard, so a
   new machine must decide its formats. `--machine-palette NAME`
   (2026-10-17, the user's design) picks which of the machine's colors
   the cells may use: `full` (the default), `normal` and `bright`, the
   Spectrum's own terms (preferred wherever there are some; `no-bright`
   was rejected for `normal`). It needs `--machine`; `machinePalettesOf`
   lists each machine's palettes, the default first (no wildcard, so a new
-  machine must list its own): `c64-hires` offers only `full`, and
+  machine must list its own): `c64-hires` and `msx1-screen2` offer only `full`, and
   `resolve` rejects the others, naming the machine's. Kept narrow on purpose: it chooses a
   set of colors and nothing else. A machine's screen modes with other
   cell sizes, or variants of its color values, would be another option
@@ -106,7 +107,7 @@ from the code alone.
   means per-pixel colors without cells. `screenSizeCheck`
   runs before dithering: for an image other than the machine's screen
   (256×192, or 320×200 for `c64-hires`), a note with a
-  PNG (any size works, e.g. a poster), an error with `scr`, `tap`, `prg` or `art` (exit
+  PNG (any size works, e.g. a poster), an error with `scr`, `tap`, `prg`, `art` or `sc2` (exit
   1, no file). `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
   `tapeFile` to its tape writer (`Zx.toTap`, 2026-10-16, `--format tap`),
   with the name from `tapeName`: the output file's name without directory
@@ -116,13 +117,14 @@ from the code alone.
   `C64.toHiresPrg`, a `.prg` with a BASIC viewer (its layout and viewer:
   `docs/machine-screens/c64.md`), and
   `artStudioFile` (2026-10-18, `--format art`) to `C64.toArtStudio`, an
-  Art Studio picture; for a ZX screen both are `Left`. `Main` writes the bytes
+  Art Studio picture; for a ZX screen both are `Left`. `sc2File`
+  (2026-12-05) maps an MSX1 screen (`Msx1Dithered`) to `Msx.toSc2`. `Main` writes the bytes
   with `node-fs`/`node-buffer`, no JS of our own.
   `--gamma NAME` (2026-11-14; "Linear light" under Key design decisions):
   `off` (the default; `1.0` and `1` are accepted too, the help shows
   "off (the default, also 1.0)"), `1.2`, `1.5`, `1.8` or `srgb`
   (`gammaChoice`); it combines with every mode. `Main` always calls the
-  library's `…With` drivers (`gammaOf`), and the report line names the
+  library's `…By` drivers (`paramsOf`), and the report line names the
   gamma only when it isn't `off`, so with `off` it reads as before.
   `--gray` and the gray pipeline use the library's `toGray` (`toNeutral`
   takes the gamma; the CLI's own `luma` is gone). `--check-engine` is a
@@ -261,7 +263,8 @@ from the code alone.
   say "puregrain lab", or "the lab" after the first mention; the developer
   material (the code, `web/spago.yaml`, CLAUDE.md files, the roadmap,
   CONTRIBUTING.md) keeps "puregrain-web" and "the web UI". The lab has
-  its own version numbers (v2.11, the command line with Copy; v2.10, a
+  its own version numbers (v2.12, the MSX1; v2.11, the command line
+  with Copy; v2.10, a
   failed run ends; v2.9, the tagline
   from the one-liner; v2.7 and v2.8 added the methods by tone, decisions
   38 and 39), apart from the library's. Its plan,
@@ -412,7 +415,7 @@ from the code alone.
   picture included, and one page per machine, `zx-spectrum.md` first,
   with the colors, attributes, file layouts and sources; mirrors
   `Puregrain.Cells` and `Puregrain.Machine.<Name>`; `c64.md` since
-  2026-10-18),
+  2026-10-18, `msx.md` since 2026-12-05),
   `weights-by-tone/` (2026-11-28/29: the methods by tone, a page per
   method, `ostromoukhov.md` and `zhou-fang.md`, with their tables, the
   values chosen between paper and code, sources, measurements, *seen
@@ -483,8 +486,9 @@ from the code alone.
     `ostromoukhov`, `zhouFang`), `withGamma`, `withScan` (`Scan`: `raster`,
     `serpentine`); `ditherImageBy`, `ditherRowsBy` and the
     stepper `Dithering`/`initDitheringBy`/`ditherRow`; the shorthands
-    `ditherImage`, `ditherRows`, `initDithering`, each with a twin
-    taking a gamma, `…With`), `.Kernel`, `.Pixel`, `.Quantize`,
+    `ditherImage`, `ditherRows`, `initDithering`, which take a kernel
+    alone; their `…With` twins, which took a gamma too, were removed
+    before 1.0, 2026-12-04), `.Kernel`, `.Pixel`, `.Quantize`,
     `.Palette`, `.Palette.Presets`, `.Ordered`, `.Gamma`, `.SelfCheck`.
   - `Puregrain` — a facade, re-exports only: what a typical application
     needs plus the types for signatures; building blocks for
@@ -818,6 +822,52 @@ from the code alone.
   online version and in ty64 (ty64 defaults to Colodore, VICE to Pepto
   2001), the `.art` in RECOIL's web viewer (RECOIL's own C64 palette is
   Pepto 2001). User docs: `docs/machine-screens/c64.md`.
+- `Puregrain.Machine.Msx` (2026-12-04/05, branch `msx1`; step 2 of the
+  road to 1.0) — the MSX1's SCREEN 2 (TMS9918A Graphics II), imported
+  `as Msx`: 256 × 192 in cells of 8 × 1, any two of 15 colors. It fit
+  `Puregrain.Cells` unchanged, the lighter of the two real cases before
+  the cells API is frozen. The spec, with every source and the
+  candidates' colors: `git show 2d6221d:docs/msx1-spec.md`.
+  - **Names** (the user): the CLI's `msx1-screen2`, `--format sc2`, the
+    preset `msx1`; `screen2`, `screen2Cells`, `screen2Palette`,
+    `Screen2Cell` (opaque, `foreground`/`background` as codes 1–15; 0 is
+    transparent, unused), after MSX BASIC's mode numbers, which leave room
+    for MSX2 modes. `toSc2` after the file, as `toScr`.
+  - **The colors** (D1, the user, 2026-12-05): no official RGB, the chip
+    is analog; emulators split into about half saturation (WebMSX,
+    RECOIL, openMSX for most machines) and full (openMSX's Japanese
+    TMS9918A machines), MAME between. Default WebMSX's "V9928" (neutral
+    black, gray, white; what WebMSX shows), chosen by eye on the sample
+    picture over MAME (vivid) and openMSX at 100% (dirty greens).
+    `mamePalette` public in the module, with `screen2With` (any 15
+    colors, `Left` otherwise); only `msx1` joins the facade: every
+    machine-specific value is public in its machine module, none
+    re-exported. The CLI and the lab offer only the default.
+  - **The cells carry their colors** (the user, over a mode as
+    `toSc2`'s argument): `Screen2Cell` holds its codes and its two RGB
+    colors, so `toSc2` takes only the dithered result, a mode from
+    `screen2With` works, and another mode's colors can't be passed. Cells
+    with the same codes from different palettes aren't equal. The 120
+    cells: 15 single colors, 105 pairs, the darker by luma the
+    foreground (equal luma: the lower code); order as the C64's.
+  - **`.sc2`:** `BSAVE`'s header `FE 0000 37FF 0000`, then VRAM to
+    `37FF` (end inclusive), 14,343 bytes; names 0–255 three times; each
+    sprite 209, 0, 0, 0 (`CLRSPR`'s height; not 208, which hides every
+    later sprite, nor zeros, 32 sprites on the top rows); `1B80`–`1FFF`
+    zeros (RECOIL reads an MSX2 palette there). Checked by the user in
+    WebMSX (MSX1E): a test file, every part as expected, and the macaw;
+    loaded by `10 COLOR 15,1,1:SCREEN 2:BLOAD "PIC.SC2",S` / `20 GOTO
+    20`, the space after `BLOAD` needed, from a disk only (`,S` doesn't
+    reach VRAM from a tape). A self-showing file (a disk image with an
+    `AUTOEXEC.BAS`) and the border: later, if at all. `MsxSpec` and
+    check 21 read `.sc2` as RECOIL does.
+  - **The modes, measured** (2026-12-05, blurred ΔE, the composite and
+    the macaw at 256 × 192): Bayer 2, 4 and 8 alike (within 0.5; on the
+    ZX Bayer 2 is worse, 13.9 against 11.9), Atkinson alike;
+    Floyd–Steinberg streaks badly (31.7 against 25.8), long horizontal
+    streaks. So the same recommendation, `--bayer 2` costing nothing,
+    and Floyd–Steinberg to avoid. User docs: `docs/machine-screens/msx.md`.
+
 - `Puregrain.Gamma` (2026-11-14) — `Gamma` (opaque; defined in
   `Puregrain.Internal.Gamma`, with `Conversion`, `conversionFor`,
   `noConversion` and each curve's lazy table), the presets `gammaOff`,
@@ -841,8 +891,8 @@ from the code alone.
   core, polymorphic over `Fifo f` and `Ring a, Scalable a`. Public image
   type (decided 2026-10-06): `Puregrain.Dither.ditherImage` takes and
   returns `Array (Array a)` (in memory, strict) and `ditherRows` a lazy
-  `List (Array a)` (streaming): `ditherImageWith`/`ditherRowsWith (Proxy
-  CatQueue)`, two thin drivers (a strict `mapAccumL`, a lazy unfold) over
+  `List (Array a)` (streaming): the internal `ditherImageVia`/`ditherRowsVia`,
+  two thin drivers (a strict `mapAccumL`, a lazy unfold) over
   one `stepRow`, pinned equal by a property in `DitherSpec`. No type
   aliases for rows or images (no safety, hides laziness, `Row` clashes).
   The stepper (decided 2026-10-07): `initDithering kernel quantize`
@@ -864,7 +914,7 @@ from the code alone.
   `ditherBands`) turn it into a runtime error with `orStop`, which lives
   next to `stepRow` in `Internal.Row` as the other half of its contract
   (moved from `Internal.Image` 2026-10-11), since their result types have
-  no error channel. `ditherRowsWith`
+  no error channel. `ditherRowsVia`
   does all its work inside `defer`, so each row is read and dithered
   only when its cell is forced (until 2026-10-04 a strict `let` outside
   the `defer` dithered each row one cell early); `DitherSpec` pins it
@@ -964,13 +1014,14 @@ from the code alone.
     check at run time. One `DitherParams` serves all five drivers.
   - One driver per shape, `…By` (the user's choice over `…Using`):
     `ditherImageBy`, `ditherRowsBy`, `initDitheringBy`,
-    `ditherCellsBy`, `ditherBandsBy`. The old drivers and the `…With`
-    twins stay as shorthands (compatible); the plain ones need no
-    `ColorChannels`, so they call the internal drivers with
-    `noConversion`, the rest the `…By` drivers (`conversionFor gammaOff`
-    is `noConversion`). Deprecating the twins: a later question. The CLI
+    `ditherCellsBy`, `ditherBandsBy`. The old drivers stay as shorthands
+    (compatible); they need no `ColorChannels`, so they call the internal
+    drivers with `noConversion` (`conversionFor gammaOff` is
+    `noConversion`). The `…With` twins stayed too, until their removal
+    before 1.0 (2026-12-04, the user: fully replaceable by `…By`, so gone
+    before anyone starts using them; breaking, in 0.5.0). The CLI
     and the lab build their params in one pure `paramsOf` each
-    (`Pipeline`, `Web.Dither`), tested against the `…With` drivers; 23
+    (`Pipeline`, `Web.Dither`), tested against the `…With` drivers then; 23
     CLI configurations came out byte-identical to `master`.
 - **Serpentine scanning, `withScan serpentine`** (2026-11-22/23, branch
   `serpentine`, phase 1: the library; released in 0.3.1). The rows alternate, row 0 left to
@@ -1172,9 +1223,10 @@ from the code alone.
     0.067), and `imap` would decide on stored values, wrong for pure
     Bayer (50.0% against 21.9%).
   - **1, the API:** the plain drivers convert nothing and keep their
-    types; the twins take the `Gamma` first (`ditherImageWith`,
+    types; the twins took the `Gamma` first (`ditherImageWith`,
     `ditherRowsWith`, `initDitheringWith`, `ditherCellsWith`,
-    `ditherBandsWith`; `ditherRow` needs none, the state holds it), and
+    `ditherBandsWith`; removed before 1.0, since `withGamma` on the `…By`
+    drivers does the same; `ditherRow` needs none, the state holds it), and
     the internal drivers became `ditherImageVia`/`ditherRowsVia`.
     `Quantize` gets a `Conversion` (both directions and the curve) from
     the driver once per run, through `quantizerFor`: passed per pixel,
@@ -1183,7 +1235,7 @@ from the code alone.
     `quantize`/`quantizeWith` keep stored values in and out, at two
     conversions per pixel; `runQuantizeWith` runs one for a stored
     value. No tag on `Quantize` for a quantizer that ignores its curve
-    (a mismatch could only crash: no error channel). Only the twins need
+    (a mismatch could only crash: no error channel). Only the drivers taking a gamma need
     `ColorChannels`, a class of its own, since `MapChannels` maps alpha.
     No constructor for other curves (start closed: the self-check
     couldn't vouch for them; one would check its two functions as
@@ -1243,7 +1295,7 @@ from the code alone.
     engine) in `Puregrain.SelfCheck`, a module of its own since OKLab's
     arithmetic would join its report; not `Puregrain.Engine…`, the
     project's word for its dithering core. The facade has `Gamma`, the
-    presets, the twins and `toGray`; `toLight`, `quantizeInLight` and
+    presets and `toGray`; `toLight`, `quantizeInLight` and
     the self-check stay in their modules.
   - **Cost:** `srgb` about ×1.34 at 1024² in the median, the palette ×1.4
     to ×2.0 (`docs/benchmarks-dithering.md`, 2026-11-15). **Later, on
@@ -1344,7 +1396,9 @@ Spectrum's screen) for `npm run dither:zx`: Bayer 2 inside the cells as
 a PNG, a `.scr` and a `.tap`, and Bayer 4 and Atkinson as PNGs, to
 compare. Likewise at 320×200 (the C64's hires screen) for
 `npm run dither:c64`: Bayer 2 as a PNG, a `.prg` and an `.art`, and
-Bayer 4 and Atkinson as PNGs. The recommendation since 2026-11-03 (the
+Bayer 4 and Atkinson as PNGs; at 256×192 for `npm run dither:msx1`:
+Bayer 2 as a PNG and an `.sc2`, Bayer 4 and Atkinson as PNGs. The
+recommendation since 2026-11-03 (the
 user found 2×2 more authentic): Bayer 2 for the look of the time, Bayer
 4 for smooth tones, Atkinson for photos with fine detail; 8 and 16 stay.
 Measured: in 300 real ZX loading screens (ZXDB's 150 most voted games of

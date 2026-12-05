@@ -16,10 +16,9 @@
 -- |   `serpentine`, the rows alternating), and `withDiffusion` for a
 -- |   `Diffusion`: `fixedKernel` with a kernel, or `ostromoukhov` and
 -- |   `zhouFang`, whose weights depend on the pixel's tone;
--- | - `ditherImageWith`, `ditherRowsWith` and `initDitheringWith`, the
--- |   same with a gamma curve, `gammaOff`, `gamma1p2`, `gamma1p5`,
--- |   `gamma1p8` or `gammaSrgb`, which says how the stored numbers turn
--- |   into light; and `toGray`, a color's gray by that curve;
+-- | - the gamma curves for `withGamma`, `gammaOff`, `gamma1p2`,
+-- |   `gamma1p5`, `gamma1p8` or `gammaSrgb`, which say how the stored
+-- |   numbers turn into light; and `toGray`, a color's gray by that curve;
 -- | - the pixel types `RGB` and `RGBA`, and the types for signatures.
 -- |
 -- | Import it qualified, as names like `threshold` or `c64` are short:
@@ -34,8 +33,9 @@
 -- | maps, custom quantizers) are in the modules they come from:
 -- | `Puregrain.Palette`, `Puregrain.Ordered`, `Puregrain.Quantize`,
 -- | `Puregrain.Pixel`, `Puregrain.Kernel` and `Puregrain.Gamma`. Dithering with cells, as on
--- | the screens of 8-bit machines, is in `Puregrain.Cells` and
--- | `Puregrain.Machine.ZxSpectrum`, outside this module.
+-- | the screens of 8-bit machines, is in `Puregrain.Cells` and the
+-- | machine modules (`Puregrain.Machine.ZxSpectrum`, `Puregrain.Machine.C64`,
+-- | `Puregrain.Machine.Msx`), outside this module.
 module Puregrain
   ( module Puregrain.Dither
   , module Puregrain.Gamma
@@ -47,11 +47,11 @@ module Puregrain
   , module Puregrain.Quantize
   ) where
 
-import Puregrain.Dither (Diffusion, DitherParams, Dithering, Scan, defaults, ditherImage, ditherImageBy, ditherImageWith, ditherRow, ditherRows, ditherRowsBy, ditherRowsWith, fixedKernel, initDithering, initDitheringBy, initDitheringWith, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
+import Puregrain.Dither (Diffusion, DitherParams, Dithering, Scan, defaults, ditherImage, ditherImageBy, ditherRow, ditherRows, ditherRowsBy, fixedKernel, initDithering, initDitheringBy, ostromoukhov, raster, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
 import Puregrain.Gamma (Gamma, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, toGray)
 import Puregrain.Kernel (Kernel, Offset, atkinson, burkes, fan, floydSteinberg, jarvisJudiceNinke, noDiffusion, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki)
 import Puregrain.Ordered (ThresholdMap, bayer, ordered)
 import Puregrain.Palette (nearestColor)
-import Puregrain.Palette.Presets (ansi16, ansi256, blackWhite, c64, cga16, websafe216, zxSpectrum)
+import Puregrain.Palette.Presets (ansi16, ansi256, blackWhite, c64, cga16, msx1, websafe216, zxSpectrum)
 import Puregrain.Pixel (class ColorChannels, class MapChannels, class Scalable, Gray, RGB(..), RGBA(..))
 import Puregrain.Quantize (Context, Quantize, evenRamp, nearestLevel, perChannel, quantize, quantizeWith, runQuantize, threshold)

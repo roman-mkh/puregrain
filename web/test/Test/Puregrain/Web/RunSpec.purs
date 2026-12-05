@@ -17,6 +17,7 @@ import Effect.Ref as Ref
 import Puregrain (Diffusion, DitherParams, RGB(..), atkinson, burkes, defaults, ditherImageBy, fan, fixedKernel, floydSteinberg, jarvisJudiceNinke, noDiffusion, ostromoukhov, zhouFang, raster, serpentine, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, toGray, withDiffusion, withGamma, withScan)
 import Puregrain.Cells (ditherCellsBy)
 import Puregrain.Machine.C64 as C64
+import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Web.Dither (Pipeline(..), gammaOf, isNeutral, pipelineFor, toNeutral, zxModeOf)
 import Puregrain.Web.Pixels (byteArray, newPixels, readRow, writeRgbRow)
@@ -111,6 +112,11 @@ cliScreen settings p = do
           d = ditherCellsBy params s.rule C64.hiresScreen rows
         in
           { image: d.image, files: [ { format: "prg", bytes: C64.toHiresPrg d }, { format: "art", bytes: C64.toArtStudio d } ] }
+      Msx1Screen2 ->
+        let
+          d = ditherCellsBy params s.rule Msx.screen2 rows
+        in
+          { image: d.image, files: [ { format: "sc2", bytes: Msx.toSc2 d } ] }
     _ -> { image: [], files: [] }
 
 colorful :: Effect Picture
@@ -190,6 +196,9 @@ zx = chooseTarget (Machine ZxSpectrumScreen) initial
 c64 :: Settings
 c64 = chooseTarget (Machine C64HiresScreen) initial
 
+msx :: Settings
+msx = chooseTarget (Machine Msx1Screen2) initial
+
 machineSettingsToCompare :: Array Settings
 machineSettingsToCompare =
   [ chooseBayer (Just 8) zx
@@ -198,10 +207,13 @@ machineSettingsToCompare =
   , zx
   , chooseBayer (Just 8) c64
   , chooseKernel Atkinson (chooseBayer (Just 4) c64)
+  , chooseBayer (Just 4) msx
+  , chooseKernel Atkinson msx
   -- under curves
   , chooseGamma GammaSrgb (chooseBayer (Just 4) zx)
   , chooseGamma Gamma1p5 (chooseGray true (chooseKernel FloydSteinberg (chooseColors (MachineColors NormalPalette) zx)))
   , chooseGamma Gamma1p8 (chooseKernel Atkinson c64)
+  , chooseGamma GammaSrgb (chooseKernel FloydSteinberg (chooseBayer (Just 2) msx))
   ]
     <> serpentineMachineSettings
     <> ostromoukhovMachineSettings
@@ -213,6 +225,7 @@ serpentineMachineSettings :: Array Settings
 serpentineMachineSettings =
   [ chooseSerpentine true (chooseKernel FloydSteinberg zx)
   , chooseSerpentine true (chooseKernel Atkinson (chooseBayer (Just 4) c64))
+  , chooseSerpentine true (chooseKernel FloydSteinberg msx)
   , chooseGamma Gamma1p5 (chooseSerpentine true (chooseKernel FloydSteinberg (chooseColors (MachineColors BrightPalette) zx)))
   ]
 
@@ -222,6 +235,7 @@ ostromoukhovMachineSettings :: Array Settings
 ostromoukhovMachineSettings =
   [ chooseKernel Ostromoukhov zx
   , chooseKernel Ostromoukhov (chooseBayer (Just 4) c64)
+  , chooseKernel Ostromoukhov msx
   , chooseGamma GammaSrgb (chooseKernel Ostromoukhov (chooseColors (MachineColors NormalPalette) zx))
   ]
 
@@ -231,6 +245,7 @@ zhouFangMachineSettings :: Array Settings
 zhouFangMachineSettings =
   [ chooseKernel ZhouFang zx
   , chooseKernel ZhouFang c64
+  , chooseKernel ZhouFang msx
   , chooseGamma GammaSrgb (chooseKernel ZhouFang (chooseColors (MachineColors NormalPalette) zx))
   ]
 
@@ -312,6 +327,11 @@ spec = describe "Puregrain.Web.Run" do
     seen <- liftEffect (Ref.read reports)
     -- bands of 8, 8 and the last 5 rows
     seen `shouldEqual` [ { done: 8, total: 21 }, { done: 16, total: 21 }, { done: 21, total: 21 } ]
+    -- the MSX1's cells are a row tall: a band per row
+    msxReports <- liftEffect (Ref.new [])
+    _ <- liftEffect (ditherPicture (jobOf (chooseBayer (Just 4) msx) p) \r -> Ref.modify_ (_ <> [ r ]) msxReports)
+    msxSeen <- liftEffect (Ref.read msxReports)
+    msxSeen `shouldEqual` map (\done -> { done, total: 21 }) (1 .. 21)
 
   it "has nothing to dither for the original" do
     p <- liftEffect grayish

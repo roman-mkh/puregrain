@@ -5,7 +5,7 @@ import Prelude
 import Data.Array as Array
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerAllowed, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, kernelMenu, machinePalettesOf, scansSerpentine, serpentineAllowed, serpentineFixed, toMessage)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerAllowed, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, paletteId, kernelMenu, machinePalettesOf, scansSerpentine, serpentineAllowed, serpentineFixed, toMessage)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -199,6 +199,11 @@ spec = describe "Puregrain.Web.Settings" do
       map kernelId kernelMenu.weightsByTone `shouldEqual` [ "ostromoukhov", "zhou-fang" ]
       Array.sort (map kernelId (kernelMenu.main <> kernelMenu.likeFloydSteinberg <> kernelMenu.likeJarvisJudiceNinke <> kernelMenu.weightsByTone))
         `shouldEqual` Array.sort (map kernelId allKernels)
+
+    it "names the palettes, the machines and their palettes as the CLI does" do
+      map paletteId allPalettes `shouldEqual` [ "bw", "websafe216", "cga16", "ansi16", "ansi256", "c64", "zx15", "msx1" ]
+      map machineId allMachines `shouldEqual` [ "zx-spectrum", "c64-hires", "msx1-screen2" ]
+      map (map machinePaletteId <<< machinePalettesOf) allMachines `shouldEqual` [ [ "full", "normal", "bright" ], [ "full" ], [ "full" ] ]
 
     it "names the gammas as the CLI's --gamma does, off first" do
       map gammaId allGammas `shouldEqual` [ "off", "1.2", "1.5", "1.8", "srgb" ]

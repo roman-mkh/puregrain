@@ -22,6 +22,7 @@ import Effect.Ref as Ref
 import Puregrain (class Scalable, Dithering, RGB, ditherRow, initDitheringBy, toGray)
 import Puregrain.Cells (CellMode, ditherBandsBy)
 import Puregrain.Machine.C64 as C64
+import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Web.Dither (Pipeline(..), gammaOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
 import Puregrain.Web.Message (FileBytes, Job)
@@ -74,6 +75,9 @@ ditherPicture job progress = do
             C64HiresScreen -> do
               dithered <- bands C64.hiresScreen
               filesOf atSize [ { format: "prg", bytes: C64.toHiresPrg dithered }, { format: "art", bytes: C64.toArtStudio dithered } ]
+            Msx1Screen2 -> do
+              dithered <- bands Msx.screen2
+              filesOf atSize [ { format: "sc2", bytes: Msx.toSc2 dithered } ]
           pure ({ pixels: out, files: _ } <$> files)
   where
   plain out = case _ of

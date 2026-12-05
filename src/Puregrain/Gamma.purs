@@ -110,7 +110,7 @@ fromLight gamma = mapColorChannels (fromLightValue gamma)
 -- | toGray gammaOff (RGB { r: 0.0, g: 0.0, b: 255.0 })    -- 29.07
 -- | toGray gammaSrgb (RGB { r: 0.0, g: 0.0, b: 255.0 })   -- 75.96…
 -- |
--- | ditherImageWith gammaSrgb floydSteinberg (threshold 128.0)
+-- | ditherImageBy (defaults # withKernel floydSteinberg # withGamma gammaSrgb) (threshold 128.0)
 -- |   (map (map (toGray gammaSrgb)) image)
 -- | ```
 -- The neutral case first: the weights add up to 1, but in floating point

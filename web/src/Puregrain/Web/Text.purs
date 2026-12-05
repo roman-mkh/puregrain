@@ -207,7 +207,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.11" ] else [ "puregrain lab v2.11,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.12" ] else [ "puregrain lab v2.12,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -232,7 +232,7 @@ texts =
         let
           s = screenSizeOf m
         in
-          show s.width <> " × " <> show s.height <> ", 2 colors per 8×8 cell"
+          show s.width <> " × " <> show s.height <> ", 2 colors per " <> cellOf m <> " cell"
   , palettesGroup: "Palettes"
   -- The kernel menu's groups, by the original each kernel derives from.
   , kernelsLikeFloydSteinberg: "Like Floyd-Steinberg"
@@ -252,7 +252,7 @@ texts =
   , dropOr: "or"
   , formats: "PNG, JPEG, GIF, WebP or BMP."
   , trySample: { before: "Or ", link: "try the sample picture", after: "." }
-  , description: "Choose a target, colors and a method in the settings: the result shows beside the original, to compare, and saves as a PNG, or as a ZX Spectrum's or a C64's own files."
+  , description: "Choose a target, colors and a method in the settings: the result shows beside the original, to compare, and saves as a PNG, or as a ZX Spectrum's, a C64's or an MSX's own files."
   , promises: "Everything runs in your browser: your pictures are never uploaded. No ads, no registration, no tracking, and it's free."
   , loading: \name -> "Loading " <> name <> "…"
   -- Why a picture couldn't be loaded; `kept` when one is shown, which stays.
@@ -289,8 +289,10 @@ texts =
       Ansi256 -> "xterm, 256 colors"
       C64 -> "Commodore 64, 16 colors"
       ZxSpectrum -> "ZX Spectrum, 15 colors"
+      Msx1 -> "MSX1, 15 colors"
   , machinePalette: \machine palette -> case machine, palette of
       C64HiresScreen, _ -> "16 colors"
+      Msx1Screen2, _ -> "15 colors"
       ZxSpectrumScreen, FullPalette -> "15 colors, normal and bright"
       ZxSpectrumScreen, NormalPalette -> "8 colors, normal only"
       ZxSpectrumScreen, BrightPalette -> "8 colors, bright only"
@@ -394,12 +396,14 @@ texts =
       Tap -> "TAP"
       Prg -> "PRG"
       Art -> "ART"
+      Sc2 -> "SC2"
   , formatName: case _ of
       Png -> "Picture"
       Scr -> "ZX Spectrum screen"
       Tap -> "ZX Spectrum tape, loads by itself"
       Prg -> "C64 program with a viewer"
       Art -> "Art Studio picture"
+      Sc2 -> "MSX screen, for BLOAD"
   , needsScreen: \screen -> "needs a " <> size screen <> " picture"
   , moreFormats: "More formats"
   , saveFailed: "The browser couldn't make the PNG."
@@ -414,6 +418,7 @@ texts =
       Tap -> "TAP"
       Prg -> "PRG"
       Art -> "ART"
+      Sc2 -> "SC2"
   , tapeNote: "The tape is written under the picture's name, as the page names it: the command-line tool names a tape after its file."
   , copyCommand: "Copy the command"
   , copied: "Copied"
@@ -436,3 +441,9 @@ texts =
   machineName = case _ of
     ZxSpectrumScreen -> "ZX Spectrum"
     C64HiresScreen -> "Commodore 64"
+    Msx1Screen2 -> "MSX1"
+  -- A cell's size, in the target's line: the MSX1's are a pixel tall.
+  cellOf = case _ of
+    ZxSpectrumScreen -> "8×8"
+    C64HiresScreen -> "8×8"
+    Msx1Screen2 -> "8×1"

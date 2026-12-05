@@ -16,11 +16,11 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
-import Puregrain.Dither (Dithering, defaults, ditherImage, ditherImageBy, ditherImageWith, ditherRow, ditherRowsWith, initDitheringWith, serpentine, withGamma, withKernel, withScan)
-import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
+import Puregrain.Dither (DitherParams, Dithering, defaults, ditherImage, ditherImageBy, ditherRow, ditherRowsBy, initDitheringBy, serpentine, withGamma, withKernel, withScan)
+import Puregrain.Gamma (Gamma, fromLight, gammaOff, gammaSrgb, toLight)
 import Puregrain.Internal.Gamma (conversionFor)
 import Puregrain.Internal.Quantize (compileQuantize)
-import Puregrain.Kernel (floydSteinberg, noDiffusion)
+import Puregrain.Kernel (Kernel, floydSteinberg, noDiffusion)
 import Puregrain.Ordered (ordered)
 import Puregrain.Palette (nearestColor)
 import Puregrain.Palette.Presets (websafe216)
@@ -64,22 +64,26 @@ stepAll start rows = (Array.foldl next { dithering: start, out: [] } rows).out
     Right r -> { dithering: r.next, out: Array.snoc acc.out r.row }
     Left _ -> acc
 
+-- | A gamma and a kernel, the two settings these specs vary.
+paramsIn :: Gamma -> Kernel -> DitherParams
+paramsIn gamma kernel = defaults # withKernel kernel # withGamma gamma
+
 spec :: Spec Unit
-spec = describe "Dithering in light (ditherImageWith and the presets)" do
+spec = describe "Dithering in light (ditherImageBy (paramsIn and the) presets)" do
 
   it "with gammaOff, gives the plain drivers' rows" do
     quickCheck do
       kernel <- genKernel
       image <- genImage
       q <- genGrayQuantizer
-      pure (ditherImageWith gammaOff kernel q image === ditherImage kernel q image)
+      pure (ditherImageBy (paramsIn gammaOff kernel) q image === ditherImage kernel q image)
     quickCheck do
       kernel <- genKernel
       image <- genRGBImage
       palette <- genPalette
       levels <- genLevels
       q <- elements (NEA.cons' (nearestColor palette) [ perChannel (nearestLevel levels) ])
-      pure (ditherImageWith gammaOff kernel q image === ditherImage kernel q image)
+      pure (ditherImageBy (paramsIn gammaOff kernel) q image === ditherImage kernel q image)
 
   for_ curves \c -> describe c.name do
 
@@ -91,7 +95,7 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         let
           inLight = map (map (toLight c.gamma)) image
           expected = map (map (fromLight c.gamma)) (referenceDitherResolved kernel (compileQuantize (conversionFor c.gamma) q).quantize inLight)
-        pure (ditherImageWith c.gamma kernel q image === expected)
+        pure (ditherImageBy (paramsIn c.gamma kernel) q image === expected)
 
     it "scans serpentine as the independent reference does, on rows taken to light and back" do
       quickCheck do
@@ -110,9 +114,9 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         image <- genImage
         q <- genGrayQuantizer
         let
-          whole = ditherImageWith c.gamma kernel q image
-          streamed = LL.toUnfoldable (ditherRowsWith c.gamma kernel q (LL.fromFoldable image))
-          stepped = stepAll (initDitheringWith c.gamma kernel q) image
+          whole = ditherImageBy (paramsIn c.gamma kernel) q image
+          streamed = LL.toUnfoldable (ditherRowsBy (paramsIn c.gamma kernel) q (LL.fromFoldable image))
+          stepped = stepAll (initDitheringBy (paramsIn c.gamma kernel) q) image
         pure ((streamed == whole && stepped == whole) <?> "the stream or the stepper differs")
 
     it "brings back a picture made only of its levels or colors, with any kernel" do
@@ -122,20 +126,20 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         image <- genImageOf (elements levels)
         side <- elements (NEA.cons' 1 [ 2, 4, 8 ])
         q <- elements (NEA.cons' (nearestLevel levels) [ ordered (bayerMap side) levels ])
-        pure (ditherImageWith c.gamma kernel q image === image)
+        pure (ditherImageBy (paramsIn c.gamma kernel) q image === image)
       quickCheck do
         kernel <- genKernel
         palette <- genBytePalette
         image <- genImageOf (elements palette)
-        pure (ditherImageWith c.gamma kernel (nearestColor palette) image === image)
+        pure (ditherImageBy (paramsIn c.gamma kernel) (nearestColor palette) image === image)
 
     it "gives websafe216's results with perChannel (nearestLevel (evenRamp 6))" do
       quickCheck do
         kernel <- genKernel
         image <- genRGBImage
         pure
-          ( ditherImageWith c.gamma kernel (nearestColor websafe216) image
-              === ditherImageWith c.gamma kernel (perChannel (nearestLevel (evenRamp 6))) image
+          ( ditherImageBy (paramsIn c.gamma kernel) (nearestColor websafe216) image
+              === ditherImageBy (paramsIn c.gamma kernel) (perChannel (nearestLevel (evenRamp 6))) image
           )
 
     it "without diffusion, gives ditherImage's picture for threshold, nearestLevel and palettes" do
@@ -144,18 +148,18 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         levels <- genByteLevels
         t <- genByte
         q <- elements (NEA.cons' (threshold t) [ nearestLevel levels ])
-        pure (ditherImageWith c.gamma noDiffusion q image === ditherImage noDiffusion q image)
+        pure (ditherImageBy (paramsIn c.gamma noDiffusion) q image === ditherImage noDiffusion q image)
       quickCheck do
         image <- genImageOf genByteRGB
         palette <- genBytePalette
-        pure (ditherImageWith c.gamma noDiffusion (nearestColor palette) image === ditherImage noDiffusion (nearestColor palette) image)
+        pure (ditherImageBy (paramsIn c.gamma noDiffusion) (nearestColor palette) image === ditherImage noDiffusion (nearestColor palette) image)
 
     -- 89 lies exactly halfway between 35 and 143. Found by the property
     -- above (seed 182268069): a repeated level decided the tie by its
     -- later place.
     it "takes the level given first on an exact tie, also when a level is given twice" do
       for_ [ NEA.cons' 35.0 [ 143.0, 35.0 ], NEA.cons' 143.0 [ 35.0, 143.0 ], NEA.cons' 35.0 [ 35.0, 143.0 ], NEA.cons' 143.0 [ 143.0, 35.0 ] ] \levels -> do
-        ditherImageWith c.gamma noDiffusion (nearestLevel levels) [ [ 89.0 ] ] `shouldEqual` [ [ NEA.head levels ] ]
+        ditherImageBy (paramsIn c.gamma noDiffusion) (nearestLevel levels) [ [ 89.0 ] ] `shouldEqual` [ [ NEA.head levels ] ]
         ditherImage noDiffusion (nearestLevel levels) [ [ 89.0 ] ] `shouldEqual` [ [ NEA.head levels ] ]
 
     it "outputs only its levels, rounded to whole numbers, and only the palette's colors" do
@@ -166,22 +170,22 @@ spec = describe "Dithering in light (ditherImageWith and the presets)" do
         side <- elements (NEA.cons' 1 [ 2, 4, 8 ])
         q <- elements (NEA.cons' (nearestLevel levels) [ ordered (bayerMap side) levels ])
         let allowed = map round (NEA.toArray levels)
-        pure (all (all (\v -> Array.elem v allowed)) (ditherImageWith c.gamma kernel q image) <?> "an output that isn't one of the rounded levels")
+        pure (all (all (\v -> Array.elem v allowed)) (ditherImageBy (paramsIn c.gamma kernel) q image) <?> "an output that isn't one of the rounded levels")
       quickCheck do
         kernel <- genKernel
         image <- genRGBImage
         palette <- genBytePalette
-        pure (all (all (\v -> NEA.elem v palette)) (ditherImageWith c.gamma kernel (nearestColor palette) image) <?> "an output that isn't one of the palette's colors")
+        pure (all (all (\v -> NEA.elem v palette)) (ditherImageBy (paramsIn c.gamma kernel) (nearestColor palette) image) <?> "an output that isn't one of the palette's colors")
 
   describe "gammaSrgb" do
     it "gives a flat 128 about 21.6% white dots with Floyd-Steinberg" do
       let
-        out = ditherImageWith gammaSrgb floydSteinberg (threshold 128.0) (Array.replicate 128 (Array.replicate 128 128.0))
+        out = ditherImageBy (paramsIn gammaSrgb floydSteinberg) (threshold 128.0) (Array.replicate 128 (Array.replicate 128 128.0))
         white = toNumber (Array.length (Array.filter (_ == 255.0) (Array.concat out))) / (128.0 * 128.0)
       white `shouldSatisfy` \w -> w > 0.212 && w < 0.220
 
     it "turns a flat 128 into 14 white dots of every 64 with the 8x8 Bayer map" do
-      let out = ditherImageWith gammaSrgb noDiffusion (ordered (bayerMap 8) (evenRamp 2)) (Array.replicate 16 (Array.replicate 16 128.0))
+      let out = ditherImageBy (paramsIn gammaSrgb noDiffusion) (ordered (bayerMap 8) (evenRamp 2)) (Array.replicate 16 (Array.replicate 16 128.0))
       Array.length (Array.filter (_ == 255.0) (Array.concat out)) `shouldEqual` 56
 
   describe "runQuantizeWith" do

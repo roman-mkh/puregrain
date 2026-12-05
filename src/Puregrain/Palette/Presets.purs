@@ -17,6 +17,7 @@ module Puregrain.Palette.Presets
   , ansi256
   , c64
   , zxSpectrum
+  , msx1
   ) where
 
 -- Keep docs/palettes.md in step with this module: a new preset means a
@@ -144,3 +145,24 @@ zxSpectrum = normal <> bright
   at v c = rgb (c.r * v) (c.g * v) (c.b * v)
   normal = NEA.cons' (rgb 0 0 0) (NEA.toArray (map (at 0xD8) hues))
   bright = map (at 0xFF) hues
+
+-- | The MSX1's 15 colors, in color-code order from 1 to 15 (code 0 is
+-- | transparent): black, medium green, light green, dark blue, light
+-- | blue, dark red, cyan, medium red, light red, dark yellow, light
+-- | yellow, dark green, magenta, gray, white. So a color's code is its
+-- | index plus 1. The video chip (Texas Instruments' TMS9918A and its
+-- | family) puts out analog signals, not RGB, and emulators differ
+-- | widely. These are WebMSX's default, its palette "V9928": about half
+-- | the full saturation, as WebMSX and RECOIL show the colors by default
+-- | and openMSX most machines, with neutral black, gray and white. This is the
+-- | per-pixel palette; for the real machine's 2 colors per cell of 8 × 1
+-- | pixels, see `Puregrain.Machine.Msx`.
+-- | Source: WebMSX's src/main/msx/video/ColorCache.js, which credits the
+-- | values to Fabio R. Schmidlin (FRS).
+msx1 :: NonEmptyArray RGB
+msx1 = NEA.cons' (rgb 0x00 0x00 0x00)
+  [ rgb 0x40 0xB7 0x4A, rgb 0x75 0xCF 0x7E, rgb 0x59 0x56 0xD7, rgb 0x80 0x77 0xEF
+  , rgb 0xB8 0x5F 0x51, rgb 0x66 0xDB 0xEE, rgb 0xD9 0x66 0x5A, rgb 0xFD 0x8A 0x7E
+  , rgb 0xCC 0xC3 0x60, rgb 0xDE 0xD0 0x88, rgb 0x3B 0xA1 0x42, rgb 0xB6 0x67 0xB4
+  , rgb 0xCC 0xCC 0xCC, rgb 0xFF 0xFF 0xFF
+  ]

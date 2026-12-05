@@ -8,6 +8,52 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-06
+
+### Added
+
+- `Puregrain.Machine.Msx`: the MSX1's SCREEN 2 for `Puregrain.Cells`:
+  cells of 8 × 1 pixels, each with any two of the 15 colors, a
+  foreground and a background (`Screen2Cell`, read with `foreground` and
+  `background`; `screen2Cells`, the 120 that look different;
+  `screen2Palette`; `screen2`, the screen mode). The machine gives no
+  RGB values, so `screen2With` builds the mode from any 15 colors, such
+  as `mamePalette`, MAME's. `toSc2` writes an `.sc2` file, the video
+  memory as Disk BASIC's `BSAVE` saves it, for `BLOAD "PIC.SC2",S`. Described in
+  `docs/machine-screens/msx.md`, with how to load the file and which mode
+  suits which picture.
+- `msx1` (`Puregrain.Palette.Presets`, also in the facade): the MSX1's
+  15 colors per pixel, WebMSX's palette V9928.
+
+### Removed
+
+- **Breaking:** the drivers' `…With` twins, which took a gamma and a
+  kernel: `ditherImageWith`, `ditherRowsWith` and `initDitheringWith`
+  (`Puregrain.Dither`, also in the facade), `ditherCellsWith` and
+  `ditherBandsWith` (`Puregrain.Cells`). Each was its `…By` driver with
+  the two settings, which is the replacement:
+
+  ```purescript
+  -- before
+  ditherImageWith gammaSrgb floydSteinberg (threshold 128.0) image
+  -- after
+  ditherImageBy (defaults # withKernel floydSteinberg # withGamma gammaSrgb) (threshold 128.0) image
+  ```
+
+  The `…By` drivers need `MapChannels a` as well, which `Number`, `RGB`
+  and `RGBA` have. `ditherImage`, `ditherRows` and `initDithering`, which
+  take a kernel alone, stay.
+
+### Command-line tool
+
+- `--machine msx1-screen2`: the MSX1's SCREEN 2, two colors per cell of
+  8 × 1 pixels, with every kernel and `--bayer`; `--machine-palette`
+  offers only `full`.
+- `--format sc2`, or an output named `.sc2`: the MSX's screen file, for
+  `--machine msx1-screen2` on a 256 × 192 image; it shows on an MSX1
+  with `BLOAD "PIC.SC2",S`.
+- `--palette msx1`: the MSX1's 15 colors per pixel.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added

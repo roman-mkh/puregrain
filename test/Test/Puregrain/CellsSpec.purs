@@ -20,12 +20,12 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck)
 
-import Puregrain.Cells (CellMode, CellPalette, CellSize, cellColors, colorPair, ditherBands, ditherBandsBy, ditherBandsWith, ditherCells, ditherCellsBy, ditherCellsWith, nearestInCell, orderedInCell, singleColor)
-import Puregrain.Dither (defaults, ditherImageBy, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
-import Puregrain.Gamma (fromLight, gammaOff, gammaSrgb, toLight)
+import Puregrain.Cells (CellMode, CellPalette, CellSize, cellColors, colorPair, ditherBands, ditherBandsBy, ditherCells, ditherCellsBy, nearestInCell, orderedInCell, singleColor)
+import Puregrain.Dither (DitherParams, defaults, ditherImageBy, ostromoukhov, serpentine, withDiffusion, withGamma, withKernel, withScan, zhouFang)
+import Puregrain.Gamma (Gamma, fromLight, gammaOff, gammaSrgb, toLight)
 import Puregrain.Internal.Cells (cellTone, raisedInCell)
 import Puregrain.Internal.Util (safeRange)
-import Puregrain.Kernel (floydSteinberg, noDiffusion)
+import Puregrain.Kernel (Kernel, floydSteinberg, noDiffusion)
 import Puregrain.Ordered (ThresholdMap, thresholdAt)
 import Puregrain.Pixel (RGB(..), scale)
 import Puregrain.Quantize (evenRamp, nearestLevel)
@@ -207,6 +207,10 @@ along a b s = a + scale s (b - a)
 dotRGB :: RGB -> RGB -> Number
 dotRGB (RGB p) (RGB q) = p.r * q.r + p.g * q.g + p.b * q.b
 
+-- | A gamma and a kernel, the two settings these specs vary.
+paramsIn :: Gamma -> Kernel -> DitherParams
+paramsIn gamma kernel = defaults # withKernel kernel # withGamma gamma
+
 spec :: Spec Unit
 spec = describe "Puregrain.Cells" do
 
@@ -376,12 +380,12 @@ spec = describe "Puregrain.Cells" do
       secondBand <- liftEffect (errorOf \_ -> LL.length (LL.take 2 bands))
       secondBand `shouldSatisfy` mentions "row 2 has 3 pixels, but the first row has 2"
 
-  describe "ditherCellsWith and ditherBandsWith" do
+  describe "ditherCellsBy and ditherBandsBy with a gamma" do
     it "with gammaOff, give ditherCells' and ditherBands' results" do
       quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (TestCells t) ->
-        ditherCellsWith gammaOff kernel rule (modeOf t) t.image === ditherCells kernel rule (modeOf t) t.image
+        ditherCellsBy (paramsIn gammaOff kernel) rule (modeOf t) t.image === ditherCells kernel rule (modeOf t) t.image
       quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (TestCells t) ->
-        collect (ditherBandsWith gammaOff kernel rule (modeOf t) (LL.fromFoldable t.image))
+        collect (ditherBandsBy (paramsIn gammaOff kernel) rule (modeOf t) (LL.fromFoldable t.image))
           === collect (ditherBands kernel rule (modeOf t) (LL.fromFoldable t.image))
 
     -- 128 is 128/216 = 0.59 of the way from black to white (216) as stored,
@@ -389,27 +393,27 @@ spec = describe "Puregrain.Cells" do
     -- of 0.687, so 0.31, above 1/8 only.
     it "gammaSrgb: orderedInCell gives a gray at 128 between black and white one white dot in four, not two" do
       let
-        dither gamma = (ditherCellsWith gamma noDiffusion (orderedInCell (bayerMap 2)) (paletteMode { width: 2, height: 2 } (NEA.singleton (colorPair black white))) (uniform 2 2 gray)).image
+        dither gamma = (ditherCellsBy (paramsIn gamma noDiffusion) (orderedInCell (bayerMap 2)) (paletteMode { width: 2, height: 2 } (NEA.singleton (colorPair black white))) (uniform 2 2 gray)).image
       dither gammaOff `shouldEqual` [ [ white, black ], [ black, white ] ]
       dither gammaSrgb `shouldEqual` [ [ white, black ], [ black, black ] ]
 
     for_ curves \c -> describe c.name do
       it "chooses the same cells as ditherCells, from the stored values" do
         quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (TestCells t) ->
-          (ditherCellsWith c.gamma kernel rule (modeOf t) t.image).cells === cellsOf (modeOf t) t.image
+          (ditherCellsBy (paramsIn c.gamma kernel) rule (modeOf t) t.image).cells === cellsOf (modeOf t) t.image
 
       it "gives every pixel exactly one of its own cell's colors, with any kernel and rule, when the colors are whole bytes" do
         quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (ByteCells t) ->
-          foreignPixels t (ditherCellsWith c.gamma kernel rule (modeOf t) t.image) === 0
+          foreignPixels t (ditherCellsBy (paramsIn c.gamma kernel) rule (modeOf t) t.image) === 0
 
       it "gives the same cells and rows streamed as in memory" do
         quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (TestCells t) ->
-          collect (ditherBandsWith c.gamma kernel rule (modeOf t) (LL.fromFoldable t.image))
-            === ditherCellsWith c.gamma kernel rule (modeOf t) t.image
+          collect (ditherBandsBy (paramsIn c.gamma kernel) rule (modeOf t) (LL.fromFoldable t.image))
+            === ditherCellsBy (paramsIn c.gamma kernel) rule (modeOf t) t.image
 
       it "with nearestInCell and no diffusion, gives ditherCells' picture: the nearer color on stored values" do
         quickCheck \(ByteCells t) ->
-          ditherCellsWith c.gamma noDiffusion nearestInCell (modeOf t) t.image
+          ditherCellsBy (paramsIn c.gamma noDiffusion) nearestInCell (modeOf t) t.image
             === ditherCells noDiffusion nearestInCell (modeOf t) t.image
 
       it "with orderedInCell and no diffusion, measures where a pixel lies between its cell's colors in light" do
@@ -417,7 +421,7 @@ spec = describe "Puregrain.Cells" do
           let
             m = compiledMap ranks
           in
-            (ditherCellsWith c.gamma noDiffusion (orderedInCell m) (modeOf t) t.image).image
+            (ditherCellsBy (paramsIn c.gamma noDiffusion) (orderedInCell m) (modeOf t) t.image).image
               === naiveOrderedImage (toLight c.gamma) (fromLight c.gamma) m t
 
   -- Cells mix their two colors, so a method by tone reads the pixel's
