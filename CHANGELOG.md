@@ -8,6 +8,18 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+### Added
+
+- `Puregrain.Machine.Msx`: the MSX1's SCREEN 2 for `Puregrain.Cells`:
+  cells of 8 × 1 pixels, each with any two of the 15 colors, a
+  foreground and a background (`Screen2Cell`, read with `foreground` and
+  `background`; `screen2Cells`, the 120 that look different;
+  `screen2Palette`; `screen2`, the screen mode). The machine gives no
+  RGB values, so `screen2With` builds the mode from any 15 colors, such
+  as `mamePalette`, MAME's.
+- `msx1` (`Puregrain.Palette.Presets`, also in the facade): the MSX1's
+  15 colors per pixel, WebMSX's palette V9928.
+
 ### Removed
 
 - **Breaking:** the drivers' `…With` twins, which took a gamma and a
