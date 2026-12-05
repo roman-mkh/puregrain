@@ -13,8 +13,10 @@ branch; at the end they move into the user docs (a page
 this file is deleted, kept in git history like the earlier specs.
 
 Status: **step 0** (2026-12-04/05): the screen, the file and the colors
-from the sources, a test file, checked in WebMSX; the palette decision
-(D1) is open.
+from the sources, a test file, checked in WebMSX; the palette decided
+(D1). **Phase 1** (2026-12-05): `Puregrain.Machine.Msx` (`screen2`,
+`screen2With`, `mamePalette`) and the preset `msx1`. **Phase 2**
+(2026-12-05): `toSc2`.
 
 ## The screen: Graphics II mode, MSX BASIC's SCREEN 2
 
@@ -83,16 +85,39 @@ loaded with `BLOAD "PIC.SC2",S`. Its layout, from RECOIL's decoder and
 works only with disk files (msx.org's BLOAD and BSAVE pages, the MSX2
 Technical Handbook, section 2.5: "No cassette tapes can be used").
 
-What we'd write outside the picture (to decide in the file's phase):
+What `toSc2` writes outside the picture (phase 2, as the step 0 test
+file had it):
 
 - the name table, 0–255 three times, as BASIC leaves it (RECOIL reads
   the pixels through it);
-- the sprite attributes as BASIC's `CLRSPR` leaves them: each sprite's Y
-  at 209 (`D1`), below the screen; zeros would put 32 transparent
-  sprites at the top, invisible too;
+- each sprite's 4 attribute bytes as 209, 0, 0, 0: the vertical position
+  as BASIC's SCREEN 2 sets it through `CLRSPR`, "-47 (D1H) to place the
+  sprite above the top of the screen" (the Red Book). `CLRSPR` also
+  numbers the patterns 0 to 31 and colors the sprites white
+  (`FORCLR`), and leaves the horizontal position as it was; with the
+  sprites off the screen those don't show, so they're 0. Not 208
+  (`D0`), which would hide every sprite after it (the Red Book: "cause
+  the VDP to ignore all subsequent blocks"), and so break a program that
+  puts sprites over the picture; not zeros, which would put 32
+  transparent sprites over the top rows, where the chip shows only 4
+  sprites per line.
+  RECOIL draws sprites only from 16,391-byte files, which have their
+  patterns (`DecodeSc2`), so it shows ours without;
 - `1B80`–`1FFF` as zeros: RECOIL reads an MSX2 palette at `1B80` when
   one is there (`IsMsxPalette`) and uses its own MSX1 palette only when
   it isn't.
+
+**The cells carry their colors** (the user, 2026-12-05, over a mode as
+`toSc2`'s first argument): the writer tells each pixel's bit by comparing
+it with its cell's two colors, and a mode from `screen2With` has colors of
+its own. Held in the opaque `Screen2Cell`, next to the codes, they make
+`toSc2` take only the dithered result, as `toScr` and `toHiresPrg` do,
+and a writer given another mode's colors impossible; `screen2Palette`
+reads them, so one function serves every mode. Cells with the same codes
+from different palettes aren't equal. The file holds codes, so they give
+the same bytes. The name stays `toSc2`, after the file, as `toScr` and
+`toTap` are (`toScreen2` was considered: it reads as making the screen,
+which `ditherCells … screen2` does); its doc says what `.sc2` stands for.
 
 **Whether MSX1 Disk BASIC (1.0) has `BLOAD …,S`:** msx.org says
 "MSX-BASIC 1.0 or higher"; the MSX2 Technical Handbook marks BLOAD and
