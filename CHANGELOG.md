@@ -8,6 +8,8 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-06
+
 ### Added
 
 - `Puregrain.Machine.Msx`: the MSX1's SCREEN 2 for `Puregrain.Cells`:
