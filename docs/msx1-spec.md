@@ -16,7 +16,12 @@ Status: **step 0** (2026-12-04/05): the screen, the file and the colors
 from the sources, a test file, checked in WebMSX; the palette decided
 (D1). **Phase 1** (2026-12-05): `Puregrain.Machine.Msx` (`screen2`,
 `screen2With`, `mamePalette`) and the preset `msx1`. **Phase 2**
-(2026-12-05): `toSc2`.
+(2026-12-05): `toSc2`. **Phase 3** (2026-12-05): the CLI, `--machine
+msx1-screen2`, `--format sc2`, `--palette msx1`; the tile
+`color:msx1-cells`; `check:cli`'s checks 6, 8, 13, 14 and 18 run the
+MSX too, and check 21 reads an `.sc2` as RECOIL does (mutation-checked:
+swapped nibbles, mirrored bits, a wrong name, a sprite at 208, a byte
+short).
 
 ## The screen: Graphics II mode, MSX BASIC's SCREEN 2
 

@@ -67,7 +67,7 @@ derive instance Generic KernelName _
 instance Show KernelName where
   show = genericShow
 
-data PaletteName = BlackWhite | Websafe216 | Cga16 | Ansi16 | Ansi256 | C64 | ZxSpectrum
+data PaletteName = BlackWhite | Websafe216 | Cga16 | Ansi16 | Ansi256 | C64 | ZxSpectrum | Msx1
 
 derive instance Eq PaletteName
 derive instance Generic PaletteName _
@@ -75,10 +75,11 @@ instance Show PaletteName where
   show = genericShow
 
 -- | A machine's screen the image is dithered to, cell by cell: the ZX
--- | Spectrum's, or the Commodore 64's hires mode. (The constructors are
--- | named for the screens: `ZxSpectrum` and `C64` are the palettes', whose
--- | command-line names are "zx15" and "c64".)
-data MachineName = ZxSpectrumScreen | C64HiresScreen
+-- | Spectrum's, the Commodore 64's hires mode, or the MSX1's SCREEN 2.
+-- | (The constructors are named for the screens: `ZxSpectrum`, `C64` and
+-- | `Msx1` are the palettes', whose command-line names are "zx15", "c64"
+-- | and "msx1".)
+data MachineName = ZxSpectrumScreen | C64HiresScreen | Msx1Screen2
 
 derive instance Eq MachineName
 derive instance Generic MachineName _
@@ -98,8 +99,9 @@ instance Show MachinePaletteName where
 -- | The output file's format: a PNG; for `--machine zx-spectrum` the
 -- | Spectrum's own screen file or a tape image that loads and shows it;
 -- | for `--machine c64-hires` a C64 program that shows it, or an Art
--- | Studio picture file.
-data FormatName = Png | Scr | Tap | Prg | Art
+-- | Studio picture file; for `--machine msx1-screen2` the MSX's screen
+-- | file, which Disk BASIC's `BLOAD` shows.
+data FormatName = Png | Scr | Tap | Prg | Art | Sc2
 
 derive instance Eq FormatName
 derive instance Generic FormatName _
@@ -160,16 +162,16 @@ allKernels =
   [ FloydSteinberg, Atkinson, JarvisJudiceNinke, Stucki, Burkes, Sierra3, Sierra2, SierraLite, Fan, ShiauFan, ShiauFan2, Ostromoukhov, ZhouFang, NoDiffusion ]
 
 allPalettes :: Array PaletteName
-allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum ]
+allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum, Msx1 ]
 
 allMachines :: Array MachineName
-allMachines = [ ZxSpectrumScreen, C64HiresScreen ]
+allMachines = [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ]
 
 allMachinePalettes :: Array MachinePaletteName
 allMachinePalettes = [ FullPalette, NormalPalette, BrightPalette ]
 
 allFormats :: Array FormatName
-allFormats = [ Png, Scr, Tap, Prg, Art ]
+allFormats = [ Png, Scr, Tap, Prg, Art, Sc2 ]
 
 allGammas :: Array GammaName
 allGammas = [ GammaOff, Gamma1p2, Gamma1p5, Gamma1p8, GammaSrgb ]
@@ -194,8 +196,15 @@ gammas = map (\g -> Tuple (gammaName g) g) allGammas
 
 -- | "a, b or c"
 orList :: Array String -> String
-orList names = case Array.unsnoc names of
-  Just { init, last } | not (Array.null init) -> joinWith ", " init <> " or " <> last
+orList = listWith "or"
+
+-- | "a, b and c"
+andList :: Array String -> String
+andList = listWith "and"
+
+listWith :: String -> Array String -> String
+listWith word names = case Array.unsnoc names of
+  Just { init, last } | not (Array.null init) -> joinWith ", " init <> " " <> word <> " " <> last
   _ -> joinWith "" names
 
 kernelName :: KernelName -> String
@@ -226,11 +235,15 @@ paletteName = case _ of
   -- Named by its color count, like cga16 and ansi16, so "zx-spectrum"
   -- means only the machine's screen (`--machine zx-spectrum`).
   ZxSpectrum -> "zx15"
+  Msx1 -> "msx1"
 
 machineName :: MachineName -> String
 machineName = case _ of
   ZxSpectrumScreen -> "zx-spectrum"
   C64HiresScreen -> "c64-hires"
+  -- The machine and its mode, as "c64-hires" names them: SCREEN 2 is MSX
+  -- BASIC's number for the mode (see Puregrain.Machine.Msx).
+  Msx1Screen2 -> "msx1-screen2"
 
 -- | The palettes a machine offers, by its own terms; the first is the
 -- | default. No wildcard: a new machine must list its own.
@@ -238,6 +251,7 @@ machinePalettesOf :: MachineName -> Array MachinePaletteName
 machinePalettesOf = case _ of
   ZxSpectrumScreen -> [ FullPalette, NormalPalette, BrightPalette ]
   C64HiresScreen -> [ FullPalette ]
+  Msx1Screen2 -> [ FullPalette ]
 
 -- | The Spectrum's own terms: normal and BRIGHT.
 machinePaletteName :: MachinePaletteName -> String
@@ -253,6 +267,7 @@ formatName = case _ of
   Tap -> "tap"
   Prg -> "prg"
   Art -> "art"
+  Sc2 -> "sc2"
 
 -- | `off`, not "1.0": in color management, gamma 1.0 means the values
 -- | already are light, so "--gamma 1.0" alone could be read as linear
@@ -375,7 +390,7 @@ rawOptions = ado
           ( "which of the machine's colors the cells may use: " <> orList (map fst machinePalettes)
               <> " (default: " <> machinePaletteName FullPalette <> "); for " <> machineName ZxSpectrumScreen <> ", "
               <> machinePaletteName NormalPalette <> " is without BRIGHT, " <> machinePaletteName BrightPalette
-              <> " BRIGHT only; " <> machineName C64HiresScreen <> " offers only " <> machinePaletteName FullPalette
+              <> " BRIGHT only; " <> andList (map machineName onlyFull) <> " offer only " <> machinePaletteName FullPalette
           )
     )
   -- No `value` here: without --format, the output's extension decides (see `resolve`).
@@ -387,7 +402,8 @@ rawOptions = ado
               <> " a tape image that loads and shows it, for --machine " <> machineName ZxSpectrumScreen
               <> " on a 256x192 image; " <> formatName Prg <> " a C64 program that shows it, and "
               <> formatName Art <> " an Art Studio picture, for --machine " <> machineName C64HiresScreen
-              <> " on a 320x200 image"
+              <> " on a 320x200 image; " <> formatName Sc2 <> " the MSX screen file that BLOAD shows, for --machine "
+              <> machineName Msx1Screen2 <> " on a 256x192 image"
           )
     )
   gray <- switch
@@ -403,6 +419,8 @@ rawOptions = ado
           )
     )
   in { input, output, kernel, serpentine, quantizer: q, bayer, machine, machinePalette, format, gray, gamma }
+  where
+  onlyFull = Array.filter (\m -> machinePalettesOf m == [ FullPalette ]) allMachines
 
 -- | The engine's self-check, a mode of its own, or dithering.
 data RawCommand = RawCheckEngine | RawDither RawOptions
@@ -445,7 +463,8 @@ parserInfo = info (rawCommand <**> versionOption <**> helper)
             <> "screen, two colors per 8x8 cell; as .scr or .tap it writes the Spectrum's own screen file "
             <> "or a tape image. --machine c64-hires dithers to the Commodore 64's hires screen, also "
             <> "two colors per 8x8 cell; as .prg it writes a C64 program that shows it, as .art an "
-            <> "Art Studio picture. --gamma keeps the light by a curve instead of the stored values' average; "
+            <> "Art Studio picture. --machine msx1-screen2 dithers to the MSX1's SCREEN 2, two colors per "
+            <> "8x1 cell; as .sc2 it writes the screen file that MSX Disk BASIC loads with BLOAD. --gamma keeps the light by a curve instead of the stored values' average; "
             <> "--check-engine checks the curves' arithmetic on this JavaScript engine."
         )
   )
@@ -461,8 +480,9 @@ versionOption = infoOption (programName <> " " <> version)
 -- | the colors, so it combines with none of the quantizer options
 -- | (`--kernel` and `--gray` work with everything); `--machine-palette`
 -- | picks among the machine's colors, so it needs `--machine`; a
--- | screen file or tape holds a machine's screen, so `scr` and `tap`
--- | output need `--machine zx-spectrum`. Without `--format`, the output's
+-- | machine's file holds that machine's screen, so `scr` and `tap`
+-- | output need `--machine zx-spectrum`, `prg` and `art` `--machine
+-- | c64-hires`, and `sc2` `--machine msx1-screen2`. Without `--format`, the output's
 -- | extension picks the format, and an extension that names none is
 -- | rejected with advice; an explicit `--format` always wins, so
 -- | `--format png` writes a PNG under any name. Without `--kernel`, the kernel is
@@ -516,23 +536,26 @@ resolve raw = ado
       ( "--machine-palette " <> machinePaletteName p <> " isn't one of " <> machineName m
           <> "'s palettes; use one of: " <> joinWith ", " (map machinePaletteName (machinePalettesOf m))
       )
-  -- No wildcard for the machine: a new machine must decide its formats.
-  formatChoice format = case format, raw.machine of
-    Png, _ -> Right Png
-    Scr, Just ZxSpectrumScreen -> Right Scr
-    Scr, Just C64HiresScreen -> Left (zxOnly Scr)
-    Scr, Nothing -> Left (zxOnly Scr)
-    Tap, Just ZxSpectrumScreen -> Right Tap
-    Tap, Just C64HiresScreen -> Left (zxOnly Tap)
-    Tap, Nothing -> Left (zxOnly Tap)
-    Prg, Just C64HiresScreen -> Right Prg
-    Prg, Just ZxSpectrumScreen -> Left (c64Only Prg)
-    Prg, Nothing -> Left (c64Only Prg)
-    Art, Just C64HiresScreen -> Right Art
-    Art, Just ZxSpectrumScreen -> Left (c64Only Art)
-    Art, Nothing -> Left (c64Only Art)
-  zxOnly f = formatName f <> " output needs --machine " <> machineName ZxSpectrumScreen <> ": the file holds a ZX Spectrum screen"
-  c64Only f = formatName f <> " output needs --machine " <> machineName C64HiresScreen <> ": the file holds a C64 hires screen"
+  formatChoice format = case fileOf format of
+    Nothing -> Right format
+    Just file
+      | raw.machine == Just file.machine -> Right format
+      | otherwise -> Left (formatName format <> " output needs --machine " <> machineName file.machine <> ": the file holds " <> file.holds)
+
+-- | The machine whose screen a format's file holds, and what to call that
+-- | screen; `Nothing` for a PNG, which holds any picture. No wildcard: a
+-- | new format must name its machine.
+fileOf :: FormatName -> Maybe { machine :: MachineName, holds :: String }
+fileOf = case _ of
+  Png -> Nothing
+  Scr -> Just zx
+  Tap -> Just zx
+  Prg -> Just c64
+  Art -> Just c64
+  Sc2 -> Just { machine: Msx1Screen2, holds: "an MSX1 SCREEN 2" }
+  where
+  zx = { machine: ZxSpectrumScreen, holds: "a ZX Spectrum screen" }
+  c64 = { machine: C64HiresScreen, holds: "a C64 hires screen" }
 
 -- | The output format: `--format` if given, else the one the output
 -- | file's extension names, in any case. `Left` with advice when the

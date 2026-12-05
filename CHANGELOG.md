@@ -40,6 +40,16 @@ raises the minor version (0.1 → 0.2).
   and `RGBA` have. `ditherImage`, `ditherRows` and `initDithering`, which
   take a kernel alone, stay.
 
+### Command-line tool
+
+- `--machine msx1-screen2`: the MSX1's SCREEN 2, two colors per cell of
+  8 × 1 pixels, with every kernel and `--bayer`; `--machine-palette`
+  offers only `full`.
+- `--format sc2`, or an output named `.sc2`: the MSX's screen file, for
+  `--machine msx1-screen2` on a 256 × 192 image; it shows on an MSX1
+  with `BLOAD "PIC.SC2",S`.
+- `--palette msx1`: the MSX1's 15 colors per pixel.
+
 ## 0.4.0 - 2026-11-29
 
 ### Added

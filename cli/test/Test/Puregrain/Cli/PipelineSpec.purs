@@ -10,13 +10,14 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Ord (abs)
 import Data.Tuple (Tuple(..))
-import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
+import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
 import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..))
-import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), diffusionOf, ditherScreen, gammaOf, isNeutral, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), diffusionOf, ditherScreen, gammaOf, isNeutral, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
 import Puregrain.Machine.C64 as C64
+import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual, shouldSatisfy)
@@ -164,6 +165,11 @@ spec = describe "Puregrain.Cli.Pipeline" do
       withBayer 8 \m ->
         shouldBeScreen (pipelineFor (Machine { name: C64HiresScreen, palette: FullPalette, bayer: Just 8 }) false) C64HiresScreen FullPalette (orderedInCell m)
 
+    it "--machine msx1-screen2: the MSX1's SCREEN 2, with or without --bayer" do
+      shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, bayer: Nothing }) false) Msx1Screen2 FullPalette nearestInCell
+      withBayer 4 \m ->
+        shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, bayer: Just 4 }) false) Msx1Screen2 FullPalette (orderedInCell m)
+
   describe "screens" do
     it "zx-spectrum dithers with the library's ZX Spectrum screen mode, with the given kernel and rule" do
       ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe
@@ -178,6 +184,13 @@ spec = describe "Puregrain.Cli.Pipeline" do
       withBayer 8 \m ->
         ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette (orderedInCell m) screenProbe
           `shouldEqual` C64HiresDithered (ditherCells atkinson (orderedInCell m) C64.hiresScreen screenProbe)
+
+    it "msx1-screen2 dithers with the library's SCREEN 2 mode, with the given kernel and rule" do
+      ditherScreen (defaults # withKernel atkinson) Msx1Screen2 FullPalette nearestInCell screenProbe
+        `shouldEqual` Msx1Dithered (ditherCells atkinson nearestInCell Msx.screen2 screenProbe)
+      withBayer 4 \m ->
+        ditherScreen (defaults # withKernel atkinson) Msx1Screen2 FullPalette (orderedInCell m) screenProbe
+          `shouldEqual` Msx1Dithered (ditherCells atkinson (orderedInCell m) Msx.screen2 screenProbe)
 
     it "zx-spectrum's normal and bright palettes are the library's normalScreen and brightScreen" do
       ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen NormalPalette nearestInCell screenProbe
@@ -215,6 +228,18 @@ spec = describe "Puregrain.Cli.Pipeline" do
       map Array.length (artStudioFile (C64HiresDithered out)) `shouldEqual` Right 9009
       artStudioFile (ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
 
+    it "msx1-screen2's screen file is the library's .sc2, 14,343 bytes; other machines' screens have none" do
+      let
+        image = map (\y -> map (\x -> RGB { r: toNumber x, g: toNumber (y + 32), b: toNumber ((x + y) / 2) }) (0 .. 255)) (0 .. 191)
+        out = ditherCells atkinson nearestInCell Msx.screen2 image
+      sc2File (Msx1Dithered out) `shouldEqual` Msx.toSc2 out
+      map Array.length (sc2File (Msx1Dithered out)) `shouldEqual` Right 14343
+      -- The options never ask for it, nor for another machine's file from an MSX1's screen.
+      sc2File (ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
+      sc2File (ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
+      for_ [ screenFile, tapeFile "picture", programFile, artStudioFile ] \file ->
+        file (Msx1Dithered out) `shouldSatisfy` isLeft
+
     it "names the tape after the output file: no directory or extension, printable ASCII only, at most 10" do
       tapeName "samples/zx-bayer8.tap" `shouldEqual` "zx-bayer8"
       tapeName "samples/output-zx-bayer8.tap" `shouldEqual` "output-zx-"
@@ -245,6 +270,16 @@ spec = describe "Puregrain.Cli.Pipeline" do
         )
       screenSizeCheck Art C64HiresScreen 320 199 `shouldSatisfy` isLeft
 
+    it "knows the MSX1 SCREEN 2's size: 256x192, other sizes noted for a PNG and rejected for an .sc2" do
+      for_ [ Png, Sc2 ] \format -> screenSizeCheck format Msx1Screen2 256 192 `shouldEqual` Right Nothing
+      screenSizeCheck Png Msx1Screen2 320 200
+        `shouldEqual` Right (Just "Note: an MSX1 SCREEN 2 is 256x192, this image is 320x200 (any size works for a PNG)")
+      screenSizeCheck Sc2 Msx1Screen2 320 200 `shouldEqual` Left
+        ( "--format sc2 needs a 256x192 image, an MSX1 SCREEN 2; this one is 320x200. "
+            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+        )
+      screenSizeCheck Sc2 Msx1Screen2 256 191 `shouldSatisfy` isLeft
+
   describe "names -> library values" do
     -- A Diffusion can't be compared directly; what it dithers can.
     it "each kernel name maps to the library's diffusion" do
@@ -266,6 +301,7 @@ spec = describe "Puregrain.Cli.Pipeline" do
       paletteOf Ansi256 `shouldEqual` ansi256
       paletteOf C64 `shouldEqual` c64
       paletteOf ZxSpectrum `shouldEqual` zxSpectrum
+      paletteOf Msx1 `shouldEqual` msx1
 
   describe "paramsOf" do
     -- DitherParams can't be compared directly; what they dither can.

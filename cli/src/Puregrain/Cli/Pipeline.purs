@@ -11,6 +11,7 @@ module Puregrain.Cli.Pipeline
   , tapeFile
   , programFile
   , artStudioFile
+  , sc2File
   , tapeName
   , screenSizeCheck
   , paramsOf
@@ -32,13 +33,14 @@ import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Show.Generic (genericShow)
 import Data.String.CodeUnits as CodeUnits
-import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
 import Partial.Unsafe (unsafeCrashWith)
 -- The cells and the machines aren't in the facade (a specialty, "start
 -- closed"), so the CLI imports them directly, as any application would.
 import Puregrain.Cells (CellQuantizer, ditherCellsBy, nearestInCell, orderedInCell)
 import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), formatName, splitFileName)
 import Puregrain.Machine.C64 as C64
+import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 
 -- | Dither in one gray channel, in RGB, or to a machine's screen (RGB,
@@ -74,6 +76,7 @@ pipelineFor choice grayImage = case choice of
 data DitheredScreen
   = ZxDithered { cells :: Array (Array Zx.Attribute), image :: Array (Array RGB) }
   | C64HiresDithered { cells :: Array (Array C64.HiresCell), image :: Array (Array RGB) }
+  | Msx1Dithered { cells :: Array (Array Msx.Screen2Cell), image :: Array (Array RGB) }
 
 derive instance Eq DitheredScreen
 derive instance Generic DitheredScreen _
@@ -85,16 +88,18 @@ screenImage :: DitheredScreen -> Array (Array RGB)
 screenImage = case _ of
   ZxDithered s -> s.image
   C64HiresDithered s -> s.image
+  Msx1Dithered s -> s.image
 
 -- | Dithers an RGB image to the machine's screen, cell by cell, with the
 -- | settings (kernel, gamma), the machine's palette and the rule inside the
 -- | cells.
 -- | (A machine's palette names are checked against what it offers before:
--- | `c64-hires` has only the full one.)
+-- | `c64-hires` and `msx1-screen2` have only the full one.)
 ditherScreen :: DitherParams -> MachineName -> MachinePaletteName -> CellQuantizer -> Array (Array RGB) -> DitheredScreen
 ditherScreen params machine palette rule image = case machine of
   ZxSpectrumScreen -> ZxDithered (ditherCellsBy params rule zxMode image)
   C64HiresScreen -> C64HiresDithered (ditherCellsBy params rule C64.hiresScreen image)
+  Msx1Screen2 -> Msx1Dithered (ditherCellsBy params rule Msx.screen2 image)
   where
   zxMode = case palette of
     FullPalette -> Zx.screen
@@ -109,6 +114,7 @@ screenFile :: DitheredScreen -> Either String (Array Int)
 screenFile = case _ of
   ZxDithered s -> Zx.toScr s
   C64HiresDithered _ -> Left "a .scr file holds a ZX Spectrum screen, not a C64's"
+  Msx1Dithered _ -> Left "a .scr file holds a ZX Spectrum screen, not an MSX1's"
 
 -- | The ZX Spectrum's screen as a tape image that loads and shows it, as
 -- | bytes: a .tap file, with the name on the tape. `Left` as for
@@ -117,6 +123,7 @@ tapeFile :: String -> DitheredScreen -> Either String (Array Int)
 tapeFile name = case _ of
   ZxDithered s -> Zx.toTap name s
   C64HiresDithered _ -> Left "a .tap file holds a ZX Spectrum screen, not a C64's"
+  Msx1Dithered _ -> Left "a .tap file holds a ZX Spectrum screen, not an MSX1's"
 
 -- | The C64 program that shows a dithered hires screen, as bytes: a .prg
 -- | file. `Left` as for `screenFile`, and for another machine's screen.
@@ -124,6 +131,7 @@ programFile :: DitheredScreen -> Either String (Array Int)
 programFile = case _ of
   C64HiresDithered s -> C64.toHiresPrg s
   ZxDithered _ -> Left "a .prg file holds a C64 hires screen, not a ZX Spectrum's"
+  Msx1Dithered _ -> Left "a .prg file holds a C64 hires screen, not an MSX1's"
 
 -- | An Art Studio picture file of a dithered hires screen, as bytes: an
 -- | .art file. `Left` as for `programFile`.
@@ -131,6 +139,16 @@ artStudioFile :: DitheredScreen -> Either String (Array Int)
 artStudioFile = case _ of
   C64HiresDithered s -> C64.toArtStudio s
   ZxDithered _ -> Left "an .art file holds a C64 hires screen, not a ZX Spectrum's"
+  Msx1Dithered _ -> Left "an .art file holds a C64 hires screen, not an MSX1's"
+
+-- | The MSX's screen file of a dithered SCREEN 2, as bytes: an .sc2 file,
+-- | which Disk BASIC's `BLOAD` shows. `Left` as for `screenFile`, and for
+-- | another machine's screen.
+sc2File :: DitheredScreen -> Either String (Array Int)
+sc2File = case _ of
+  Msx1Dithered s -> Msx.toSc2 s
+  ZxDithered _ -> Left "an .sc2 file holds an MSX1 SCREEN 2, not a ZX Spectrum's screen"
+  C64HiresDithered _ -> Left "an .sc2 file holds an MSX1 SCREEN 2, not a C64's screen"
 
 -- | The name on the tape, from the output path: the file's name without
 -- | its directory and extension, printable ASCII characters only, the
@@ -155,10 +173,12 @@ screenSizeCheck format machine width height =
     Tap -> Left (machineFileOnly Tap)
     Prg -> Left (machineFileOnly Prg)
     Art -> Left (machineFileOnly Art)
+    Sc2 -> Left (machineFileOnly Sc2)
   where
   screen = case machine of
     ZxSpectrumScreen -> { width: 256, height: 192, name: "a ZX Spectrum screen" }
     C64HiresScreen -> { width: 320, height: 200, name: "a C64 hires screen" }
+    Msx1Screen2 -> { width: 256, height: 192, name: "an MSX1 SCREEN 2" }
   screenSize = show screen.width <> "x" <> show screen.height
   size = show width <> "x" <> show height
   machineFileOnly f =
@@ -217,6 +237,7 @@ paletteOf = case _ of
   Ansi256 -> ansi256
   C64 -> c64
   ZxSpectrum -> zxSpectrum
+  Msx1 -> msx1
 
 gammaOf :: GammaName -> Gamma
 gammaOf = case _ of
