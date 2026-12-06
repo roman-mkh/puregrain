@@ -58,7 +58,7 @@ import Data.Int (toNumber)
 import Data.Traversable (traverse)
 import Partial.Unsafe (unsafePartial)
 import Puregrain.Cells (CellMode, CellPalette, cellMode, colorPair, modeCandidates, singleColor)
-import Puregrain.Internal.Util (isGrid, sizeOf)
+import Puregrain.Internal.Machine (at, isGrid, luma, sizeOf, word)
 import Puregrain.Palette (distance2)
 import Puregrain.Palette.Presets (msx1)
 import Puregrain.Pixel (RGB(..))
@@ -253,15 +253,6 @@ placeOf o = { column: block `mod` 32, y: third * 64 + (block / 32) * 8 + o `mod`
   third = o / 2048
   block = (o `mod` 2048) / 8
 
--- | The element at row `r` and column `c`; only for indices a check has
--- | made safe.
-at :: forall a. Array (Array a) -> Int -> Int -> a
-at rows r c = unsafePartial (Array.unsafeIndex (Array.unsafeIndex rows r) c)
-
--- | A two-byte number as the Z80 stores it, less significant byte first.
-word :: Int -> Array Int
-word n = [ n `mod` 256, n / 256 ]
-
 -- The screen mode for 15 colors, the codes 1 to 15 in order; the caller
 -- has checked the count.
 modeFor :: NonEmptyArray RGB -> CellMode Screen2Cell
@@ -280,10 +271,6 @@ modeFor colors = cellMode { size: { width: 8, height: 1 }, palette: screen2Palet
     compare (spread x) (spread y) <> compare x.foreground y.foreground
       <> compare x.background y.background
   spread c = distance2 c.foregroundColor c.backgroundColor
-
--- A color's brightness as luma: 0.299 R + 0.587 G + 0.114 B.
-luma :: RGB -> Number
-luma (RGB p) = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b
 
 rgb :: Int -> Int -> Int -> RGB
 rgb r g b = RGB { r: toNumber r, g: toNumber g, b: toNumber b }

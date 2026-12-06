@@ -25,7 +25,12 @@ in pairs `01`, `10`, `11` darker first, unused pairs the background's
 code; Q1's score noise-aware, λ = 0.4. **Phase 1** (2026-12-06): the
 cells API as decided, findings below. **Phase 2** (2026-12-06): the
 machine module, `multicolorScreen`, `toKoala`, `toMulticolorPrg`, below.
-**Next:** phase 3, the CLI.
+Then (2026-12-06, the user's idea): `Puregrain.Machine.C64` split into
+`Puregrain.Internal.Machine.C64` (shared), `.Hires` and `.Multicolor`,
+which it re-exports, unchanged for users; `at`, `word`, `luma`,
+`isGrid` and `sizeOf` shared by the three machines
+(`Puregrain.Internal.Machine`); `C64Spec` split likewise. Every output
+byte-identical. **Next:** phase 3, the CLI.
 
 ## The mode
 

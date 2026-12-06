@@ -116,7 +116,7 @@ done
 #    Floyd-Steinberg (every threshold lies strictly between a cell's two
 #    colors). A kernel only passes the error on, zero here, so one kernel
 #    is enough for the combination. The CLI twin of the properties in
-#    Test.Puregrain.ZxSpectrumSpec, Test.Puregrain.C64Spec and
+#    Test.Puregrain.ZxSpectrumSpec, Test.Puregrain.C64HiresSpec and
 #    Test.Puregrain.MsxSpec.
 modes=()
 for kernel in $kernels; do modes+=("--kernel $kernel"); done

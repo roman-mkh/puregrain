@@ -50,7 +50,7 @@ import Data.String.CodeUnits (toCharArray)
 import Data.Traversable (traverse)
 import Partial.Unsafe (unsafePartial)
 import Puregrain.Cells (CellMode, CellPalette, cellMode, colorPair, singleColor, withCandidates)
-import Puregrain.Internal.Util (isGrid, sizeOf)
+import Puregrain.Internal.Machine (at, isGrid, sizeOf, word)
 import Puregrain.Palette (distance2)
 import Puregrain.Palette.Presets (zxSpectrum)
 import Puregrain.Pixel (RGB)
@@ -177,8 +177,6 @@ bitmapByte cells image o = foldM (\byte i -> (\b -> byte * 2 + b) <$> inkBit (co
   column = o .&. 31
   y = (shr o 11 .&. 3) * 64 + (shr o 5 .&. 7) * 8 + (shr o 8 .&. 7)
   -- Safe: `toScr` checked both grids before calling this.
-  at :: forall a. Array (Array a) -> Int -> Int -> a
-  at rows r c = unsafePartial (Array.unsafeIndex (Array.unsafeIndex rows r) c)
   inkBit x = pixelBit (at cells (y / 8) column) x y (at image y x)
 
 -- | 1 for the cell's ink, 0 for its paper. Paper is tried first, so a
@@ -236,10 +234,6 @@ tapeFile h bytes =
 -- | One tape block: its length, the flag, the bytes, the checksum.
 tapeBlock :: Int -> Array Int -> Array Int
 tapeBlock flag bytes = word (Array.length bytes + 2) <> [ flag ] <> bytes <> [ foldl xor flag bytes ]
-
--- | A two-byte number as the Z80 stores it, less significant byte first.
-word :: Int -> Array Int
-word n = [ n .&. 255, shr n 8 .&. 255 ]
 
 -- | The name's character codes, padded with spaces to 10.
 tapeName :: String -> Either String (Array Int)

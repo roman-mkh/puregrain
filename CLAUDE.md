@@ -504,7 +504,8 @@ from the code alone.
     `State`, `Step`, `Row`, `Image` (`ditherImageVia`, `ditherRowsVia`,
     taking the compiled settings), `Quantize`,
     `Gamma`, `Exact`, `SelfCheck`, `Util`, `Cells`, `WeightsByTone`,
-    `Ostromoukhov`, `ZhouFang`, `Noise`, `Oklab`) — exported
+    `Ostromoukhov`, `ZhouFang`, `Noise`, `Oklab`, `Machine`,
+    `Machine.C64`, `.Hires`, `.Multicolor`) — exported
     (PureScript has no package-private modules; the tests need them) but
     documented as unstable. `Fifo` and the backend-choosing drivers stay
     internal (decided 2026-10-05).
@@ -768,6 +769,15 @@ from the code alone.
   hires bitmap mode, the second machine module, imported `as C64`. One
   module per machine, so the multicolor mode (a TODO.md item) would join
   it; the names leave room for it (no type called just `Cell`).
+  Since 2026-12-06 (the user's idea, when multicolor joined it) the
+  public module only re-exports: the code is in
+  `Puregrain.Internal.Machine.C64` (what both modes share: the colors,
+  the memory addresses, the size check, the bitmap's layout, BASIC
+  lines), `.Hires` and `.Multicolor`, each exporting its cell type
+  without its constructor, so the cells stay opaque even through
+  `Internal`; the doc comments stay on the definitions, which Pursuit
+  shows on the public page, as for the facade. The specs likewise:
+  `C64HiresSpec`, `C64MulticolorSpec` and their helpers, `C64Util`.
   `HiresCell` is opaque, so only the 136 valid values exist (read with
   `foreground` and `background`, color codes 0–15); `hiresCells`,
   `hiresPalette`, `hiresScreen` (the `CellMode`, 8 × 8). The 136: 16
@@ -782,7 +792,7 @@ from the code alone.
   the black–white line); single colors first can't be guarded by that
   property (a single color is always an endpoint of a narrower pair), only
   by the ordering test (mutation checked). Colors come from the `c64`
-  preset by index; `C64Spec` writes them out independently. Its name
+  preset by index; `C64HiresSpec` writes them out independently. Its name
   needed digits in test discovery. `toHiresPrg` (phase 3) writes a
   14,145-byte `.prg`: load address 2049; a five-line BASIC viewer there;
   the colors at 3072 ($0C00), foreground × 16 + background; the bitmap at
@@ -805,9 +815,9 @@ from the code alone.
   rule (`edgeColor`, from the cells, as the bitmap's bits are). A code of
   two digits lengthens line 20 by a byte, which shifts only the viewer's
   later lines: the colors and the bitmap stay at 3072 and 8192.
-  `C64Spec` checks it against an independent count on random screens,
+  `C64HiresSpec` checks it against an independent count on random screens,
   with the ties and a two-digit code; check 11 against the PNG's edge
-  (each mutation-checked). `C64Spec`'s
+  (each mutation-checked). `C64Util`'s
   `listing` walks the BASIC lines through their links with its own token
   table and rejects a keyword stored as plain letters (the C64 wouldn't
   run it); check-cli's check 11 does the same in JavaScript.
@@ -817,8 +827,9 @@ from the code alone.
   2, 0x1f42)`), not just the docs.rs crate's "community knowledge";
   `readArt` and check 12 read it as RECOIL does. Both writers share
   `screenMemory` (the size checks, the bitmap, the colors; a `Left` names
-  the caller), and `isGrid`/`sizeOf` moved to `Puregrain.Internal.Util`,
-  shared with the ZX module. Checked by the user: the `.prg` in VICE's
+  the caller), and `isGrid`/`sizeOf` are shared with the other machines
+  (`Puregrain.Internal.Machine`, since 2026-12-06 with `at`, `word` and
+  `luma`, whose copies in the ZX and MSX modules went). Checked by the user: the `.prg` in VICE's
   online version and in ty64 (ty64 defaults to Colodore, VICE to Pepto
   2001), the `.art` in RECOIL's web viewer (RECOIL's own C64 palette is
   Pepto 2001). User docs: `docs/machine-screens/c64.md`.
@@ -1380,7 +1391,7 @@ anchors plus the single name segment keep out the CLI's
 The documented exact checks (docs/test-images.md → "Exact checks") are
 deliberately tested twice, at two levels: as Spec properties over
 arbitrary kernels/palettes/images ("whole images" blocks in
-`PaletteSpec`/`PixelSpec`/`OrderedSpec`/`ZxSpectrumSpec`/`C64Spec`), and end to end through the real CLI on the
+`PaletteSpec`/`PixelSpec`/`OrderedSpec`/`ZxSpectrumSpec`/`C64HiresSpec`), and end to end through the real CLI on the
 generated images (`npm run check:cli`). Not redundant: Spec can't
 reach the CLI's plumbing (PNG I/O, gray/RGB routing, launcher);
 check:cli can't cover arbitrary inputs.

@@ -425,7 +425,7 @@ The machine screens have checks of their own:
   the order: grey lies on the segment from black to white, so a cell of
   black and grey fits black and white perfectly too, and only the nearer
   pair, tried first, leaves it unchanged. Also a property in
-  `Test.Puregrain.C64Spec`.
+  `Test.Puregrain.C64HiresSpec`.
 - **`color:msx1-cells` at 256×192, with `--machine msx1-screen2`:** the
   same for the MSX1's SCREEN 2 cells, 8×1, in the same modes; gray lies on
   the segment from black to white here too. Also a property in
@@ -462,14 +462,14 @@ The machine screens have checks of their own:
   its own, line by line through each line's link, its BASIC viewer lists
   as the five lines it should, every keyword stored as its token. Its
   colors (at 3072) and bitmap (at 8192) decode to the PNG's picture, pixel
-  for pixel. `Test.Puregrain.C64Spec` reads arbitrary screens back the same
-  way.
+  for pixel. `Test.Puregrain.C64HiresSpec` reads arbitrary screens back
+  the same way.
 - **The same picture as an Art Studio file (`.art`):** 9009 bytes, loading
   at 8192. Read as RECOIL, the library behind many C64 picture viewers,
   reads one (the bitmap from offset 2, the colors from offset 8002, a 0
   bit the lower half of a cell's color byte), it decodes to the PNG's
   picture, pixel for pixel, and its bitmap and colors are the `.prg`'s.
-  `Test.Puregrain.C64Spec` reads arbitrary screens back the same way.
+  `Test.Puregrain.C64HiresSpec` reads arbitrary screens back the same way.
 - **The color composite at 256×192, with `--machine msx1-screen2 --bayer
   4`, as a PNG and as an `.sc2` (the format from the extension):** 14,343
   bytes, the header `BSAVE` writes (254, then 0, 14,335 and 0), the names 0
@@ -498,7 +498,7 @@ Four more cover the gamma (`--gamma`, see [gamma.md](gamma.md)):
   and because the nearest level, color and cell are still chosen on
   stored values. Two kernels each: where the error is zero, the kernel
   can't matter, and the library's properties cover any kernel
-  (`Test.Puregrain.InLightSpec`, `ZxSpectrumSpec` and `C64Spec`).
+  (`Test.Puregrain.InLightSpec`, `ZxSpectrumSpec` and `C64HiresSpec`).
 - **A flat gray 128 with `--bayer 8 --gamma srgb`:** 128 gives off 21.6%
   of white's light, so pure ordered dithering puts a dot where the map's
   threshold, (rank + 0.5) / 64, is below that: exactly 14 dots in every
