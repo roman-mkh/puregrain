@@ -53,6 +53,20 @@ raises the minor version (0.1 → 0.2).
 - Dithering with cells is faster: the command-line tool's machine screens
   take a fifth to nearly half less time.
 
+### Command-line tool
+
+- `--machine c64-multicolor`: the C64's multicolor screen, pixels twice
+  as wide, each cell with the background and up to three colors of its
+  own, with every kernel and `--bayer`; `--machine-palette` offers only
+  `full`.
+- `--machine-background COLOR`: that screen's background, by a C64
+  color's name or code (`blue` or `6`), black by default; the report line
+  names it when it isn't black. Only `c64-multicolor` takes it.
+- `--format koa`, or an output named `.koa` or `.kla`: a Koala Painter
+  picture, for `--machine c64-multicolor` on a 320 × 200 image.
+- `--format prg` now also writes a multicolor screen, a program that
+  shows it with the background as its border.
+
 ## 0.5.0 - 2026-12-06
 
 ### Added

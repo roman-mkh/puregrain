@@ -17,6 +17,7 @@ node scripts/generate-images.mjs --pattern color:palette-exact --size 128 --out 
 node scripts/generate-images.mjs --pattern color:channel-ramps --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color:zx-cells --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color:c64-cells --size 320x200 --out $out >/dev/null
+node scripts/generate-images.mjs --pattern color:c64-multicolor-cells --size 320x200 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color:msx1-cells --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color --size 256x192 --out $out >/dev/null
 node scripts/generate-images.mjs --pattern color --size 320x200 --out $out >/dev/null
@@ -107,21 +108,22 @@ for kernel in none floyd-steinberg; do
 done
 
 # 6. An image made only of valid cells of a machine's screen (each cell
-#    only the two colors of one of its cells: a ZX Spectrum attribute's
-#    ink and paper, a C64 hires cell's two colors, or an MSX1 SCREEN 2
-#    cell's, 8×1) fits the
+#    only the colors of one of its cells: a ZX Spectrum attribute's ink
+#    and paper, a C64 hires cell's two colors, a C64 multicolor cell's
+#    black background and up to three colors of its own, in wide pixels,
+#    or an MSX1 SCREEN 2 cell's two, 8×1) fits the
 #    machine's own cells exactly, so the error is zero everywhere and it
 #    must come back unchanged: with every kernel, none included, and with
 #    ordered dithering inside the cells, pure and combined with
 #    Floyd-Steinberg (every threshold lies strictly between a cell's two
 #    colors). A kernel only passes the error on, zero here, so one kernel
 #    is enough for the combination. The CLI twin of the properties in
-#    Test.Puregrain.ZxSpectrumSpec, Test.Puregrain.C64HiresSpec and
-#    Test.Puregrain.MsxSpec.
+#    Test.Puregrain.ZxSpectrumSpec, Test.Puregrain.C64HiresSpec,
+#    Test.Puregrain.C64MulticolorSpec and Test.Puregrain.MsxSpec.
 modes=()
 for kernel in $kernels; do modes+=("--kernel $kernel"); done
 modes+=("--bayer 8" "--bayer 8 --kernel floyd-steinberg")
-for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
+for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "c64-multicolor c64-multicolor-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
   set -- $screen
   for mode in "${modes[@]}"; do
     $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode >/dev/null
@@ -161,10 +163,11 @@ result=$(node -e '
   && pass "color composite at 256x192, --machine zx-spectrum --format scr: the .scr decodes to the PNG" \
   || fail "color composite at 256x192, --machine zx-spectrum --format scr: $result"
 
-# 8. A .scr file, a tape, a .prg, an .art or an .sc2 holds exactly one
-#    screen (256×192, or 320×200 for the C64), so another size is rejected before dithering:
+# 8. A .scr file, a tape, a .prg, an .art, a .koa or an .sc2 holds exactly
+#    one screen (256×192, or 320×200 for the C64), so another size is
+#    rejected before dithering:
 #    exit code 1, an error naming the size, and no file written.
-for target in "zx-spectrum scr 256x192" "zx-spectrum tap 256x192" "c64-hires prg 320x200" "c64-hires art 320x200" "msx1-screen2 sc2 256x192"; do
+for target in "zx-spectrum scr 256x192" "zx-spectrum tap 256x192" "c64-hires prg 320x200" "c64-hires art 320x200" "c64-multicolor prg 320x200" "c64-multicolor koa 320x200" "msx1-screen2 sc2 256x192"; do
   set -- $target
   rm -f $out/wrong-size.$2
   code=0
@@ -350,14 +353,15 @@ gamma_default() {  # input, output extension, options
   for gamma in off 1.0 1; do
     $cli $input $out/gamma-$gamma.$ext "$@" --gamma $gamma >/dev/null
     cmp -s $out/gamma-default.$ext $out/gamma-$gamma.$ext \
-      || fail "color composite at 256x192, $* --gamma $gamma: differs from no --gamma"
+      || fail "$input, $* --gamma $gamma: differs from no --gamma"
   done
 }
 gamma_default $out/color-256x192.png png --gray
 gamma_default $out/color-256x192.png png --levels 4 --kernel atkinson
 gamma_default $out/color-256x192.png scr --machine zx-spectrum --bayer 2
 gamma_default $out/color-256x192.png sc2 --machine msx1-screen2 --kernel atkinson
-pass "color composite at 256x192, --gamma off, 1.0 and 1: the same bytes as no --gamma (--gray; --levels 4 with atkinson; a ZX Spectrum .scr; an MSX .sc2)"
+gamma_default $out/color-320x200.png koa --machine c64-multicolor --machine-background blue --bayer 2
+pass "color composite, --gamma off, 1.0 and 1: the same bytes as no --gamma (--gray; --levels 4 with atkinson; a ZX Spectrum .scr; an MSX .sc2; a C64 Koala file)"
 
 # 14. Checks 1, 2, 4 and 6 under each curve. The levels, the palettes'
 #     colors and the machines' colors are bytes, which come back exactly
@@ -392,7 +396,7 @@ for gamma in 1.2 1.5 1.8 srgb; do
     console.log(colored);' $out/color-512.png $out/bayer-none.png)
   [ "$colored" -eq 0 ] \
     || fail "color composite, --bayer 4 --kernel none --levels 4 --gamma $gamma: $colored neutral pixels came out colored"
-  for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
+  for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "c64-multicolor c64-multicolor-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
     set -- $screen
     for mode in "--kernel floyd-steinberg" "--bayer 8"; do
       $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode --gamma $gamma >/dev/null
@@ -400,7 +404,7 @@ for gamma in 1.2 1.5 1.8 srgb; do
         || fail "color:$2 alone, --machine $1 $mode --gamma $gamma: output differs from input"
     done
   done
-  pass "--gamma $gamma: websafe216 == --levels 6; color:palette-exact unchanged; neutral pixels stay neutral; color:zx-cells, color:c64-cells and color:msx1-cells unchanged"
+  pass "--gamma $gamma: websafe216 == --levels 6; color:palette-exact unchanged; neutral pixels stay neutral; color:zx-cells, color:c64-cells, color:c64-multicolor-cells and color:msx1-cells unchanged"
 done
 
 # 15. With srgb, 128 has 21.6% of white's light, and pure ordered dithering
@@ -504,7 +508,7 @@ for mode in "--palette websafe216" "--levels 6"; do
       || fail "color:palette-exact alone, $mode --kernel $kernel --serpentine: output differs from input"
   done
 done
-for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
+for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "c64-multicolor c64-multicolor-cells 320x200" "msx1-screen2 msx1-cells 256x192"; do
   set -- $screen
   for mode in "--kernel floyd-steinberg" "--bayer 8 --kernel floyd-steinberg"; do
     $cli $out/color-$2-$3.png $out/$1.png --machine $1 $mode --serpentine >/dev/null
@@ -512,7 +516,7 @@ for screen in "zx-spectrum zx-cells 256x192" "c64-hires c64-cells 320x200" "msx1
       || fail "color:$2 alone, --machine $1 $mode --serpentine: output differs from input"
   done
 done
-pass "--serpentine: changes the result in the gray pipeline, per channel and on a ZX Spectrum screen, and the report names it; a row alone unchanged; color:palette-exact, color:zx-cells, color:c64-cells and color:msx1-cells unchanged"
+pass "--serpentine: changes the result in the gray pipeline, per channel and on a ZX Spectrum screen, and the report names it; a row alone unchanged; color:palette-exact, color:zx-cells, color:c64-cells, color:c64-multicolor-cells and color:msx1-cells unchanged"
 
 # 19. --kernel ostromoukhov: weights by the pixel's tone (the library's
 #     ostromoukhov). The library checks it against its reference
@@ -635,3 +639,92 @@ result=$(node -e '
 [ "$result" = ok ] \
   && pass "color composite at 256x192, --machine msx1-screen2 to an .sc2: read as RECOIL does, the PNG's picture" \
   || fail "color composite at 256x192, --machine msx1-screen2 to an .sc2: $result"
+
+# 22. A Koala Painter file (.koa) of the color composite on a blue
+#     background, read here as RECOIL, the library behind many C64 picture
+#     viewers, reads one (its DecodeIpt and GetC64Multicolor): the bitmap
+#     from offset 2, two bits a wide pixel, the leftmost in the highest
+#     two; the screen memory from 8002, the color RAM's bytes from 9002,
+#     the background at 10002; 00 the background, 01 the screen byte's
+#     upper half, 10 its lower, 11 the color RAM's; with Colodore's values
+#     written out here. It must match the PNG of the same run pixel for
+#     pixel, be 10,003 bytes long, load at 24576 and hold the background 6.
+#     The .kla of the same run is the same file. The .prg of the same run
+#     (the viewer, then the screen memory at 3072, the color RAM's bytes at
+#     4096, the swap routine at 5120 and the bitmap at 8192) must hold the
+#     Koala file's parts, list as the multicolor viewer with the border and
+#     the background 6 (line 30), and its routine must be the one written
+#     out here from its listing.
+$cli $out/color-320x200.png $out/c64mc-color.png --machine c64-multicolor --machine-background blue --bayer 2 >/dev/null
+$cli $out/color-320x200.png $out/c64mc-color.koa --machine c64-multicolor --machine-background blue --bayer 2 >/dev/null
+$cli $out/color-320x200.png $out/c64mc-color.kla --machine c64-multicolor --machine-background 6 --bayer 2 >/dev/null
+$cli $out/color-320x200.png $out/c64mc-color.prg --machine c64-multicolor --machine-background blue --bayer 2 >/dev/null
+cmp -s $out/c64mc-color.koa $out/c64mc-color.kla \
+  || fail "color composite at 320x200, --machine c64-multicolor: the .kla differs from the .koa"
+result=$(node -e '
+  const fs = require("fs"); const { PNG } = require("pngjs");
+  const koa = fs.readFileSync(process.argv[1]);
+  const prg = fs.readFileSync(process.argv[2]);
+  const png = PNG.sync.read(fs.readFileSync(process.argv[3]));
+  const problems = [];
+  if (koa.length !== 10003) problems.push(koa.length + " bytes, not 10003");
+  if (koa[0] + 256 * koa[1] !== 24576) problems.push("loads at " + (koa[0] + 256 * koa[1]) + ", not 24576");
+  if (koa[10002] !== 6) problems.push("the background is " + koa[10002] + ", not 6");
+  const colors = [0x000000, 0xffffff, 0x96282e, 0x5bd6ce, 0x9f2dad, 0x41b936, 0x2724c4, 0xeff347,
+    0x9f4815, 0x5e3500, 0xda5f66, 0x474747, 0x787878, 0x91ff84, 0x6864ff, 0xaeaeae];
+  let wrong = 0;
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 320; x++) {
+    const offset = (y & ~7) * 40 + (x & ~7) + (y & 7);
+    const cell = offset >> 3;
+    const pair = (koa[2 + offset] >> (~x & 6)) & 3;
+    const code = [koa[10002], koa[8002 + cell] >> 4, koa[8002 + cell] & 15, koa[9002 + cell] & 15][pair];
+    const rgb = colors[code];
+    const i = (y * 320 + x) * 4;
+    if (png.data[i] !== rgb >> 16 || png.data[i + 1] !== ((rgb >> 8) & 255) || png.data[i + 2] !== (rgb & 255)) wrong++;
+  }
+  if (wrong > 0) problems.push(wrong + " pixels differ");
+  if (prg.length !== 14145) problems.push("the .prg has " + prg.length + " bytes, not 14145");
+  if (prg[0] + 256 * prg[1] !== 2049) problems.push("the .prg loads at " + (prg[0] + 256 * prg[1]) + ", not 2049");
+  const at = (address) => prg[address - 2049 + 2] ?? 0;
+  const same = (what, from, koaFrom, n) => {
+    for (let o = 0; o < n; o++) if (at(from + o) !== koa[koaFrom + o]) { problems.push("the .prg and the .koa differ in the " + what + ", at offset " + o); return; }
+  };
+  same("bitmap", 8192, 2, 8000);
+  same("screen memory", 3072, 8002, 1000);
+  same("color RAM", 4096, 9002, 1000);
+  const routine = [0xa2, 0x00];
+  for (let page = 0; page < 4; page++)
+    routine.push(0xbd, 0x00, 0xd8 + page, 0xbc, 0x00, 0x10 + page, 0x9d, 0x00, 0x10 + page, 0x98, 0x9d, 0x00, 0xd8 + page);
+  routine.push(0xe8, 0xd0, 0xc9, 0x60);
+  for (let o = 0; o < routine.length; o++) if (at(5120 + o) !== routine[o]) { problems.push("the swap routine differs at " + (5120 + o)); break; }
+  const tokens = { 0xC2: "PEEK", 0x97: "POKE", 0xAF: "AND", 0xB0: "OR", 0xA1: "GET", 0x8B: "IF", 0xA7: "THEN", 0xB2: "=", 0x9E: "SYS" };
+  const lines = [];
+  for (let address = 2049; at(address) + at(address + 1) > 0 && lines.length < 100; ) {
+    let end = address + 4;
+    while (at(end) !== 0) end++;
+    const link = at(address) + 256 * at(address + 1);
+    if (link !== end + 1) { problems.push("a line links to " + link + ", not " + (end + 1)); break; }
+    let text = "", plain = "";
+    for (let a = address + 4; a < end; a++) {
+      text += tokens[at(a)] ?? (at(a) < 128 ? String.fromCharCode(at(a)) : "{" + at(a) + "}");
+      plain += tokens[at(a)] ? "_" : String.fromCharCode(at(a));
+    }
+    if (Object.values(tokens).some((k) => plain.includes(k))) problems.push("a keyword stored as letters: " + plain);
+    lines.push((at(address + 2) + 256 * at(address + 3)) + " " + text);
+    address = link;
+  }
+  const expected = [
+    "10 B=PEEK(53280):C=PEEK(53281):D=PEEK(53265):E=PEEK(53270):M=PEEK(53272)",
+    "20 POKE 53265,D AND 239:SYS 5120",
+    "30 POKE 53280,6:POKE 53281,6:POKE 53272,56:POKE 53270,E OR 16:POKE 53265,D OR 32",
+    "40 POKE 198,0",
+    "50 GET K$:IF K$=\"\" THEN 50",
+    "60 POKE 53265,D AND 239:SYS 5120",
+    "70 POKE 53272,M:POKE 53270,E:POKE 53281,C:POKE 53280,B:POKE 53265,D",
+  ];
+  if (lines.join("\n") !== expected.join("\n")) problems.push("the viewer lists as: " + lines.join(" / "));
+  console.log(problems.length > 0 ? problems.join("; ") : "ok");' \
+  $out/c64mc-color.koa $out/c64mc-color.prg $out/c64mc-color.png)
+[ "$result" = ok ] \
+  && pass "color composite at 320x200, --machine c64-multicolor on blue to a .koa (and .kla) and a .prg: read as RECOIL does, the PNG's picture; the .prg the same screen, its viewer and routine" \
+  || fail "color composite at 320x200, --machine c64-multicolor on blue to a .koa and a .prg: $result"

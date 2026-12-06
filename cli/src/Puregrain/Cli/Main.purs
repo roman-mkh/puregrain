@@ -24,7 +24,7 @@ import Node.FS.Sync (writeFile)
 import Node.Process (argv, exit', setExitCode)
 import Options.Applicative (ParserResult(..), handleParseResult, renderFailure)
 import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), Options, describeQuantizer, gammaName, kernelName, parseOptions, programName)
-import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, gammaOf, isNeutral, paramsOf, pipelineFor, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, koalaFile, gammaOf, isNeutral, paramsOf, pipelineFor, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
 import Puregrain.Cli.Png (readRgbRows, writeGrayRows, writeRgbRows)
 import Puregrain.Cli.Timing (timed)
 -- A specialty module, outside the facade, imported directly as an
@@ -100,10 +100,10 @@ run opts = do
       report ms "RGB"
       writeRgbRows opts.output (coerce out)
       log $ "Wrote " <> opts.output <> " (RGB PNG)"
-    Screen { machine, palette, rule } -> do
-      note <- either throw pure (screenSizeCheck opts.format machine width (Array.length image))
+    Screen screen -> do
+      note <- either throw pure (screenSizeCheck opts.format screen.machine width (Array.length image))
       maybe (pure unit) log note
-      { ms, result: out } <- timed (ditherScreen params machine palette rule) image
+      { ms, result: out } <- timed (ditherScreen params screen) image
       report ms "RGB"
       case opts.format of
         Png -> do
@@ -125,6 +125,10 @@ run opts = do
           bytes <- either throw pure (artStudioFile out)
           writeBytes opts.output bytes
           log $ "Wrote " <> opts.output <> " (Art Studio picture, " <> show (Array.length bytes) <> " bytes)"
+        Koa -> do
+          bytes <- either throw pure (koalaFile out)
+          writeBytes opts.output bytes
+          log $ "Wrote " <> opts.output <> " (Koala Painter picture, " <> show (Array.length bytes) <> " bytes)"
         Sc2 -> do
           bytes <- either throw pure (sc2File out)
           writeBytes opts.output bytes

@@ -17,7 +17,7 @@ import ExitCodes as ExitCode
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (readTextFile)
 import Options.Applicative (ParserResult(..), renderFailure)
-import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), Options, QuantizerChoice(..), allFormats, allGammas, allKernels, allMachinePalettes, allMachines, allPalettes, formatName, gammaName, kernelName, machineName, machinePaletteName, paletteName, parseOptions, programName, version)
+import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), Options, QuantizerChoice(..), allFormats, allGammas, allKernels, allMachinePalettes, allMachines, allPalettes, backgroundNames, describeQuantizer, formatName, gammaName, kernelName, machineName, machinePaletteName, paletteName, parseOptions, programName, version)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 
@@ -69,7 +69,18 @@ files = [ "in.png", "out.png" ]
 
 -- | The ZX Spectrum's screen, with or without a Bayer map's side.
 zx :: Maybe Int -> QuantizerChoice
-zx bayer = Machine { name: ZxSpectrumScreen, palette: FullPalette, bayer }
+zx bayer = Machine { name: ZxSpectrumScreen, palette: FullPalette, background: Nothing, bayer }
+
+-- | A machine's screen with a palette and a Bayer map's side or none, and
+-- | its default background: black (0) for the C64's multicolor screen, the
+-- | one with a background, none for the others.
+machineOf :: MachineName -> MachinePaletteName -> Maybe Int -> QuantizerChoice
+machineOf name palette bayer =
+  Machine { name, palette, background: if name == C64MulticolorScreen then Just 0 else Nothing, bayer }
+
+-- | The C64's multicolor screen on a background, by its code.
+multicolorOn :: Int -> QuantizerChoice
+multicolorOn code = Machine { name: C64MulticolorScreen, palette: FullPalette, background: Just code, bayer: Nothing }
 
 spec :: Spec Unit
 spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.md)" do
@@ -92,20 +103,20 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
 
     it "--machine accepts every machine's name" do
       for_ allMachines \m ->
-        parse (files <> [ "--machine", machineName m ]) `shouldEqual` Right (defaults { quantizer = Machine { name: m, palette: FullPalette, bayer: Nothing } })
+        parse (files <> [ "--machine", machineName m ]) `shouldEqual` Right (defaults { quantizer = machineOf m FullPalette Nothing })
 
     it "--format accepts every format's name (with the machine its file needs)" do
       for_ allFormats \f -> do
-        let machine = if f == Prg || f == Art then C64HiresScreen else if f == Sc2 then Msx1Screen2 else ZxSpectrumScreen
+        let machine = if f == Prg || f == Art then C64HiresScreen else if f == Koa then C64MulticolorScreen else if f == Sc2 then Msx1Screen2 else ZxSpectrumScreen
         parse (files <> [ "--machine", machineName machine, "--format", formatName f ])
-          `shouldEqual` Right (defaults { quantizer = Machine { name: machine, palette: FullPalette, bayer: Nothing }, format = f })
+          `shouldEqual` Right (defaults { quantizer = machineOf machine FullPalette Nothing, format = f })
 
     it "the documented kernel, palette, machine and format names are exactly the ones in the README" do
       map kernelName allKernels `shouldEqual`
         [ "floyd-steinberg", "atkinson", "jjn", "stucki", "burkes", "sierra-3", "sierra-2", "sierra-lite", "fan", "shiau-fan", "shiau-fan-2", "ostromoukhov", "zhou-fang", "none" ]
       map paletteName allPalettes `shouldEqual` [ "bw", "websafe216", "cga16", "ansi16", "ansi256", "c64", "zx15", "msx1" ]
-      map machineName allMachines `shouldEqual` [ "zx-spectrum", "c64-hires", "msx1-screen2" ]
-      map formatName allFormats `shouldEqual` [ "png", "scr", "tap", "prg", "art", "sc2" ]
+      map machineName allMachines `shouldEqual` [ "zx-spectrum", "c64-hires", "c64-multicolor", "msx1-screen2" ]
+      map formatName allFormats `shouldEqual` [ "png", "scr", "tap", "prg", "art", "koa", "sc2" ]
       map machinePaletteName allMachinePalettes `shouldEqual` [ "full", "normal", "bright" ]
 
     it "without --format, the output's extension picks the format, in any case" do
@@ -115,10 +126,13 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
           `shouldEqual` Right (defaults { output = output, quantizer = zx Nothing, format = format })
       for_ [ Tuple "pic.Prg" Prg, Tuple "PIC.ART" Art ] \(Tuple output format) ->
         parse [ "in.png", output, "--machine", "c64-hires" ]
-          `shouldEqual` Right (defaults { output = output, quantizer = Machine { name: C64HiresScreen, palette: FullPalette, bayer: Nothing }, format = format })
+          `shouldEqual` Right (defaults { output = output, quantizer = machineOf C64HiresScreen FullPalette Nothing, format = format })
+      for_ [ Tuple "pic.prg" Prg, Tuple "pic.koa" Koa, Tuple "PIC.KLA" Koa, Tuple "pic.Kla" Koa ] \(Tuple output format) ->
+        parse [ "in.png", output, "--machine", "c64-multicolor" ]
+          `shouldEqual` Right (defaults { output = output, quantizer = multicolorOn 0, format = format })
       for_ [ "pic.sc2", "PIC.SC2" ] \output ->
         parse [ "in.png", output, "--machine", "msx1-screen2" ]
-          `shouldEqual` Right (defaults { output = output, quantizer = Machine { name: Msx1Screen2, palette: FullPalette, bayer: Nothing }, format = Sc2 })
+          `shouldEqual` Right (defaults { output = output, quantizer = machineOf Msx1Screen2 FullPalette Nothing, format = Sc2 })
 
     it "--format wins over the extension: --format png writes a PNG under any name" do
       parse [ "in.png", "out.jpg", "--format", "png" ] `shouldEqual` Right (defaults { output = "out.jpg" })
@@ -133,18 +147,18 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
     it "--machine-palette full, normal or bright, with --machine, and with --bayer" do
       for_ allMachinePalettes \p -> do
         parse (files <> [ "--machine", "zx-spectrum", "--machine-palette", machinePaletteName p ])
-          `shouldEqual` Right (defaults { quantizer = Machine { name: ZxSpectrumScreen, palette: p, bayer: Nothing } })
+          `shouldEqual` Right (defaults { quantizer = machineOf ZxSpectrumScreen p Nothing })
         parse (files <> [ "--machine-palette", machinePaletteName p, "--machine", "zx-spectrum", "--bayer", "8" ])
-          `shouldEqual` Right (defaults { kernel = NoDiffusion, quantizer = Machine { name: ZxSpectrumScreen, palette: p, bayer: Just 8 } })
+          `shouldEqual` Right (defaults { kernel = NoDiffusion, quantizer = machineOf ZxSpectrumScreen p (Just 8) })
 
     it "--machine c64-hires offers only --machine-palette full" do
       parse (files <> [ "--machine", "c64-hires", "--machine-palette", "full" ])
-        `shouldEqual` Right (defaults { quantizer = Machine { name: C64HiresScreen, palette: FullPalette, bayer: Nothing } })
+        `shouldEqual` Right (defaults { quantizer = machineOf C64HiresScreen FullPalette Nothing })
 
     it "--machine works with any kernel and with --gray" do
       for_ allMachines \m ->
         parse (files <> [ "--machine", machineName m, "-k", "atkinson", "--gray" ])
-          `shouldEqual` Right (defaults { kernel = Atkinson, quantizer = Machine { name: m, palette: FullPalette, bayer: Nothing }, gray = true })
+          `shouldEqual` Right (defaults { kernel = Atkinson, quantizer = machineOf m FullPalette Nothing, gray = true })
 
     it "--machine with --bayer N: ordered dithering inside the cells, pure unless --kernel is given" do
       parse (files <> [ "--machine", "zx-spectrum", "--bayer", "8" ])
@@ -152,7 +166,7 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
       parse (files <> [ "--bayer", "4", "--machine", "zx-spectrum", "-k", "atkinson", "--format", "scr" ])
         `shouldEqual` Right (defaults { kernel = Atkinson, quantizer = zx (Just 4), format = Scr })
       parse (files <> [ "--machine", "c64-hires", "--bayer", "8" ])
-        `shouldEqual` Right (defaults { kernel = NoDiffusion, quantizer = Machine { name: C64HiresScreen, palette: FullPalette, bayer: Just 8 } })
+        `shouldEqual` Right (defaults { kernel = NoDiffusion, quantizer = machineOf C64HiresScreen FullPalette (Just 8) })
 
     it "--threshold takes a number, --levels a whole number" do
       parse (files <> [ "--threshold", "96.5" ]) `shouldEqual` Right (defaults { quantizer = Threshold 96.5 })
@@ -216,7 +230,7 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
         parse (files <> [ "--machine", machineName m ] <> extra) `shouldSatisfy` failsWith "the machine defines the colors"
 
     it "an unknown machine, listing the valid names" do
-      parse (files <> [ "--machine", "c64" ]) `shouldSatisfy` failsWith "use one of: zx-spectrum, c64-hires, msx1-screen2"
+      parse (files <> [ "--machine", "c64" ]) `shouldSatisfy` failsWith "use one of: zx-spectrum, c64-hires, c64-multicolor, msx1-screen2"
 
     it "--machine-palette without --machine, saying why, and an unknown one, listing the valid names" do
       parse (files <> [ "--machine-palette", "normal" ]) `shouldSatisfy`
@@ -224,27 +238,38 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
       parse (files <> [ "--machine", "zx-spectrum", "--machine-palette", "pastel" ]) `shouldSatisfy`
         failsWith "use one of: full, normal, bright"
 
-    it "--machine-palette normal or bright with c64-hires or msx1-screen2, listing the machine's palettes" do
-      for_ [ "c64-hires", "msx1-screen2" ] \m -> for_ [ "normal", "bright" ] \p ->
+    it "--machine-palette normal or bright with c64-hires, c64-multicolor or msx1-screen2, listing the machine's palettes" do
+      for_ [ "c64-hires", "c64-multicolor", "msx1-screen2" ] \m -> for_ [ "normal", "bright" ] \p ->
         parse (files <> [ "--machine", m, "--machine-palette", p ]) `shouldSatisfy`
           failsWith ("--machine-palette " <> p <> " isn't one of " <> m <> "'s palettes; use one of: full")
 
     it "scr or tap output without --machine zx-spectrum, from --format or the extension, saying why" do
-      for_ [ "scr", "tap" ] \format -> for_ [ [], [ "--levels", "4" ], [ "--palette", "zx15" ], [ "--machine", "c64-hires" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
+      for_ [ "scr", "tap" ] \format -> for_ [ [], [ "--levels", "4" ], [ "--palette", "zx15" ], [ "--machine", "c64-hires" ], [ "--machine", "c64-multicolor" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
         parse (files <> [ "--format", format ] <> extra) `shouldSatisfy`
           failsWith (format <> " output needs --machine zx-spectrum: the file holds a ZX Spectrum screen")
         parse ([ "in.png", "out." <> format ] <> extra) `shouldSatisfy`
           failsWith (format <> " output needs --machine zx-spectrum: the file holds a ZX Spectrum screen")
 
-    it "prg or art output without --machine c64-hires, from --format or the extension, saying why" do
-      for_ [ "prg", "art" ] \format -> for_ [ [], [ "--levels", "4" ], [ "--machine", "zx-spectrum" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
-        parse (files <> [ "--format", format ] <> extra) `shouldSatisfy`
-          failsWith (format <> " output needs --machine c64-hires: the file holds a C64 hires screen")
-        parse ([ "in.png", "out." <> format ] <> extra) `shouldSatisfy`
-          failsWith (format <> " output needs --machine c64-hires: the file holds a C64 hires screen")
+    it "prg output without either C64 screen, art without --machine c64-hires, koa without --machine c64-multicolor, from --format or the extension, saying why" do
+      for_ [ [], [ "--levels", "4" ], [ "--machine", "zx-spectrum" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
+        parse (files <> [ "--format", "prg" ] <> extra) `shouldSatisfy`
+          failsWith "prg output needs --machine c64-hires or c64-multicolor: the file holds a C64 screen"
+        parse ([ "in.png", "out.prg" ] <> extra) `shouldSatisfy`
+          failsWith "prg output needs --machine c64-hires or c64-multicolor: the file holds a C64 screen"
+      for_ [ [], [ "--levels", "4" ], [ "--machine", "zx-spectrum" ], [ "--machine", "c64-multicolor" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
+        parse (files <> [ "--format", "art" ] <> extra) `shouldSatisfy`
+          failsWith "art output needs --machine c64-hires: the file holds a C64 hires screen"
+        parse ([ "in.png", "out.art" ] <> extra) `shouldSatisfy`
+          failsWith "art output needs --machine c64-hires: the file holds a C64 hires screen"
+      for_ [ [], [ "--levels", "4" ], [ "--machine", "zx-spectrum" ], [ "--machine", "c64-hires" ], [ "--machine", "msx1-screen2" ] ] \extra -> do
+        parse (files <> [ "--format", "koa" ] <> extra) `shouldSatisfy`
+          failsWith "koa output needs --machine c64-multicolor: the file holds a C64 multicolor screen"
+        for_ [ "out.koa", "out.kla" ] \output ->
+          parse ([ "in.png", output ] <> extra) `shouldSatisfy`
+            failsWith "koa output needs --machine c64-multicolor: the file holds a C64 multicolor screen"
 
     it "sc2 output without --machine msx1-screen2, from --format or the extension, saying why" do
-      for_ [ [], [ "--palette", "msx1" ], [ "--machine", "zx-spectrum" ], [ "--machine", "c64-hires" ] ] \extra -> do
+      for_ [ [], [ "--palette", "msx1" ], [ "--machine", "zx-spectrum" ], [ "--machine", "c64-hires" ], [ "--machine", "c64-multicolor" ] ] \extra -> do
         parse (files <> [ "--format", "sc2" ] <> extra) `shouldSatisfy`
           failsWith "sc2 output needs --machine msx1-screen2: the file holds an MSX1 SCREEN 2"
         parse ([ "in.png", "out.sc2" ] <> extra) `shouldSatisfy`
@@ -253,10 +278,10 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
     it "an output whose extension names no format, without --format, with advice" do
       for_ [ "out.jpg", "out.pgn", "out", "out.", ".png", "v1.2/out" ] \output ->
         parse [ "in.png", output ] `shouldSatisfy`
-          failsWith ("can't tell the output format from \"" <> output <> "\": name it .png, .scr, .tap, .prg, .art or .sc2, or give --format png, scr, tap, prg, art or sc2")
+          failsWith ("can't tell the output format from \"" <> output <> "\": name it .png, .scr, .tap, .prg, .art, .koa, .kla or .sc2, or give --format png, scr, tap, prg, art, koa or sc2")
 
     it "an unknown format, listing the valid names" do
-      parse (files <> [ "--format", "gif" ]) `shouldSatisfy` failsWith "use one of: png, scr, tap, prg, art, sc2"
+      parse (files <> [ "--format", "gif" ]) `shouldSatisfy` failsWith "use one of: png, scr, tap, prg, art, koa, sc2"
 
     it "a threshold that isn't a number" do
       parse (files <> [ "--threshold", "half" ]) `shouldSatisfy` isLeft
@@ -266,6 +291,44 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
       parse [ "in.png" ] `shouldSatisfy` failsWith "Missing"
       parse [ "in.png", "out.png", "extra.png" ] `shouldSatisfy` isLeft
       parse (files <> [ "--bogus" ]) `shouldSatisfy` isLeft
+
+  describe "--machine-background" do
+    it "takes each C64 color's name, and its code, with --machine c64-multicolor" do
+      for_ (Array.mapWithIndex Tuple (backgroundNames C64MulticolorScreen)) \(Tuple code name) -> do
+        parse (files <> [ "--machine", "c64-multicolor", "--machine-background", name ]) `shouldEqual` Right (defaults { quantizer = multicolorOn code })
+        parse (files <> [ "--machine-background", show code, "--machine", "c64-multicolor" ]) `shouldEqual` Right (defaults { quantizer = multicolorOn code })
+
+    it "the documented names are exactly the ones in the README, by code, black the default; the other screens have none" do
+      backgroundNames C64MulticolorScreen `shouldEqual`
+        [ "black", "white", "red", "cyan", "purple", "green", "blue", "yellow", "orange", "brown", "light-red", "dark-grey", "grey", "light-green", "light-blue", "light-grey" ]
+      parse (files <> [ "--machine", "c64-multicolor" ]) `shouldEqual` Right (defaults { quantizer = multicolorOn 0 })
+      for_ [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ] \m -> backgroundNames m `shouldEqual` []
+
+    it "works with --bayer, any kernel, --gray, --gamma and either C64 file" do
+      parse (files <> [ "--machine", "c64-multicolor", "--machine-background", "blue", "--bayer", "2" ])
+        `shouldEqual` Right (defaults { kernel = NoDiffusion, quantizer = Machine { name: C64MulticolorScreen, palette: FullPalette, background: Just 6, bayer: Just 2 } })
+      parse [ "in.png", "out.kla", "--machine", "c64-multicolor", "--machine-background", "11", "-k", "atkinson", "--gray", "--gamma", "srgb" ]
+        `shouldEqual` Right (defaults { output = "out.kla", kernel = Atkinson, quantizer = multicolorOn 11, format = Koa, gray = true, gamma = GammaSrgb })
+
+    it "is rejected without --machine, and with a screen that has no background, saying why" do
+      parse (files <> [ "--machine-background", "blue" ]) `shouldSatisfy`
+        failsWith "--machine-background needs --machine c64-multicolor: it sets the background of a machine's screen"
+      for_ [ "zx-spectrum", "c64-hires", "msx1-screen2" ] \m ->
+        parse (files <> [ "--machine", m, "--machine-background", "black" ]) `shouldSatisfy`
+          failsWith ("--machine-background works only with --machine c64-multicolor: " <> m <> "'s screen has no background of its own")
+
+    it "rejects an unknown name or code, listing the names with their codes" do
+      for_ [ "gray", "Blue", "16", "-1", "06", "lightblue", "" ] \color ->
+        parse (files <> [ "--machine", "c64-multicolor", "--machine-background", color ]) `shouldSatisfy`
+          failsWith ("unknown machine background \"" <> color <> "\" for c64-multicolor; use a color's name or code: black (0), white (1), red (2), cyan (3), purple (4), green (5), blue (6), yellow (7), orange (8), brown (9), light-red (10), dark-grey (11), grey (12), light-green (13), light-blue (14), light-grey (15)")
+
+    it "is named in the report line when it isn't black" do
+      describeQuantizer (multicolorOn 0) `shouldEqual` "c64-multicolor"
+      describeQuantizer (Machine { name: C64MulticolorScreen, palette: FullPalette, background: Just 14, bayer: Just 4 }) `shouldEqual` "c64-multicolor on light-blue, Bayer 4x4"
+
+    it "is in the help, with the names and their codes" do
+      helpText `shouldSatisfy` contains (Pattern "--machine-background COLOR")
+      helpText `shouldSatisfy` contains (Pattern "light-grey (15)")
 
   describe "--serpentine" do
     it "turns serpentine scanning on, with every kernel but none" do

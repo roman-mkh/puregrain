@@ -30,7 +30,13 @@ Then (2026-12-06, the user's idea): `Puregrain.Machine.C64` split into
 which it re-exports, unchanged for users; `at`, `word`, `luma`,
 `isGrid` and `sizeOf` shared by the three machines
 (`Puregrain.Internal.Machine`); `C64Spec` split likewise. Every output
-byte-identical. **Next:** phase 3, the CLI.
+byte-identical. **Phase 3** (2026-12-06): the CLI, `--machine c64-multicolor`,
+`--machine-background` (a C64 color's name or code, the user's choice;
+named in the report line when not black), `--format koa` (`.koa` and
+`.kla`), `prg` for both C64 screens; the tile `color:c64-multicolor-cells`
+in check-cli's checks 6, 14 and 18, check 22 reading the `.koa` and the
+`.prg` back, a Koala configuration in `check:npm`. **Next:** phase 4,
+the lab.
 
 ## The mode
 

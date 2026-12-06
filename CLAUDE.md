@@ -222,7 +222,7 @@ from the code alone.
   `npm run check:npm` (`scripts/check-npm.mjs`, after `npm:build`):
   packs `npm/dist/`, installs the tarball into an empty temporary folder
   (pngjs from the registry: it needs the network), runs the command
-  through npm's link, compares eight configurations with the launcher
+  through npm's link, compares nine configurations with the launcher
   byte for byte (a `.tap` carries its file's name, so both outputs are
   named alike), checks that imports are refused, and compares the
   notices with what esbuild bundles, for both bundles; a package without
