@@ -20,7 +20,7 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck, quickCheck')
 
-import Puregrain.Cells (cellColors, ditherCells, ditherCellsBy, nearestInCell, orderedInCell)
+import Puregrain.Cells (cellColors, ditherCells, ditherCellsBy, modeCandidates, modePalette, modeSize, nearestInCell, orderedInCell)
 import Puregrain.Dither (DitherParams, defaults, withGamma, withKernel)
 import Puregrain.Gamma (Gamma, gammaSrgb)
 import Puregrain.Kernel (Kernel, floydSteinberg)
@@ -171,13 +171,13 @@ instance Arbitrary NormalPicture where
   arbitrary = do
     columns <- chooseInt 1 3
     rows <- chooseInt 1 3
-    NormalPicture <<< _.image <$> genScreenFrom normalScreen.candidates columns rows
+    NormalPicture <<< _.image <$> genScreenFrom (modeCandidates normalScreen) columns rows
 
 instance Arbitrary BrightPicture where
   arbitrary = do
     columns <- chooseInt 1 3
     rows <- chooseInt 1 3
-    BrightPicture <<< _.image <$> genScreenFrom brightScreen.candidates columns rows
+    BrightPicture <<< _.image <$> genScreenFrom (modeCandidates brightScreen) columns rows
 
 -- | A whole screen of valid cells, 256 × 192 pixels.
 newtype FullScreen = FullScreen Screen
@@ -222,24 +222,24 @@ spec = describe "Puregrain.Machine.ZxSpectrum" do
     -- The size needs its own check: a valid picture stays unchanged with
     -- smaller cells too, since a piece of a valid cell is valid.
     it "is 8x8 cells, with the attributes in their order and their colors" do
-      screen.size `shouldEqual` { width: 8, height: 8 }
-      NEA.toArray screen.candidates `shouldEqual` all71
-      map (cellColors <<< screen.palette) all71 `shouldEqual` map colorsOf all71
+      (modeSize screen) `shouldEqual` { width: 8, height: 8 }
+      NEA.toArray (modeCandidates screen) `shouldEqual` all71
+      map (cellColors <<< (modePalette screen)) all71 `shouldEqual` map colorsOf all71
 
   describe "normalScreen and brightScreen" do
     it "normalScreen has the 36 attributes without BRIGHT, in their usual order, and the same cells and colors" do
-      Array.length (NEA.toArray normalScreen.candidates) `shouldEqual` 36
-      NEA.toArray normalScreen.candidates `shouldEqual` Array.filter (not <<< bright) all71
-      normalScreen.size `shouldEqual` { width: 8, height: 8 }
-      map (cellColors <<< normalScreen.palette) all71 `shouldEqual` map colorsOf all71
+      Array.length (NEA.toArray (modeCandidates normalScreen)) `shouldEqual` 36
+      NEA.toArray (modeCandidates normalScreen) `shouldEqual` Array.filter (not <<< bright) all71
+      (modeSize normalScreen) `shouldEqual` { width: 8, height: 8 }
+      map (cellColors <<< (modePalette normalScreen)) all71 `shouldEqual` map colorsOf all71
 
     it "brightScreen has black and the 35 attributes with BRIGHT, in their usual order, and the same cells and colors" do
       let black a = ink a == 0 && paper a == 0
-      Array.length (NEA.toArray brightScreen.candidates) `shouldEqual` 36
-      NEA.toArray brightScreen.candidates `shouldEqual` Array.filter (\a -> bright a || black a) all71
-      Array.filter (\a -> not (bright a) && not (black a)) (NEA.toArray brightScreen.candidates) `shouldEqual` []
-      brightScreen.size `shouldEqual` { width: 8, height: 8 }
-      map (cellColors <<< brightScreen.palette) all71 `shouldEqual` map colorsOf all71
+      Array.length (NEA.toArray (modeCandidates brightScreen)) `shouldEqual` 36
+      NEA.toArray (modeCandidates brightScreen) `shouldEqual` Array.filter (\a -> bright a || black a) all71
+      Array.filter (\a -> not (bright a) && not (black a)) (NEA.toArray (modeCandidates brightScreen)) `shouldEqual` []
+      (modeSize brightScreen) `shouldEqual` { width: 8, height: 8 }
+      map (cellColors <<< (modePalette brightScreen)) all71 `shouldEqual` map colorsOf all71
 
     it "each leaves a picture made only of its own valid cells unchanged, with any kernel and rule" do
       quickCheck \(TestKernel kernel) (TestCellQuantizer rule) (NormalPicture picture) ->

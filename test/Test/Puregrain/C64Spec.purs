@@ -21,7 +21,7 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck, quickCheck')
 
-import Puregrain.Cells (cellColors, ditherCells, ditherCellsBy, nearestInCell, orderedInCell)
+import Puregrain.Cells (cellColors, ditherCells, ditherCellsBy, modeCandidates, modePalette, modeSize, nearestInCell, orderedInCell)
 import Puregrain.Dither (DitherParams, defaults, withGamma, withKernel)
 import Puregrain.Gamma (Gamma, gammaSrgb)
 import Puregrain.Kernel (Kernel, floydSteinberg)
@@ -273,9 +273,9 @@ spec = describe "Puregrain.Machine.C64" do
 
   describe "hiresScreen" do
     it "is 8x8 cells, with the hires cells in their order and their colors" do
-      hiresScreen.size `shouldEqual` { width: 8, height: 8 }
-      NEA.toArray hiresScreen.candidates `shouldEqual` all136
-      map (cellColors <<< hiresScreen.palette) all136 `shouldEqual` map colorsOf all136
+      (modeSize hiresScreen) `shouldEqual` { width: 8, height: 8 }
+      NEA.toArray (modeCandidates hiresScreen) `shouldEqual` all136
+      map (cellColors <<< (modePalette hiresScreen)) all136 `shouldEqual` map colorsOf all136
 
     -- Holds only because of the order: grey, for example, lies on the
     -- line from black to white, so a cell of black and grey fits black

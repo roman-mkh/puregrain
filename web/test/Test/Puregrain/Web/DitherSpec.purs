@@ -8,7 +8,7 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
 import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, ansi16, ansi256, blackWhite, c64, cga16, msx1, zxSpectrum)
-import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
+import Puregrain.Cells (CellQuantizer, ditherCells, modeCandidates, modeSize, nearestInCell, orderedInCell)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -161,7 +161,7 @@ spec = describe "Puregrain.Web.Dither" do
 
     it "maps each of the Spectrum's palettes to the library's screen mode" do
       -- A mode holds a function, so it's compared by its cell size and candidates.
-      let same mode expected = { size: mode.size, candidates: mode.candidates } `shouldEqual` { size: expected.size, candidates: expected.candidates }
+      let same mode expected = { size: (modeSize mode), candidates: (modeCandidates mode) } `shouldEqual` { size: (modeSize expected), candidates: (modeCandidates expected) }
       same (zxModeOf FullPalette) Zx.screen
       same (zxModeOf NormalPalette) Zx.normalScreen
       same (zxModeOf BrightPalette) Zx.brightScreen

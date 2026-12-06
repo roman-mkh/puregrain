@@ -44,7 +44,7 @@ import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String.CodeUnits (toCharArray)
 import Data.Traversable (traverse)
 import Partial.Unsafe (unsafePartial)
-import Puregrain.Cells (CellMode, CellPalette, colorPair, singleColor)
+import Puregrain.Cells (CellMode, CellPalette, cellMode, colorPair, singleColor)
 import Puregrain.Internal.Util (isGrid, sizeOf)
 import Puregrain.Palette (distance2)
 import Puregrain.Palette.Presets (c64)
@@ -110,7 +110,7 @@ hiresPalette (HiresCell c) =
 -- | pixels, each using one of the `hiresCells`, tried in their order, with
 -- | `hiresPalette`'s colors.
 hiresScreen :: CellMode HiresCell
-hiresScreen = { size: { width: 8, height: 8 }, palette: hiresPalette, candidates: hiresCells }
+hiresScreen = cellMode { size: { width: 8, height: 8 }, palette: hiresPalette, candidates: hiresCells }
 
 -- | A dithered hires screen as a `.prg` file: a C64 program that shows the
 -- | picture by itself. Open it in an emulator, which starts it, or load

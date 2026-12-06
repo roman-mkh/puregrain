@@ -57,7 +57,7 @@ import Data.Foldable (foldM)
 import Data.Int (toNumber)
 import Data.Traversable (traverse)
 import Partial.Unsafe (unsafePartial)
-import Puregrain.Cells (CellMode, CellPalette, colorPair, singleColor)
+import Puregrain.Cells (CellMode, CellPalette, cellMode, colorPair, modeCandidates, singleColor)
 import Puregrain.Internal.Util (isGrid, sizeOf)
 import Puregrain.Palette (distance2)
 import Puregrain.Palette.Presets (msx1)
@@ -105,7 +105,7 @@ background (Screen2Cell c) = c.background
 -- | Darker, lighter and nearer are measured on the `msx1` preset's colors;
 -- | `screen2With` measures them on the colors it's given.
 screen2Cells :: NonEmptyArray Screen2Cell
-screen2Cells = screen2.candidates
+screen2Cells = modeCandidates screen2
 
 -- | The cell's colors, for `Puregrain.Cells`: the foreground, then the
 -- | background, or the one color of a single-color cell, in the palette the
@@ -265,7 +265,7 @@ word n = [ n `mod` 256, n / 256 ]
 -- The screen mode for 15 colors, the codes 1 to 15 in order; the caller
 -- has checked the count.
 modeFor :: NonEmptyArray RGB -> CellMode Screen2Cell
-modeFor colors = { size: { width: 8, height: 1 }, palette: screen2Palette, candidates }
+modeFor colors = cellMode { size: { width: 8, height: 1 }, palette: screen2Palette, candidates }
   where
   color code = unsafePartial (NEA.unsafeIndex colors (code - 1))
   cell fg bg = Screen2Cell { foreground: fg, background: bg, foregroundColor: color fg, backgroundColor: color bg }

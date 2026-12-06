@@ -10,6 +10,7 @@
 -- | odd number of rows below.
 module Puregrain.Internal.Row
   ( stepRow
+  , rowLengthProblem
   , orStop
   , initBuilding
   , commitBuilding
@@ -120,12 +121,7 @@ stepRow compiled quantizer state pixels =
   -- it: PureScript evaluates `where` bindings before the body, so work
   -- placed there would run (and, for a longer row, crash) before the check.
   case state.width of
-    Just width | width /= length ->
-      Left
-        ( "puregrain: row " <> show state.nextRow <> " has " <> show length
-            <> " pixels, but the first row has " <> show width
-            <> "; all rows of an image must have the same length"
-        )
+    Just width | width /= length -> Left (rowLengthProblem state.nextRow length width)
     _ ->
       let
         y = state.nextRow
@@ -159,6 +155,17 @@ stepRow compiled quantizer state pixels =
     stepAdapter rowState px =
       let Tuple rowState' q = step compiled.kernel quantizer rowState px
       in { accum: rowState', value: q }
+
+-- | `stepRow`'s message for a row whose length differs from the first
+-- | row's, from the row's index, its length and the first row's length.
+-- | `Puregrain.Cells` checks its rows with it too: with wide pixels, the
+-- | rows it dithers are shorter than the image's, and two lengths can give
+-- | the same number of wide pixels.
+rowLengthProblem :: Int -> Int -> Int -> String
+rowLengthProblem row length width =
+  "puregrain: row " <> show row <> " has " <> show length
+    <> " pixels, but the first row has " <> show width
+    <> "; all rows of an image must have the same length"
 
 -- | The other half of `stepRow`'s contract: its `Left` (a row of a
 -- | different length, a caller's bug) becomes a stop with the same
