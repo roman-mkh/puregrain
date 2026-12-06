@@ -23,8 +23,9 @@ averaged wide pixels; Q4 (a), along the nearest pair; Q6 (b), `CellMode` opaque,
 border is the background; `.kla` as well as `.koa`; Q5, the own colors
 in pairs `01`, `10`, `11` darker first, unused pairs the background's
 code; Q1's score noise-aware, λ = 0.4. **Phase 1** (2026-12-06): the
-cells API as decided, findings below. **Next:** phase 2, the machine
-module.
+cells API as decided, findings below. **Phase 2** (2026-12-06): the
+machine module, `multicolorScreen`, `toKoala`, `toMulticolorPrg`, below.
+**Next:** phase 3, the CLI.
 
 ## The mode
 
@@ -394,6 +395,67 @@ function of the pixel, with nothing built per pixel (`RGB`'s derived
 `Eq`, curried calls and vector records were the rest). The hand-written
 JavaScript prototype takes about 1 s. The other machines got faster too,
 ×0.55 to ×0.80 in the CLI (informal: 7 runs each, medians).
+
+## Phase 2: the machine module, as built
+
+`Puregrain.Machine.C64`, next to hires:
+
+- **`multicolorScreen`**, on a black background, and **`multicolorScreenOn
+  :: Int -> Maybe (CellMode MulticolorCell)`**, on any of the 16 colors
+  (`Nothing` outside 0 to 15; one reason, so `Maybe`, as `bayer`): 8 × 8
+  cells, `withPixelWidth 2`, `withNoiseWeight 0.4`, 576 candidates.
+  The common case a value, as `hiresScreen`; another background a
+  function, as the MSX's `screen2` and `screen2With`.
+- **`MulticolorCell`**, opaque, its codes and their colors (as Q5
+  decided), read by **`pair00`** (the background), **`pair01`**,
+  **`pair10`**, **`pair11`**: named by the bit pairs, since
+  `foreground` and `background` are hires' readers.
+- **The orders:** the own colors in 01, 10, 11 darker first by luma (equal
+  luma: the lower code), the unused pairs the background's code; a
+  cell's colors for `Puregrain.Cells` darker first, the background at
+  its place, so `orderedInCell`'s base is always the darker of the two,
+  as in hires; the candidates fewer colors first, then the largest
+  squared distance between two of their colors (the background
+  included), then the codes of 01, 10, 11.
+- **Not exported** (start closed): the candidates' list and the palette
+  function; `modeCandidates` and `modePalette` give them, and a variant
+  is `withCandidates` away.
+- **`toKoala`** (10,003 bytes) and **`toMulticolorPrg`** (14,145 bytes)
+  take only `{ cells, image }`, as the other writers. `Left` for an
+  image not 320 × 200, cells not 40 × 25 or not on one background, a
+  wide pixel whose halves differ, a pixel not one of its cell's colors.
+  The background is tried first for each pixel, so a pair that holds the
+  background's code is never written. The viewer is `TESTM.PRG`'s,
+  with the border = the background in line 30; the swap routine is
+  written from its four pages, its addresses from the constants.
+
+**Checked:**
+
+- `TEST.KOA` decoded and dithered on its background (dark grey), with
+  `nearestInCell` and with Bayer 2: unchanged; `toKoala` and
+  `toMulticolorPrg` read back (as RECOIL reads them) as the same
+  picture; the `.prg`'s listing `TESTM.PRG`'s but for line 30's
+  border, and its bytes from 5120 to 8191, the routine and the zeros
+  after it, `TESTM.PRG`'s.
+- The module equal to the prototype, cell for cell and pixel for pixel
+  (λ 0.4, black, Bayer 2), on the macaw and on the test composite.
+- The 164 machine outputs of phase 1 byte-identical to `master`'s (the
+  hires viewer's tokens moved to the top level, shared).
+- `C64Spec`: 20 tests for multicolor (the candidates on every
+  background, the orders, the weight, valid pictures unchanged under
+  every curve, both files read back independently, the layouts, the
+  rejections); 18 mutations, each caught (one, no candidate of the
+  background alone, by a crash while the spec is built: a test's
+  `mcCell` finds no such cell).
+
+**Speed:** the macaw's multicolor screen in about 2.2 s, Bayer 2 or
+Atkinson. Building one background's 576 candidates takes a few
+milliseconds, about 10 ms in the module's load (the launcher pays it
+on every run); the npm bundle leaves `multicolorScreen` out while
+nothing uses it (purs marks top-level values pure), so in phase 3 the
+CLI should call only `multicolorScreenOn`, which builds the candidates
+when a multicolor screen is asked for. A numeric sort key took 3 ms off
+the load; not kept, for clarity. `C64Spec` takes 17 s instead of 7.
 
 ## Sources
 

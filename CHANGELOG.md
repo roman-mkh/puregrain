@@ -24,6 +24,13 @@ raises the minor version (0.1 → 0.2).
   that many of the image's, as on the C64's multicolor screen. Each run
   is averaged (in light under a gamma), the cells are chosen and the rows
   dithered in wide pixels, and each comes out as that many equal pixels.
+- The C64's multicolor screen (`Puregrain.Machine.C64`):
+  `multicolorScreen`, on a black background, and `multicolorScreenOn`,
+  on any of the 16 colors: pixels twice as wide, each cell with the
+  background and up to three colors of its own, `MulticolorCell`.
+  `toKoala` writes a Koala Painter file (`.koa`, also called `.kla`),
+  `toMulticolorPrg` a C64 program that shows the picture, as
+  `toHiresPrg` does for hires, its border the background.
 
 ### Changed
 
