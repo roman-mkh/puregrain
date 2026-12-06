@@ -1658,6 +1658,25 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   `puregrain@0.4.0` published by the user (shasum `482e97d5…`), confirmed
   with `npx puregrain@0.4.0 --version` from an empty folder, about a minute
   after the publish, as at 0.3.0.
+- **0.5.0 was published on 2026-12-05** (23:46 UTC): tag `v0.5.0` on
+  `0eac4a6`, the merge commit of PR #13 (the branch `msx1`), after
+  `c05f7ae` ("Release 0.5.0"); registry job
+  `3575c404-7fcf-418f-a954-dcaa0ccfa3fb` (log:
+  https://registry.purescript.org/api/v1/jobs/3575c404-7fcf-418f-a954-dcaa0ccfa3fb;
+  finished after 33 s, `success: true`, docs on Pursuit), `publishedTime`
+  2026-12-05T23:46:13Z, the compiler matrix to 0.15.17; CI green on the
+  pull request, on `master` and on the tag, GitHub Release created by CI
+  at 23:55 UTC, lab v2.12 on Pages with library 0.5.0. Contents: the
+  `…With` twins removed (breaking, hence a minor version),
+  `Puregrain.Machine.Msx` and the `msx1` preset, `--machine
+  msx1-screen2`, `.sc2`. npm: `puregrain@0.5.0` published by the user at
+  23:49 UTC
+  (shasum `114350fe…`), confirmed with `npx puregrain@0.5.0 --version`
+  from an empty folder. The first release since the lab's command line
+  (v2.11), which pins the published CLI: the lab deploys with every push
+  to `master`, so from the merge until `npm publish` its lines named a
+  version not yet on npm; accepted once, kept short by going straight
+  through the steps (deploying the lab from tags instead: to decide).
 - Releases (decided 2026-10-07): `spago publish` checks a clean tree,
   the tag against `publish.version` and the version ranges, then
   **pushes the tag itself** right before calling the registry (verified
