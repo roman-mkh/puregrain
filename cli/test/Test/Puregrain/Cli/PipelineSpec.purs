@@ -15,7 +15,7 @@ import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..))
-import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), diffusionOf, ditherScreen, gammaOf, isNeutral, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ScreenChoice, diffusionOf, ditherScreen, gammaOf, isNeutral, koalaFile, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -76,18 +76,35 @@ screenProbe = map (\y -> map (\x -> RGB { r: toNumber (x * 16), g: toNumber (y *
 -- | rules dither the probe, without diffusion, so the rule alone decides
 -- | each pixel.
 shouldBeScreen :: Pipeline -> MachineName -> MachinePaletteName -> CellQuantizer -> Aff Unit
-shouldBeScreen pipeline machine palette expected = case pipeline of
+shouldBeScreen pipeline machine palette = shouldBeScreenOn pipeline machine palette Nothing
+
+-- | `shouldBeScreen` for a screen with a background.
+shouldBeScreenOn :: Pipeline -> MachineName -> MachinePaletteName -> Maybe Int -> CellQuantizer -> Aff Unit
+shouldBeScreenOn pipeline machine palette background expected = case pipeline of
   Screen s -> do
     s.machine `shouldEqual` machine
     s.palette `shouldEqual` palette
-    ditherScreen defaults s.machine s.palette s.rule screenProbe
-      `shouldEqual` ditherScreen defaults s.machine s.palette expected screenProbe
+    s.background `shouldEqual` background
+    ditherScreen defaults s screenProbe
+      `shouldEqual` ditherScreen defaults (s { rule = expected }) screenProbe
   Gray _ -> fail "expected a machine's screen, got gray processing"
   Color _ -> fail "expected a machine's screen, got RGB processing"
 
 -- | `shouldBeScreen` for the ZX Spectrum's full palette, written infix.
 shouldBeScreen' :: Pipeline -> CellQuantizer -> Aff Unit
 shouldBeScreen' pipeline = shouldBeScreen pipeline ZxSpectrumScreen FullPalette
+
+-- | A screen without a background.
+screen :: MachineName -> MachinePaletteName -> CellQuantizer -> ScreenChoice
+screen machine palette rule = { machine, palette, background: Nothing, rule }
+
+-- | The C64's multicolor screen on a background.
+multicolorOn :: Int -> CellQuantizer -> ScreenChoice
+multicolorOn code rule = { machine: C64MulticolorScreen, palette: FullPalette, background: Just code, rule }
+
+-- | A picture at 320 × 200, for the C64's files.
+c64Picture :: Array (Array RGB)
+c64Picture = map (\y -> map (\x -> RGB { r: toNumber (x * 4 / 5), g: toNumber (y + 32), b: toNumber ((x + y) / 2) }) (0 .. 319)) (0 .. 199)
 
 -- | The library's Bayer map of a side the test knows is valid.
 withBayer :: Int -> (ThresholdMap -> Aff Unit) -> Aff Unit
@@ -150,52 +167,67 @@ spec = describe "Puregrain.Cli.Pipeline" do
 
     it "--machine: the machine's screen, each pixel the nearer of its cell's colors, RGB - for gray and for color input" do
       for_ [ true, false ] \grayImage ->
-        pipelineFor (Machine { name: ZxSpectrumScreen, palette: FullPalette, bayer: Nothing }) grayImage `shouldBeScreen'` nearestInCell
+        pipelineFor (Machine { name: ZxSpectrumScreen, palette: FullPalette, background: Nothing, bayer: Nothing }) grayImage `shouldBeScreen'` nearestInCell
 
     it "--machine with --bayer: ordered dithering inside the cells, with that map" do
       for_ [ 4, 8 ] \side -> withBayer side \m ->
-        pipelineFor (Machine { name: ZxSpectrumScreen, palette: FullPalette, bayer: Just side }) false `shouldBeScreen'` orderedInCell m
+        pipelineFor (Machine { name: ZxSpectrumScreen, palette: FullPalette, background: Nothing, bayer: Just side }) false `shouldBeScreen'` orderedInCell m
 
     it "--machine-palette: the machine's screen with that palette" do
       for_ [ NormalPalette, BrightPalette ] \palette ->
-        shouldBeScreen (pipelineFor (Machine { name: ZxSpectrumScreen, palette, bayer: Nothing }) false) ZxSpectrumScreen palette nearestInCell
+        shouldBeScreen (pipelineFor (Machine { name: ZxSpectrumScreen, palette, background: Nothing, bayer: Nothing }) false) ZxSpectrumScreen palette nearestInCell
 
     it "--machine c64-hires: the C64's hires screen, with or without --bayer" do
-      shouldBeScreen (pipelineFor (Machine { name: C64HiresScreen, palette: FullPalette, bayer: Nothing }) false) C64HiresScreen FullPalette nearestInCell
+      shouldBeScreen (pipelineFor (Machine { name: C64HiresScreen, palette: FullPalette, background: Nothing, bayer: Nothing }) false) C64HiresScreen FullPalette nearestInCell
       withBayer 8 \m ->
-        shouldBeScreen (pipelineFor (Machine { name: C64HiresScreen, palette: FullPalette, bayer: Just 8 }) false) C64HiresScreen FullPalette (orderedInCell m)
+        shouldBeScreen (pipelineFor (Machine { name: C64HiresScreen, palette: FullPalette, background: Nothing, bayer: Just 8 }) false) C64HiresScreen FullPalette (orderedInCell m)
+
+    it "--machine c64-multicolor: the C64's multicolor screen on its background, with or without --bayer" do
+      shouldBeScreenOn (pipelineFor (Machine { name: C64MulticolorScreen, palette: FullPalette, background: Just 0, bayer: Nothing }) false) C64MulticolorScreen FullPalette (Just 0) nearestInCell
+      withBayer 2 \m ->
+        shouldBeScreenOn (pipelineFor (Machine { name: C64MulticolorScreen, palette: FullPalette, background: Just 6, bayer: Just 2 }) false) C64MulticolorScreen FullPalette (Just 6) (orderedInCell m)
 
     it "--machine msx1-screen2: the MSX1's SCREEN 2, with or without --bayer" do
-      shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, bayer: Nothing }) false) Msx1Screen2 FullPalette nearestInCell
+      shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, background: Nothing, bayer: Nothing }) false) Msx1Screen2 FullPalette nearestInCell
       withBayer 4 \m ->
-        shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, bayer: Just 4 }) false) Msx1Screen2 FullPalette (orderedInCell m)
+        shouldBeScreen (pipelineFor (Machine { name: Msx1Screen2, palette: FullPalette, background: Nothing, bayer: Just 4 }) false) Msx1Screen2 FullPalette (orderedInCell m)
 
   describe "screens" do
     it "zx-spectrum dithers with the library's ZX Spectrum screen mode, with the given kernel and rule" do
-      ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe
+      ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen FullPalette nearestInCell) screenProbe
         `shouldEqual` ZxDithered (ditherCells atkinson nearestInCell Zx.screen screenProbe)
       withBayer 8 \m ->
-        ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette (orderedInCell m) screenProbe
+        ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen FullPalette (orderedInCell m)) screenProbe
           `shouldEqual` ZxDithered (ditherCells atkinson (orderedInCell m) Zx.screen screenProbe)
 
     it "c64-hires dithers with the library's C64 hires screen mode, with the given kernel and rule" do
-      ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette nearestInCell screenProbe
+      ditherScreen (defaults # withKernel atkinson) (screen C64HiresScreen FullPalette nearestInCell) screenProbe
         `shouldEqual` C64HiresDithered (ditherCells atkinson nearestInCell C64.hiresScreen screenProbe)
       withBayer 8 \m ->
-        ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette (orderedInCell m) screenProbe
+        ditherScreen (defaults # withKernel atkinson) (screen C64HiresScreen FullPalette (orderedInCell m)) screenProbe
           `shouldEqual` C64HiresDithered (ditherCells atkinson (orderedInCell m) C64.hiresScreen screenProbe)
 
+    it "c64-multicolor dithers with the library's multicolor screen mode on the background, with the given kernel and rule" do
+      ditherScreen (defaults # withKernel atkinson) (multicolorOn 0 nearestInCell) screenProbe
+        `shouldEqual` C64MulticolorDithered (ditherCells atkinson nearestInCell C64.multicolorScreen screenProbe)
+      for_ (C64.multicolorScreenOn 6) \mode -> withBayer 2 \m ->
+        ditherScreen (defaults # withKernel atkinson) (multicolorOn 6 (orderedInCell m)) screenProbe
+          `shouldEqual` C64MulticolorDithered (ditherCells atkinson (orderedInCell m) mode screenProbe)
+      -- Another background gives other cells.
+      ditherScreen defaults (multicolorOn 6 nearestInCell) screenProbe
+        `shouldNotEqual` ditherScreen defaults (multicolorOn 0 nearestInCell) screenProbe
+
     it "msx1-screen2 dithers with the library's SCREEN 2 mode, with the given kernel and rule" do
-      ditherScreen (defaults # withKernel atkinson) Msx1Screen2 FullPalette nearestInCell screenProbe
+      ditherScreen (defaults # withKernel atkinson) (screen Msx1Screen2 FullPalette nearestInCell) screenProbe
         `shouldEqual` Msx1Dithered (ditherCells atkinson nearestInCell Msx.screen2 screenProbe)
       withBayer 4 \m ->
-        ditherScreen (defaults # withKernel atkinson) Msx1Screen2 FullPalette (orderedInCell m) screenProbe
+        ditherScreen (defaults # withKernel atkinson) (screen Msx1Screen2 FullPalette (orderedInCell m)) screenProbe
           `shouldEqual` Msx1Dithered (ditherCells atkinson (orderedInCell m) Msx.screen2 screenProbe)
 
     it "zx-spectrum's normal and bright palettes are the library's normalScreen and brightScreen" do
-      ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen NormalPalette nearestInCell screenProbe
+      ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen NormalPalette nearestInCell) screenProbe
         `shouldEqual` ZxDithered (ditherCells atkinson nearestInCell Zx.normalScreen screenProbe)
-      ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen BrightPalette nearestInCell screenProbe
+      ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen BrightPalette nearestInCell) screenProbe
         `shouldEqual` ZxDithered (ditherCells atkinson nearestInCell Zx.brightScreen screenProbe)
 
     it "zx-spectrum's screen file is the library's .scr, 6912 bytes, and its tape the library's .tap" do
@@ -207,7 +239,7 @@ spec = describe "Puregrain.Cli.Pipeline" do
       tapeFile "picture" (ZxDithered out) `shouldEqual` Zx.toTap "picture" out
       map Array.length (tapeFile "picture" (ZxDithered out)) `shouldEqual` Right 6980
       -- A C64 screen has neither; the options never ask for them.
-      let c64Screen = ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette nearestInCell screenProbe
+      let c64Screen = ditherScreen (defaults # withKernel atkinson) (screen C64HiresScreen FullPalette nearestInCell) screenProbe
       screenFile c64Screen `shouldSatisfy` isLeft
       tapeFile "picture" c64Screen `shouldSatisfy` isLeft
 
@@ -218,7 +250,7 @@ spec = describe "Puregrain.Cli.Pipeline" do
       programFile (C64HiresDithered out) `shouldEqual` C64.toHiresPrg out
       map Array.length (programFile (C64HiresDithered out)) `shouldEqual` Right 14145
       -- The options never ask for it.
-      programFile (ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
+      programFile (ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen FullPalette nearestInCell) screenProbe) `shouldSatisfy` isLeft
 
     it "c64-hires's Art Studio file is the library's .art, 9009 bytes; a ZX Spectrum screen has none" do
       let
@@ -226,7 +258,22 @@ spec = describe "Puregrain.Cli.Pipeline" do
         out = ditherCells atkinson nearestInCell C64.hiresScreen image
       artStudioFile (C64HiresDithered out) `shouldEqual` C64.toArtStudio out
       map Array.length (artStudioFile (C64HiresDithered out)) `shouldEqual` Right 9009
-      artStudioFile (ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
+      artStudioFile (ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen FullPalette nearestInCell) screenProbe) `shouldSatisfy` isLeft
+
+    it "c64-multicolor's program file is the library's multicolor .prg, and its Koala file the library's, 10,003 bytes; no other file" do
+      for_ (C64.multicolorScreenOn 6) \mode -> do
+        let out = ditherCells atkinson nearestInCell mode c64Picture
+        programFile (C64MulticolorDithered out) `shouldEqual` C64.toMulticolorPrg out
+        map Array.length (programFile (C64MulticolorDithered out)) `shouldEqual` Right 14145
+        koalaFile (C64MulticolorDithered out) `shouldEqual` C64.toKoala out
+        map Array.length (koalaFile (C64MulticolorDithered out)) `shouldEqual` Right 10003
+        -- The background, the file's last byte.
+        map Array.last (koalaFile (C64MulticolorDithered out)) `shouldEqual` Right (Just 6)
+        for_ [ screenFile, tapeFile "picture", artStudioFile, sc2File ] \file ->
+          file (C64MulticolorDithered out) `shouldSatisfy` isLeft
+      -- The options never ask for a Koala file of another screen.
+      for_ [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ] \m ->
+        koalaFile (ditherScreen (defaults # withKernel atkinson) (screen m FullPalette nearestInCell) screenProbe) `shouldSatisfy` isLeft
 
     it "msx1-screen2's screen file is the library's .sc2, 14,343 bytes; other machines' screens have none" do
       let
@@ -235,8 +282,8 @@ spec = describe "Puregrain.Cli.Pipeline" do
       sc2File (Msx1Dithered out) `shouldEqual` Msx.toSc2 out
       map Array.length (sc2File (Msx1Dithered out)) `shouldEqual` Right 14343
       -- The options never ask for it, nor for another machine's file from an MSX1's screen.
-      sc2File (ditherScreen (defaults # withKernel atkinson) ZxSpectrumScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
-      sc2File (ditherScreen (defaults # withKernel atkinson) C64HiresScreen FullPalette nearestInCell screenProbe) `shouldSatisfy` isLeft
+      sc2File (ditherScreen (defaults # withKernel atkinson) (screen ZxSpectrumScreen FullPalette nearestInCell) screenProbe) `shouldSatisfy` isLeft
+      sc2File (ditherScreen (defaults # withKernel atkinson) (screen C64HiresScreen FullPalette nearestInCell) screenProbe) `shouldSatisfy` isLeft
       for_ [ screenFile, tapeFile "picture", programFile, artStudioFile ] \file ->
         file (Msx1Dithered out) `shouldSatisfy` isLeft
 
@@ -269,6 +316,16 @@ spec = describe "Puregrain.Cli.Pipeline" do
             <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
         )
       screenSizeCheck Art C64HiresScreen 320 199 `shouldSatisfy` isLeft
+
+    it "knows the C64 multicolor screen's size: 320x200, other sizes noted for a PNG and rejected for its files" do
+      for_ [ Png, Prg, Koa ] \format -> screenSizeCheck format C64MulticolorScreen 320 200 `shouldEqual` Right Nothing
+      screenSizeCheck Png C64MulticolorScreen 160 200
+        `shouldEqual` Right (Just "Note: a C64 multicolor screen is 320x200, this image is 160x200 (any size works for a PNG)")
+      screenSizeCheck Koa C64MulticolorScreen 160 200 `shouldEqual` Left
+        ( "--format koa needs a 320x200 image, a C64 multicolor screen; this one is 160x200. "
+            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+        )
+      screenSizeCheck Prg C64MulticolorScreen 320 199 `shouldSatisfy` isLeft
 
     it "knows the MSX1 SCREEN 2's size: 256x192, other sizes noted for a PNG and rejected for an .sc2" do
       for_ [ Png, Sc2 ] \format -> screenSizeCheck format Msx1Screen2 256 192 `shouldEqual` Right Nothing

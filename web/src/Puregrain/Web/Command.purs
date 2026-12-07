@@ -7,7 +7,8 @@
 -- | name and the name the download gets, so that run in the picture's
 -- | folder it writes the very file; and every setting written out, the
 -- | CLI's defaults included (`--kernel none`, `--gamma off`,
--- | `--machine-palette full`, `--format png`), except the three that are
+-- | `--machine-palette full`, `--machine-background black` for a screen
+-- | with a background, `--format png`), except the three that are
 -- | switches or optional with no value for "off": `--serpentine`, `--gray`
 -- | and `--bayer N`, absent when off. The settings' ids are the CLI's names
 -- | (`Puregrain.Web.Settings`), so the line can't drift from the options.
@@ -37,7 +38,7 @@ import Data.String.Regex.Flags (noFlags)
 import Data.String.Regex.Unsafe (unsafeRegex)
 import Puregrain.Web.Download (Format(..), extension)
 import Puregrain.Web.Save (stem)
-import Puregrain.Web.Settings (Colors(..), Settings, Target(..), gammaId, kernelId, machineId, machinePaletteId, paletteId)
+import Puregrain.Web.Settings (Colors(..), Settings, Target(..), gammaId, kernelId, machineId, machinePaletteId, paletteId, screenBackgroundId, screenBackgroundsOf)
 
 -- | The line, as its words (shown with a space between them, so that the
 -- | line breaks only there), or why there's none: a picture fitted to a
@@ -93,10 +94,15 @@ outputOf :: forall r. { picture :: String, output :: String, format :: Format | 
 outputOf r = if r.format == Tap then stem r.picture <> ".tap" else r.output
 
 -- | The colors' options: for any screen a threshold, levels or a palette;
--- | for a machine its name and its palette. None for the original.
+-- | for a machine its name, its palette, and its screen's background, if
+-- | the screen has one. None for the original.
 colorOptions :: Settings -> Maybe (Array String)
 colorOptions s = case s.target, s.colors of
-  Machine machine, MachineColors palette -> Just [ "--machine", machineId machine, "--machine-palette", machinePaletteId palette ]
+  Machine machine, MachineColors palette ->
+    Just
+      ( [ "--machine", machineId machine, "--machine-palette", machinePaletteId palette ]
+          <> if Array.null (screenBackgroundsOf machine) then [] else [ "--machine-background", screenBackgroundId machine s.screenBackground ]
+      )
   AnyScreen, Threshold t -> Just [ "--threshold", show t ]
   AnyScreen, Levels n -> Just [ "--levels", show n ]
   AnyScreen, Palette p -> Just [ "--palette", paletteId p ]

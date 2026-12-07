@@ -286,6 +286,38 @@ input[type="color"] {
 .step:disabled .card-menu { border-color: var(--control); }
 .step:disabled .card-menu select { cursor: default; }
 
+/* The screen's background (decision 41): a button that looks like the
+   menus, with the chosen color's swatch and name, and under it, over the
+   page, the machine's colors as swatches, eight to a row, the chosen one
+   ringed in the accent, the focus in the text's color; a line under them
+   names the one under the pointer or the focus. On a phone: four to a
+   row, a finger's size, in a box at the button's right, under its ▾. */
+.swatch-picker { position: relative; }
+.swatch-button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 10px 5px 6px; font: inherit; font-size: 14px;
+  color: var(--text); text-align: left; background: var(--field); border: 1px solid var(--control); border-radius: var(--radius);
+  cursor: pointer;
+}
+.swatch-button:hover { border-color: var(--accent); }
+.swatch-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swatch-button .name { flex: 1; min-width: 0; }
+.swatch-button svg { flex: none; color: var(--muted); }
+.swatch-button .swatch { flex: none; width: 22px; height: 22px; border: 1px solid var(--control); border-radius: 2px; }
+.step:disabled .swatch-button { cursor: default; border-color: var(--control); }
+.swatches {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; padding: 10px;
+  background: var(--panel); border: 1px solid var(--control); border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.swatch-grid button {
+  aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--control); border-radius: 2px; cursor: pointer;
+}
+.swatch-grid button:hover { outline: 1px solid var(--accent); outline-offset: 2px; }
+.swatch-grid button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swatch-grid button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.swatch-shown { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.swatch-shown b { font-weight: 600; color: var(--text); }
+
 /* Segments: radio buttons in a row. */
 .segments { display: flex; overflow: hidden; background: var(--field); border: 1px solid var(--control); border-radius: var(--radius); }
 .segments label { position: relative; flex: 1; min-width: 0; }
@@ -644,6 +676,11 @@ input[type="color"] {
   .bar-state, .bar-actions { flex-basis: 100%; }
   .downloads, .downloads > button:first-child { flex: 1; }
   .formats { left: 0; width: auto; min-width: 0; max-width: none; }
+  .swatch-button { padding: 8px 12px 8px 8px; }
+  .swatch-button .swatch { width: 26px; height: 26px; }
+  .swatches { left: auto; width: max-content; padding: 12px; }
+  .swatch-grid { grid-template-columns: repeat(4, 48px); gap: 8px; }
+  .swatch-grid button { width: 48px; height: 48px; }
   /* A finger's size (decision 33). */
   .handle { width: 44px; }
   .knob { width: 40px; height: 40px; top: calc(50% - 20px); bottom: calc(50% - 20px); }

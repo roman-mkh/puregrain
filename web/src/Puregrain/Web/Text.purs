@@ -4,12 +4,15 @@ module Puregrain.Web.Text (texts) where
 
 import Prelude
 
-import Data.Maybe (Maybe(..), maybe)
-import Data.String.Common (joinWith)
+import Data.Array as Array
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.String.CodeUnits as CodeUnits
+import Data.String.Common (joinWith, replaceAll, toLower, toUpper)
+import Data.String.Pattern (Pattern(..), Replacement(..))
 import Puregrain.Web.Download (Format(..))
 import Puregrain.Web.Estimate (TimeLeft)
 import Puregrain.Web.Prepare (Placement, isCropped, isScaledDown, leavesBackground)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), scansSerpentine, screenSizeOf)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), scansSerpentine, screenBackgroundsOf, screenSizeOf)
 import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..))
 
 texts
@@ -82,6 +85,10 @@ texts
      , colorsLevels :: String
      , palette :: PaletteName -> String
      , machinePalette :: MachineName -> MachinePaletteName -> String
+     , screenBackground :: String
+     , screenBackgroundNote :: String
+     , screenBackgroundName :: MachineName -> Int -> String
+     , screenBackgroundChosen :: String
      , sizeNote :: MachineName -> { width :: Int, height :: Int } -> String
      , fitChoice :: String
      , fitted :: MachineName -> { picture :: { width :: Int, height :: Int }, placement :: Placement } -> String
@@ -187,7 +194,7 @@ texts =
       joinWith ", "
         ( ( case settings.target of
               AnyScreen -> []
-              Machine machine -> [ machineName machine ]
+              Machine machine -> [ describedMachine machine ]
           )
             <>
               ( case settings.colors of
@@ -195,8 +202,13 @@ texts =
                   Threshold t -> [ "threshold " <> show t ]
                   Levels n -> [ show n <> " levels" ]
                   Palette p -> [ texts.palette p ]
+                  -- A screen's background named when it isn't the default, as
+                  -- in the CLI's report: "16 colors on dark grey".
                   MachineColors p -> case settings.target of
-                    Machine machine -> [ texts.machinePalette machine p ]
+                    Machine machine ->
+                      [ texts.machinePalette machine p
+                          <> (if settings.screenBackground /= 0 && not (Array.null (screenBackgroundsOf machine)) then " on " <> toLowerFirst (texts.screenBackgroundName machine settings.screenBackground) else "")
+                      ]
                     AnyScreen -> []
               )
             <> (if settings.kernel == NoDiffusion then [] else [ texts.kernelName settings.kernel ])
@@ -207,7 +219,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.12" ] else [ "puregrain lab v2.12,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.13" ] else [ "puregrain lab v2.13,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -228,6 +240,8 @@ texts =
   , pictureSize: \p -> show p.width <> " × " <> show p.height <> " pixels"
   , targetLine: case _ of
       AnyScreen -> "any size, the colors you choose"
+      -- Its pixels twice as wide, its background shared by every cell.
+      Machine C64MulticolorScreen -> "320 × 200, wide pixels, 4 colors per cell"
       Machine m ->
         let
           s = screenSizeOf m
@@ -275,7 +289,10 @@ texts =
   , target: "Target"
   , targetName: case _ of
       AnyScreen -> "Any screen"
-      Machine machine -> machineName machine
+      Machine ZxSpectrumScreen -> "ZX Spectrum"
+      Machine C64HiresScreen -> "Commodore 64, hires"
+      Machine C64MulticolorScreen -> "Commodore 64, multicolor"
+      Machine Msx1Screen2 -> "MSX1"
   , colors: "Colors"
   , colorsOriginal: "None: the original"
   , colorsThreshold: "Gray, black and white at a threshold"
@@ -292,10 +309,24 @@ texts =
       Msx1 -> "MSX1, 15 colors"
   , machinePalette: \machine palette -> case machine, palette of
       C64HiresScreen, _ -> "16 colors"
+      C64MulticolorScreen, _ -> "16 colors"
       Msx1Screen2, _ -> "15 colors"
       ZxSpectrumScreen, FullPalette -> "15 colors, normal and bright"
       ZxSpectrumScreen, NormalPalette -> "8 colors, normal only"
       ZxSpectrumScreen, BrightPalette -> "8 colors, bright only"
+  -- The multicolor screen's background (decision 41): under the colors'
+  -- menu, a swatch and its name, which open the 16 colors.
+  , screenBackground: "Screen background"
+  , screenBackgroundNote: "Every cell may use it, besides 3 colors of its own; a picture's files show it as the border too."
+  -- The C64's colors as C64 users know them (C64-Wiki: Color), "grey" as
+  -- the C64 spells it: the CLI's names, capitalized, without hyphens.
+  , screenBackgroundName: \machine code ->
+      let
+        id = replaceAll (Pattern "-") (Replacement " ") (fromMaybe (show code) (Array.index (screenBackgroundsOf machine) code))
+      in
+        toUpper (CodeUnits.take 1 id) <> CodeUnits.drop 1 id
+  -- After the name of the swatch that's chosen, in the popup's line.
+  , screenBackgroundChosen: ", chosen"
   , sizeNote: \machine picture ->
       let
         screen = screenSizeOf machine
@@ -396,6 +427,7 @@ texts =
       Tap -> "TAP"
       Prg -> "PRG"
       Art -> "ART"
+      Koa -> "KOA"
       Sc2 -> "SC2"
   , formatName: case _ of
       Png -> "Picture"
@@ -403,6 +435,7 @@ texts =
       Tap -> "ZX Spectrum tape, loads by itself"
       Prg -> "C64 program with a viewer"
       Art -> "Art Studio picture"
+      Koa -> "Koala Painter picture"
       Sc2 -> "MSX screen, for BLOAD"
   , needsScreen: \screen -> "needs a " <> size screen <> " picture"
   , moreFormats: "More formats"
@@ -418,6 +451,7 @@ texts =
       Tap -> "TAP"
       Prg -> "PRG"
       Art -> "ART"
+      Koa -> "KOA"
       Sc2 -> "SC2"
   , tapeNote: "The tape is written under the picture's name, as the page names it: the command-line tool names a tape after its file."
   , copyCommand: "Copy the command"
@@ -438,12 +472,22 @@ texts =
   where
   size :: forall r. { width :: Int, height :: Int | r } -> String
   size s = show s.width <> " × " <> show s.height
+  -- The machine, in sentences: "Fitted to the Commodore 64's screen".
   machineName = case _ of
     ZxSpectrumScreen -> "ZX Spectrum"
     C64HiresScreen -> "Commodore 64"
+    C64MulticolorScreen -> "Commodore 64"
     Msx1Screen2 -> "MSX1"
+  -- The target, in the result's description, a list with commas: the
+  -- menu's name without its own.
+  describedMachine = case _ of
+    C64HiresScreen -> "Commodore 64 hires"
+    C64MulticolorScreen -> "Commodore 64 multicolor"
+    m -> machineName m
+  toLowerFirst t = toLower (CodeUnits.take 1 t) <> CodeUnits.drop 1 t
   -- A cell's size, in the target's line: the MSX1's are a pixel tall.
   cellOf = case _ of
     ZxSpectrumScreen -> "8×8"
     C64HiresScreen -> "8×8"
+    C64MulticolorScreen -> "4×8"
     Msx1Screen2 -> "8×1"

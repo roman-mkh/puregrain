@@ -44,8 +44,9 @@ useful there: 1024×64 against 64×1024 separates cost per row from the number
 of rows. `npm run generate-images` also writes the color composite at
 256×192, the ZX Spectrum's screen size, for `--machine zx-spectrum`
 (`npm run dither:zx`) and the MSX1's for `--machine msx1-screen2`
-(`npm run dither:msx1`), and at 320×200, the C64's hires screen, for
-`--machine c64-hires` (`npm run dither:c64`).
+(`npm run dither:msx1`), and at 320×200, the C64's screen, for
+`--machine c64-hires` (`npm run dither:c64`) and `--machine
+c64-multicolor` (`npm run dither:c64mc`).
 
 ## How to look at dithered output
 
@@ -319,6 +320,20 @@ a known limit of error diffusion in cells, not a regression.
   written out in the generator independently of the library.
 - **Look for:** nothing to judge by eye; it's a test image.
 
+### `color:c64-multicolor-cells`
+- **What:** C64 multicolor cells on a black background: each 8×8 cell,
+  4×8 wide pixels (two equal pixels each), shows only black and the colors
+  of one multicolor cell, cycling through all 576 (black alone, and black
+  with one, two or three of the other 15 colors), with four patterns of
+  its own, each using all of the cell's colors. Rendered alone only
+  (`--pattern color:c64-multicolor-cells`, at 320×200 for the check), for
+  the same reason as `color:zx-cells`; drawn from an even x, so the wide
+  pixels line up with the screen's.
+- **Why:** an exact check for `--machine c64-multicolor` (see below),
+  with Colodore's values written out in the generator, as for
+  `color:c64-cells`.
+- **Look for:** nothing to judge by eye; it's a test image.
+
 ### `color:msx1-cells`
 - **What:** MSX1 SCREEN 2 cells: each cell of 8×1 pixels shows only the
   two colors of one cell, cycling through all 120 (the 15 single colors
@@ -345,6 +360,18 @@ stay flat, since the C64 has no pure red, green or blue. Bayer 4, Bayer
 8 and Atkinson keep the tones equally well here (measured after
 blurring, 2026-10-18); with Floyd–Steinberg, the streaks known from the
 Spectrum appear.
+
+For the visual check of `--machine c64-multicolor`, use the same
+composite. `npm run dither:c64mc` writes it with Atkinson, the closest
+mode there, as `samples/output-c64mc-atkinson.png` (and as `.prg` and
+`.koa`, for an emulator and a viewer), and with `--bayer 2` and `--bayer
+4` as `samples/output-c64mc-bayer2.png` and `-bayer4.png`, on the
+default black background. Look for pixels two wide everywhere, every
+8×8 cell in black and at most three other colors, and smooth shading
+mixed from a few near colors, not confetti of far-apart ones. Bayer 2, 4 and 8
+keep the tones equally well, Atkinson a little better, and
+Floyd–Steinberg streaks (measured after blurring, 2026-12-07,
+[c64.md](machine-screens/c64.md#which-mode)).
 
 For the visual check of `--machine msx1-screen2`, use the color
 composite at 256×192. `npm run dither:msx1` writes it with `--bayer 2`
@@ -425,7 +452,12 @@ The machine screens have checks of their own:
   the order: grey lies on the segment from black to white, so a cell of
   black and grey fits black and white perfectly too, and only the nearer
   pair, tried first, leaves it unchanged. Also a property in
-  `Test.Puregrain.C64Spec`.
+  `Test.Puregrain.C64HiresSpec`.
+- **`color:c64-multicolor-cells` at 320×200, with `--machine
+  c64-multicolor`:** the same for the C64's multicolor cells, on the
+  default black background, in the same modes: every wide pixel keeps its
+  color, its two halves alike. Also a property in
+  `Test.Puregrain.C64MulticolorSpec`.
 - **`color:msx1-cells` at 256×192, with `--machine msx1-screen2`:** the
   same for the MSX1's SCREEN 2 cells, 8×1, in the same modes; gray lies on
   the segment from black to white here too. Also a property in
@@ -439,7 +471,8 @@ The machine screens have checks of their own:
   reads arbitrary screens back the same way.
 - **The color composite at 512×512, with `--format scr` and with
   `--format tap`, with `--machine c64-hires --format prg` and `--format
-  art`, and with `--machine msx1-screen2 --format sc2`:** rejected
+  art`, with `--machine c64-multicolor --format prg` and `--format koa`,
+  and with `--machine msx1-screen2 --format sc2`:** rejected
   before dithering, with exit code 1 and an error naming the required
   size, 256×192 or 320×200, and no file written. Each of these files holds
   exactly one screen.
@@ -462,14 +495,14 @@ The machine screens have checks of their own:
   its own, line by line through each line's link, its BASIC viewer lists
   as the five lines it should, every keyword stored as its token. Its
   colors (at 3072) and bitmap (at 8192) decode to the PNG's picture, pixel
-  for pixel. `Test.Puregrain.C64Spec` reads arbitrary screens back the same
-  way.
+  for pixel. `Test.Puregrain.C64HiresSpec` reads arbitrary screens back
+  the same way.
 - **The same picture as an Art Studio file (`.art`):** 9009 bytes, loading
   at 8192. Read as RECOIL, the library behind many C64 picture viewers,
   reads one (the bitmap from offset 2, the colors from offset 8002, a 0
   bit the lower half of a cell's color byte), it decodes to the PNG's
   picture, pixel for pixel, and its bitmap and colors are the `.prg`'s.
-  `Test.Puregrain.C64Spec` reads arbitrary screens back the same way.
+  `Test.Puregrain.C64HiresSpec` reads arbitrary screens back the same way.
 - **The color composite at 256×192, with `--machine msx1-screen2 --bayer
   4`, as a PNG and as an `.sc2` (the format from the extension):** 14,343
   bytes, the header `BSAVE` writes (254, then 0, 14,335 and 0), the names 0
@@ -478,27 +511,45 @@ The machine screens have checks of their own:
   name table, its color byte 8192 further on, a 1 bit the upper half), it
   decodes to the PNG's picture, pixel for pixel. `Test.Puregrain.MsxSpec`
   reads arbitrary screens back the same way.
+- **The color composite at 320×200, with `--machine c64-multicolor
+  --machine-background blue --bayer 2`, as a PNG, a Koala Painter file
+  (`.koa`, and `.kla` with the background given as `6`) and a
+  program (`.prg`):** the Koala file is 10,003 bytes, loads at 24576 and
+  ends with the background, 6; the `.kla` is the same file. Read as RECOIL
+  reads one (the bitmap from offset 2, two bits a wide pixel; the screen
+  memory from 8002, the color RAM's bytes from 9002; 00 the background, 01
+  the screen byte's upper half, 10 its lower, 11 the color RAM's), it
+  decodes to the PNG's picture, pixel for pixel. The program is 14,145
+  bytes, loads at 2049, and holds the Koala file's bitmap (at 8192),
+  screen memory (at 3072) and color RAM's bytes (at 4096); its viewer lists
+  as the seven lines it should, setting the border and the background to
+  6, every keyword stored as its token, and its routine at 5120, which
+  swaps the colors into color RAM, is the one written out in the check.
+  `Test.Puregrain.C64MulticolorSpec` reads arbitrary screens back the same
+  way.
 
 Four more cover the gamma (`--gamma`, see [gamma.md](gamma.md)):
 
 - **`--gamma off`, `1.0` and `1`:** the same bytes as without `--gamma`,
   on the color composite at 256×192: gray first (`--gray`), 4 levels with
   Atkinson, a ZX Spectrum `.scr` with `--bayer 2`, and an MSX `.sc2` with
-  Atkinson. `off` converts
+  Atkinson; and a C64 Koala file on blue with `--bayer 2`, on the color
+  composite at 320×200. `off` converts
   nothing.
 - **The checks above, under each curve** (`1.2`, `1.5`, `1.8` and
   `srgb`): `--palette websafe216` and `--levels 6` give identical files
   (on the color composite at 256×192, for time); `color:palette-exact`
   comes back unchanged with both, with Floyd–Steinberg and with Atkinson;
   with `--bayer 4 --kernel none --levels 4`, every neutral pixel of the
-  color composite stays neutral; and `color:zx-cells`, `color:c64-cells`
-  and `color:msx1-cells` come back unchanged, with Floyd–Steinberg and with
+  color composite stays neutral; and `color:zx-cells`, `color:c64-cells`,
+  `color:c64-multicolor-cells` and `color:msx1-cells` come back unchanged, with Floyd–Steinberg and with
   `--bayer 8`. They still hold because the levels and the palettes' and
   the machines' colors are whole bytes, whose light comes back exactly,
   and because the nearest level, color and cell are still chosen on
   stored values. Two kernels each: where the error is zero, the kernel
   can't matter, and the library's properties cover any kernel
-  (`Test.Puregrain.InLightSpec`, `ZxSpectrumSpec` and `C64Spec`).
+  (`Test.Puregrain.InLightSpec`, `ZxSpectrumSpec`, `C64HiresSpec` and
+  `C64MulticolorSpec`).
 - **A flat gray 128 with `--bayer 8 --gamma srgb`:** 128 gives off 21.6%
   of white's light, so pure ordered dithering puts a dot where the map's
   threshold, (rank + 0.5) / 64, is below that: exactly 14 dots in every

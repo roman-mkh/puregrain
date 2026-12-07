@@ -14,6 +14,7 @@ spec = describe "Puregrain.Web.Download" do
     zx = Machine ZxSpectrumScreen
     c64 = Machine C64HiresScreen
     msx = Machine Msx1Screen2
+    multicolor = Machine C64MulticolorScreen
 
   it "offers a PNG only for any screen" do
     formatsFor AnyScreen { width: 320, height: 200 } `shouldEqual` [ { format: Png, possible: true } ]
@@ -28,6 +29,10 @@ spec = describe "Puregrain.Web.Download" do
     -- The Spectrum's screen size isn't the C64's.
     formatsFor c64 { width: 256, height: 192 } `shouldEqual`
       [ { format: Png, possible: true }, { format: Prg, possible: false }, { format: Art, possible: false } ]
+    formatsFor multicolor { width: 320, height: 200 } `shouldEqual`
+      [ { format: Png, possible: true }, { format: Prg, possible: true }, { format: Koa, possible: true } ]
+    formatsFor multicolor { width: 640, height: 400 } `shouldEqual`
+      [ { format: Png, possible: true }, { format: Prg, possible: false }, { format: Koa, possible: false } ]
     formatsFor msx { width: 256, height: 192 } `shouldEqual`
       [ { format: Png, possible: true }, { format: Sc2, possible: true } ]
     formatsFor msx { width: 320, height: 200 } `shouldEqual`
@@ -47,7 +52,7 @@ spec = describe "Puregrain.Web.Download" do
     buttonFormat Tap (formatsFor zx { width: 256, height: 192 }) `shouldEqual` Tap
 
   it "uses the CLI's extensions, and names the format on the button in capitals" do
-    map extension [ Png, Scr, Tap, Prg, Art, Sc2 ] `shouldEqual` [ "png", "scr", "tap", "prg", "art", "sc2" ]
-    map texts.downloadAs [ Png, Scr, Tap, Prg, Art, Sc2 ] `shouldEqual`
-      [ "Download PNG", "Download SCR", "Download TAP", "Download PRG", "Download ART", "Download SC2" ]
+    map extension [ Png, Scr, Tap, Prg, Art, Koa, Sc2 ] `shouldEqual` [ "png", "scr", "tap", "prg", "art", "koa", "sc2" ]
+    map texts.downloadAs [ Png, Scr, Tap, Prg, Art, Koa, Sc2 ] `shouldEqual`
+      [ "Download PNG", "Download SCR", "Download TAP", "Download PRG", "Download ART", "Download KOA", "Download SC2" ]
     texts.needsScreen { width: 256, height: 192 } `shouldEqual` "needs a 256 × 192 picture"

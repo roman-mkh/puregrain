@@ -3,7 +3,7 @@ module Test.Puregrain.Web.TextSpec (spec) where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, initial)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseScreenBackground, chooseSerpentine, chooseTarget, allMachines, initial)
 import Puregrain.Web.Status (EngineCheck(..))
 import Puregrain.Web.Text (texts)
 import Test.Spec (Spec, describe, it)
@@ -34,8 +34,8 @@ spec = describe "Puregrain.Web.Text" do
       `shouldEqual` "4 levels, Floyd-Steinberg, serpentine, ordered dithering 8×8, gamma sRGB, gray first"
 
   it "names the lab's version, and the library's that powers it when the build gives it" do
-    texts.versions "0.2.1" `shouldEqual` [ "puregrain lab v2.12,", "powered by puregrain 0.2.1" ]
-    texts.versions "" `shouldEqual` [ "puregrain lab v2.12" ]
+    texts.versions "0.2.1" `shouldEqual` [ "puregrain lab v2.13,", "powered by puregrain 0.2.1" ]
+    texts.versions "" `shouldEqual` [ "puregrain lab v2.13" ]
 
   it "names the engine check's states for screen readers, and says each in a sentence" do
     map texts.engineName [ EngineChecking, EnginePassed, EngineFailed [ "x" ], EngineNotRun ]
@@ -54,14 +54,26 @@ spec = describe "Puregrain.Web.Text" do
     texts.describe (chooseKernel Atkinson (chooseColors (MachineColors BrightPalette) zx))
       `shouldEqual` "ZX Spectrum, 8 colors, bright only, Atkinson"
     texts.describe (chooseBayer (Just 4) (chooseTarget (Machine C64HiresScreen) initial))
-      `shouldEqual` "Commodore 64, 16 colors, ordered dithering 4×4"
+      `shouldEqual` "Commodore 64 hires, 16 colors, ordered dithering 4×4"
     texts.describe (chooseKernel Atkinson (chooseTarget (Machine Msx1Screen2) initial))
       `shouldEqual` "MSX1, 15 colors, Atkinson"
+    -- the screen's background named when it isn't the default, black
+    let multicolor = chooseBayer (Just 2) (chooseTarget (Machine C64MulticolorScreen) initial)
+    texts.describe multicolor `shouldEqual` "Commodore 64 multicolor, 16 colors, ordered dithering 2×2"
+    texts.describe (chooseScreenBackground 11 multicolor) `shouldEqual` "Commodore 64 multicolor, 16 colors on dark grey, ordered dithering 2×2"
+
+  it "names the targets in the menu, the C64's two screens by their modes" do
+    map texts.targetName ([ AnyScreen ] <> map Machine allMachines)
+      `shouldEqual` [ "Any screen", "ZX Spectrum", "Commodore 64, hires", "Commodore 64, multicolor", "MSX1" ]
+
+  it "names a screen's background by the C64's color names, capitalized" do
+    map (texts.screenBackgroundName C64MulticolorScreen) [ 0, 10, 11, 15 ] `shouldEqual` [ "Black", "Light red", "Dark grey", "Light grey" ]
 
   it "gives each target its screen's size and cells in the target menu's line" do
     texts.targetLine (Machine ZxSpectrumScreen) `shouldEqual` "256 × 192, 2 colors per 8×8 cell"
     texts.targetLine (Machine C64HiresScreen) `shouldEqual` "320 × 200, 2 colors per 8×8 cell"
     texts.targetLine (Machine Msx1Screen2) `shouldEqual` "256 × 192, 2 colors per 8×1 cell"
+    texts.targetLine (Machine C64MulticolorScreen) `shouldEqual` "320 × 200, wide pixels, 4 colors per cell"
 
   it "says a run's time left first, its rows after it" do
     texts.dithering { done: 465, total: 1536, left: Just { minutes: 0, seconds: 10 } } `shouldEqual` "Dithering: about 10 s left (465/1536 rows)"

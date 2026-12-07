@@ -3,7 +3,7 @@ module Test.Puregrain.Web.KeysSpec (spec) where
 import Prelude
 
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, macPlatform, shortcut, zoomStep)
+import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, gridStep, macPlatform, shortcut, zoomStep)
 import Puregrain.Web.Text (texts)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -57,6 +57,28 @@ spec = describe "Puregrain.Web.Keys" do
     zoomStep (cmd "-" "Minus") `shouldEqual` Nothing
     zoomStep ((plain "-" "Minus") { alt = true }) `shouldEqual` Nothing
     zoomStep (plain "a" "KeyA") `shouldEqual` Nothing
+
+  -- The screen background's swatches (decision 41): 16, eight to a row
+  -- on a desktop, four on a phone.
+  it "moves the focus in a grid of swatches with the arrow keys, Home and End, and stops at its edges" do
+    let
+      key k = plain k k
+      desktop at = { columns: 8, count: 16, at }
+      phone at = { columns: 4, count: 16, at }
+    map (\k -> gridStep (key k) (desktop 9)) [ "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End" ]
+      `shouldEqual` [ Just 8, Just 10, Just 1, Nothing, Just 0, Just 15 ]
+    map (\k -> gridStep (key k) (phone 9)) [ "ArrowUp", "ArrowDown" ] `shouldEqual` [ Just 5, Just 13 ]
+    -- along the rows: the end of one, the start of the next
+    gridStep (key "ArrowRight") (desktop 7) `shouldEqual` Just 8
+    gridStep (key "ArrowLeft") (desktop 8) `shouldEqual` Just 7
+    -- the edges, and where the focus already is
+    map (\k -> gridStep (key k) (desktop 0)) [ "ArrowLeft", "ArrowUp", "Home" ] `shouldEqual` [ Nothing, Nothing, Nothing ]
+    map (\k -> gridStep (key k) (desktop 15)) [ "ArrowRight", "ArrowDown", "End" ] `shouldEqual` [ Nothing, Nothing, Nothing ]
+    -- other keys, and arrows with Ctrl, Alt or Cmd, are the browser's
+    gridStep (key "Enter") (desktop 9) `shouldEqual` Nothing
+    gridStep ((key "ArrowLeft") { ctrl = true }) (desktop 9) `shouldEqual` Nothing
+    gridStep ((key "ArrowLeft") { alt = true }) (desktop 9) `shouldEqual` Nothing
+    gridStep ((key "ArrowLeft") { meta = true }) (desktop 9) `shouldEqual` Nothing
 
   it "sends the focus to the target after the first picture, to the settings' button on a phone, and nowhere after a later one" do
     focusAfterLoad { first: true, narrow: false } `shouldEqual` Just ToTarget

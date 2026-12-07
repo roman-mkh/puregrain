@@ -17,7 +17,7 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 import Test.Spec.QuickCheck (quickCheck, quickCheck')
 
-import Puregrain.Cells (CellMode, cellColors, ditherCells, ditherCellsBy, nearestInCell, orderedInCell)
+import Puregrain.Cells (CellMode, cellColors, ditherCells, ditherCellsBy, modeCandidates, modePalette, modeSize, nearestInCell, orderedInCell)
 import Puregrain.Dither (DitherParams, defaults, withGamma, withKernel)
 import Puregrain.Gamma (Gamma, gammaSrgb)
 import Puregrain.Kernel (Kernel, floydSteinberg)
@@ -58,7 +58,7 @@ distance :: RGB -> RGB -> Number
 distance (RGB a) (RGB b) = sum (map (\d -> d * d) [ a.r - b.r, a.g - b.g, a.b - b.b ])
 
 colorsOf :: CellMode Screen2Cell -> Screen2Cell -> NonEmptyArray RGB
-colorsOf mode = cellColors <<< mode.palette
+colorsOf mode = cellColors <<< (modePalette mode)
 
 -- | Two cells look the same if their colors are the same set.
 sameColors :: CellMode Screen2Cell -> Screen2Cell -> Screen2Cell -> Boolean
@@ -66,7 +66,7 @@ sameColors mode a b = all (\c -> NEA.elem c (colorsOf mode b)) (colorsOf mode a)
 
 -- | The pair of these two codes in a mode, whichever is its foreground.
 pairIn :: CellMode Screen2Cell -> Int -> Int -> Maybe Screen2Cell
-pairIn mode a b = NEA.find (\c -> (foreground c == a && background c == b) || (foreground c == b && background c == a)) mode.candidates
+pairIn mode a b = NEA.find (\c -> (foreground c == a && background c == b) || (foreground c == b && background c == a)) (modeCandidates mode)
 
 -- | Whether a picture made only of a mode's cells comes back unchanged
 -- | from `dither`; for a `Left` in place of the mode, a failure with its
@@ -87,7 +87,7 @@ type Screen = { cells :: Array (Array Screen2Cell), image :: Array (Array RGB) }
 -- | colors (a cell is one pixel high).
 genScreen :: CellMode Screen2Cell -> Int -> Int -> Gen Screen
 genScreen mode columns rows = do
-  cells <- vectorOf rows (vectorOf columns (elements mode.candidates))
+  cells <- vectorOf rows (vectorOf columns (elements (modeCandidates mode)))
   image <- traverse (\row -> Array.concat <$> traverse (\c -> vectorOf 8 (elements (colorsOf mode c))) row) cells
   pure { cells, image }
 
@@ -111,7 +111,7 @@ screenOf cellAt pixelAt = { cells: grid 32 192 cellAt, image: grid 256 192 pixel
 -- | A mode's cell with these codes. Crashes for one it doesn't have; the
 -- | tests ask only for ones it has.
 cellIn :: CellMode Screen2Cell -> Int -> Int -> Screen2Cell
-cellIn mode fg bg = case NEA.find (\c -> foreground c == fg && background c == bg) mode.candidates of
+cellIn mode fg bg = case NEA.find (\c -> foreground c == fg && background c == bg) (modeCandidates mode) of
   Just c -> c
   Nothing -> unsafeCrashWith "no such cell"
 
@@ -213,7 +213,7 @@ spec = describe "Puregrain.Machine.Msx" do
     \set -> describe set.name do
       let
         color = colorIn set.colors
-        cellsOf mode = NEA.toArray mode.candidates
+        cellsOf mode = NEA.toArray (modeCandidates mode)
 
       it "has the 120 cell palettes SCREEN 2 can show, all looking different" do
         map (Array.length <<< cellsOf) set.mode `shouldEqual` Right 120
@@ -245,7 +245,7 @@ spec = describe "Puregrain.Machine.Msx" do
         map (Array.filter (\c -> cellColors (screen2Palette c) /= expected c) <<< cellsOf) set.mode `shouldEqual` Right []
 
       it "has cells of 8x1 pixels" do
-        map _.size set.mode `shouldEqual` Right { width: 8, height: 1 }
+        map modeSize set.mode `shouldEqual` Right { width: 8, height: 1 }
 
       -- Holds only because of the order: gray lies on the line from black
       -- to white, so a cell of black and gray fits black and white
@@ -268,13 +268,13 @@ spec = describe "Puregrain.Machine.Msx" do
 
   describe "screen2Cells and screen2Palette" do
     it "are screen2's cells and colors" do
-      NEA.toArray screen2Cells `shouldEqual` NEA.toArray screen2.candidates
+      NEA.toArray screen2Cells `shouldEqual` NEA.toArray (modeCandidates screen2)
       map (cellColors <<< screen2Palette) (NEA.toArray screen2Cells)
-        `shouldEqual` map (colorsOf screen2) (NEA.toArray screen2.candidates)
+        `shouldEqual` map (colorsOf screen2) (NEA.toArray (modeCandidates screen2))
 
   describe "screen2With" do
     it "gives screen2 for the msx1 preset" do
-      let summary mode = { size: mode.size, cells: NEA.toArray mode.candidates, colors: map (colorsOf mode) (NEA.toArray mode.candidates) }
+      let summary mode = { size: (modeSize mode), cells: NEA.toArray (modeCandidates mode), colors: map (colorsOf mode) (NEA.toArray (modeCandidates mode)) }
       map summary (screen2With msx1) `shouldEqual` Right (summary screen2)
 
     -- Light green is the darker of the two in V9928's colors (luma 170.9
@@ -295,7 +295,7 @@ spec = describe "Puregrain.Machine.Msx" do
           Right mode ->
             let
               color = colorIn (NEA.toArray colors)
-              cells = NEA.toArray mode.candidates
+              cells = NEA.toArray (modeCandidates mode)
               pairs = Array.drop 15 cells
               spreads = map (\c -> distance (color (foreground c)) (color (background c))) pairs
             in

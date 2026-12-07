@@ -18,7 +18,7 @@ from the code alone.
   Node-only or app packages here. MIT-licensed (`LICENSE` at the root
   covers the library and the CLI; the logo in `logo/` has terms of its
   own, see below); `package.publish` in `spago.yaml`
-  holds the license and the current version (0.3.1), and
+  holds the license and the current version (0.6.0), and
   `package.json` says `"license": "MIT"` too.
 - **`puregrain-cli`** (`cli/spago.yaml`, `cli/src/`, modules
   `Puregrain.Cli.*`) — the command-line tool, a separate package that
@@ -60,12 +60,13 @@ from the code alone.
   tones), with few neighbours (of the kernels that do, only Sierra Lite,
   since 0.2.1, has fewer: 3 to its 4), and it's the classic. `--machine NAME`
   (2026-10-11; names from `machineName`, now `zx-spectrum`, since
-  2026-10-17 `c64-hires`, and since 2026-12-05 `msx1-screen2`; constructors `ZxSpectrumScreen`,
-  `C64HiresScreen` and `Msx1Screen2`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
+  2026-10-17 `c64-hires`, since 2026-12-05 `msx1-screen2`, and since
+  2026-12-06 `c64-multicolor`; constructors `ZxSpectrumScreen`,
+  `C64HiresScreen`, `C64MulticolorScreen` and `Msx1Screen2`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
   CLI name was renamed from `zx-spectrum` to `zx15` on 2026-10-11, named by
   its color count like `cga16`, so `zx-spectrum` means only the real
   look; the CLI isn't published, so nobody outside broke) is a quantizer
-  choice of its own, `Machine { name, bayer }`: `resolve` rejects it with
+  choice of its own, `Machine { name, palette, background, bayer }`: `resolve` rejects it with
   `--threshold`, `--levels`, `--palette` (the machine defines the colors);
   `--bayer N` is allowed since 2026-10-15, ordered dithering inside the
   cells (pure by the `--bayer` kernel default, the hybrid with
@@ -75,10 +76,12 @@ from the code alone.
   by dithering a 16 × 12 probe without diffusion, as it compares
   quantizers by probes. `ditherScreen` calls `ditherCells` with the
   machine's mode and returns a `DitheredScreen`, one constructor per
-  machine (`ZxDithered`, `C64HiresDithered`), since each holds its own
+  machine (`ZxDithered`, `C64HiresDithered`, `C64MulticolorDithered`,
+  `Msx1Dithered`), since each holds its own
   machine's cells, which its files need; `screenImage` reads the picture.
   The output
-  format, `png`, `scr`, `tap`, `prg`, `art` or `sc2` (names from `formatName`), comes from the
+  format, `png`, `scr`, `tap`, `prg`, `art`, `koa` or `sc2` (names from `formatName`;
+  `koa` takes `.kla` too, `extensionsOf`), comes from the
   output file's extension, in any case (since 2026-10-16; the user's
   suggestion), or from `--format NAME`, which always wins: `--format png`
   writes a PNG under any name, on purpose. An extension that names no
@@ -89,36 +92,52 @@ from the code alone.
   for the format and for the tape name alike. Only the chosen file is
   written (decided 2026-10-12: one option for the format, no second file
   next to the PNG). `resolve` rejects `scr` and `tap` output without
-  `--machine zx-spectrum`, `prg` and `art` without `--machine c64-hires`,
-  and `sc2` without `--machine msx1-screen2` (one table, `fileOf`, names
-  each format's machine), matching the machine without a wildcard, so a
+  `--machine zx-spectrum`, `prg` without a C64 screen, `art` without
+  `--machine c64-hires`, `koa` without `--machine c64-multicolor`, and
+  `sc2` without `--machine msx1-screen2` (one table, `fileOf`, lists each
+  format's machines), matching the machine without a wildcard, so a
   new machine must decide its formats. `--machine-palette NAME`
   (2026-10-17, the user's design) picks which of the machine's colors
   the cells may use: `full` (the default), `normal` and `bright`, the
   Spectrum's own terms (preferred wherever there are some; `no-bright`
   was rejected for `normal`). It needs `--machine`; `machinePalettesOf`
   lists each machine's palettes, the default first (no wildcard, so a new
-  machine must list its own): `c64-hires` and `msx1-screen2` offer only `full`, and
+  machine must list its own): both C64 screens and `msx1-screen2` offer only `full`, and
   `resolve` rejects the others, naming the machine's. Kept narrow on purpose: it chooses a
   set of colors and nothing else. A machine's screen modes with other
   cell sizes, or variants of its color values, would be another option
   or machine name, and `--machine-*` options must not multiply without
   control (the user's caution). Reusing `--palette` was rejected: it
-  means per-pixel colors without cells. `screenSizeCheck`
+  means per-pixel colors without cells. `--machine-background COLOR`
+  (2026-12-06, phase 3 of C64 multicolor; the user chose a C64 color's
+  name or its code, `blue` or `6`, names from `backgroundNames`, which
+  the lab shows too) sets the multicolor screen's background, black by default;
+  `resolve` rejects it for a machine without one, and the report line
+  names it when it isn't black (`c64-multicolor on blue`). Not
+  `--background`, kept for the color under transparent parts (TODO.md).
+  `ditherScreen` calls `C64.multicolorScreenOn`, never
+  `multicolorScreen`, so the 576 candidates are built only when asked
+  for (a top-level value costs the module's load about 10 ms on every
+  run). `screenSizeCheck`
   runs before dithering: for an image other than the machine's screen
-  (256×192, or 320×200 for `c64-hires`), a note with a
-  PNG (any size works, e.g. a poster), an error with `scr`, `tap`, `prg`, `art` or `sc2` (exit
+  (256×192, or 320×200 for the C64's), a note with a
+  PNG (any size works, e.g. a poster), an error with any machine's file (exit
   1, no file). `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
   `tapeFile` to its tape writer (`Zx.toTap`, 2026-10-16, `--format tap`),
   with the name from `tapeName`: the output file's name without directory
   and extension, printable ASCII only, cut to 10. For a C64 screen both
   are `Left` (the options never ask for them). `programFile`
   (2026-10-17, `--format prg`) maps a C64 hires screen to
-  `C64.toHiresPrg`, a `.prg` with a BASIC viewer (its layout and viewer:
-  `docs/machine-screens/c64.md`), and
+  `C64.toHiresPrg`, a `.prg` with a BASIC viewer, and a multicolor screen
+  to `C64.toMulticolorPrg` (their layouts and viewers:
+  `docs/machine-screens/c64.md`); `koalaFile` (2026-12-06, `--format
+  koa`) a multicolor screen to `C64.toKoala`; and
   `artStudioFile` (2026-10-18, `--format art`) to `C64.toArtStudio`, an
   Art Studio picture; for a ZX screen both are `Left`. `sc2File`
-  (2026-12-05) maps an MSX1 screen (`Msx1Dithered`) to `Msx.toSc2`. `Main` writes the bytes
+  (2026-12-05) maps an MSX1 screen (`Msx1Dithered`) to `Msx.toSc2`.
+  `check:cli`'s check 22 reads a `.koa` (and its `.kla`) as RECOIL does
+  and the multicolor `.prg`'s parts; the tile
+  `color:c64-multicolor-cells` joins checks 6, 14 and 18. `Main` writes the bytes
   with `node-fs`/`node-buffer`, no JS of our own.
   `--gamma NAME` (2026-11-14; "Linear light" under Key design decisions):
   `off` (the default; `1.0` and `1` are accepted too, the help shows
@@ -222,7 +241,7 @@ from the code alone.
   `npm run check:npm` (`scripts/check-npm.mjs`, after `npm:build`):
   packs `npm/dist/`, installs the tarball into an empty temporary folder
   (pngjs from the registry: it needs the network), runs the command
-  through npm's link, compares eight configurations with the launcher
+  through npm's link, compares nine configurations with the launcher
   byte for byte (a `.tap` carries its file's name, so both outputs are
   named alike), checks that imports are refused, and compares the
   notices with what esbuild bundles, for both bundles; a package without
@@ -263,7 +282,7 @@ from the code alone.
   say "puregrain lab", or "the lab" after the first mention; the developer
   material (the code, `web/spago.yaml`, CLAUDE.md files, the roadmap,
   CONTRIBUTING.md) keeps "puregrain-web" and "the web UI". The lab has
-  its own version numbers (v2.12, the MSX1; v2.11, the command line
+  its own version numbers (v2.13, the C64's multicolor screen; v2.12, the MSX1; v2.11, the command line
   with Copy; v2.10, a
   failed run ends; v2.9, the tagline
   from the one-liner; v2.7 and v2.8 added the methods by tone, decisions
@@ -415,7 +434,8 @@ from the code alone.
   picture included, and one page per machine, `zx-spectrum.md` first,
   with the colors, attributes, file layouts and sources; mirrors
   `Puregrain.Cells` and `Puregrain.Machine.<Name>`; `c64.md` since
-  2026-10-18, `msx.md` since 2026-12-05),
+  2026-10-18, with the multicolor screen since 2026-12-07, `msx.md` since
+  2026-12-05),
   `weights-by-tone/` (2026-11-28/29: the methods by tone, a page per
   method, `ostromoukhov.md` and `zhou-fang.md`, with their tables, the
   values chosen between paper and code, sources, measurements, *seen
@@ -504,7 +524,8 @@ from the code alone.
     `State`, `Step`, `Row`, `Image` (`ditherImageVia`, `ditherRowsVia`,
     taking the compiled settings), `Quantize`,
     `Gamma`, `Exact`, `SelfCheck`, `Util`, `Cells`, `WeightsByTone`,
-    `Ostromoukhov`, `ZhouFang`, `Noise`, `Oklab`) — exported
+    `Ostromoukhov`, `ZhouFang`, `Noise`, `Oklab`, `Machine`,
+    `Machine.C64`, `.Hires`, `.Multicolor`) — exported
     (PureScript has no package-private modules; the tests need them) but
     documented as unstable. `Fifo` and the backend-choosing drivers stay
     internal (decided 2026-10-05).
@@ -618,10 +639,9 @@ from the code alone.
   (normal = 0xD8). Historical/terminal palettes have no official RGB, so
   every preset cites its source in a comment — values were checked
   against those sources, not recalled. Per-pixel; the ZX attribute cells
-  and the C64's hires cells are `Puregrain.Machine.ZxSpectrum` and
-  `Puregrain.Machine.C64` with `Puregrain.Cells`, and other
-  block-constrained looks (C64 multicolor, pseudo-graphics) are a TODO.md
-  item.
+  and the C64's and MSX1's cells are `Puregrain.Machine.ZxSpectrum`,
+  `Puregrain.Machine.C64` and `Puregrain.Machine.Msx` with
+  `Puregrain.Cells`, and pseudo-graphics are a TODO.md item.
   User-facing reference: `docs/palettes.md` — keep it in step with the
   module (a new preset means a new row there and in cli/README.md's
   short table). `c64` switched from Pepto's 2001 values to Colodore on
@@ -658,12 +678,18 @@ from the code alone.
   cells, like the attribute cells of 8-bit machines. Processed in
   *bands*, one row of cells at a time: per band, each cell gets the
   candidate (any type `c`; the mode's `palette` maps it to an opaque
-  `CellPalette` of 1 or 2 colors, built by `singleColor`/`colorPair`)
-  with the lowest score. A `CellMode c` record bundles what defines a
-  screen mode: `size`, `palette`, `candidates` (decided 2026-10-15, in
-  place of three separate arguments). A machine module exports one value
-  per screen mode (`Zx.screen`); a variant is a record update
-  (`Zx.screen { candidates = fewer }`). A marker typeclass for `c` was
+  `CellPalette` of 1 to 4 colors, built by `singleColor`/`colorPair`/
+  `colorSet`) with the lowest score. A `CellMode c` bundles what defines
+  a screen mode: `size`, `palette`, `candidates` (decided 2026-10-15, in
+  place of three separate arguments), and since 2026-12-06 a noise weight
+  and a pixel width. A machine module exports one value per screen mode
+  (`Zx.screen`); a variant is a setter away (`Zx.screen # withCandidates
+  fewer`). `CellMode` was a public record until 2026-12-06 (C64
+  multicolor's Q6, the user: opaque before the freeze, so later fields
+  add compatibly; breaking once, hence 0.6.0): built by `cellMode
+  { size, palette, candidates }`, changed by `withCandidates`,
+  `withNoiseWeight`, `withPixelWidth`, read by `modeSize`,
+  `modeCandidates`, `modePalette`, `modePixelWidth`. A marker typeclass for `c` was
   considered and rejected (2026-10-15): without methods it checks
   nothing, and a class with the palette method would allow only one
   mapping per type, where a function allows any (as `compilePalette`
@@ -716,6 +742,49 @@ from the code alone.
   closed). Laziness tests wrap *every* read in `errorOf`: a read that
   happens too early otherwise crashes the whole test run instead of
   failing that test (seen with a mutation, 2026-10-11).
+
+  **Made general for C64 multicolor** (2026-12-06, phase 1; the spec, with
+  every measurement: `git show 8507141:docs/c64-multicolor-spec.md`):
+  - **Up to 4 colors,** scored by each pixel's squared distance to the
+    *hull* of the cell's colors (point, segment, triangle, tetrahedron);
+    for two colors exactly the old score. Computed by faces: each face of
+    3 or 4 colors has its shares as coefficient · u + offset, worked out
+    once per candidate; flat faces skipped by exact tests; a stationary
+    point strictly inside the whole face is the least. Checked against an
+    independent reference (every subset's Lagrange system, by
+    Gauss–Jordan) to 1e-6. More than 4: `colorSet` gives `Nothing` (no
+    machine needs it; the hull of 5 needs another algorithm).
+  - **The noise weight** (`withNoiseWeight`, 0 to 1, default 0, as
+    before): each pixel's best mix w of the colors C minimizing |p − Cw|²
+    + λ Σ wᵢ |cᵢ − Cw|², the distance to the mix plus λ times its noise.
+    With λ = 0, 996 of the macaw's 1000 multicolor cells took four colors,
+    confetti; the C64 uses 0.4 (the user's pick by eye, between 0.25,
+    closest after blurring, and 0.5, calmer).
+  - **Ties:** among 1 and 2 colors the order alone decides, as before; a
+    palette of 3 or 4 colors in an exact tie brings a second score, the
+    distance to the nearest of its colors (a grey between black and white
+    fits black–white alone at 0, and only the second score keeps a cell of
+    black, grey and white). Applied to every tie, it changed one C64 hires
+    cell of the composite (a rounding error above 0 for a narrower pair),
+    so it's limited to 3 and 4. A palette's own colors score exactly 0,
+    checked first; at a weight above 0, a pair's best mix at an end is
+    scored as that color alone, to the last bit.
+  - **Inside a cell of more than two colors** (Q4, (a)): `nearestInCell`
+    the nearest color; `orderedInCell`, the tone and Zhou–Fang's raise
+    along the pair the pixel is best mixed from, on an exact tie the pair
+    with the nearer color, then the earlier. Yliluoma's mixing plans (patterns of
+    up to four colors) were the alternative, kept for if (a) fell short.
+  - **Wide pixels** (`withPixelWidth`, Q3 (a)): each run averaged (in
+    light under a gamma), the cells chosen from the averages as stored,
+    the rows dithered in wide pixels (a kernel's offsets and a map's
+    positions in wide pixels: `--bayer 2` makes 4 × 2 screen pixels), and
+    written back that many times; the image keeps its size. Rows' lengths
+    are checked in the image's pixels.
+  - **Speed:** the multicolor macaw (576 candidates) took 18 s at first,
+    1.9 s after each candidate's score became a function of the pixel
+    with nothing built per pixel (`RGB`'s derived `Eq`, curried calls and
+    vector records were the rest); the other machines got faster too,
+    ×0.55 to ×0.80. Every other machine screen byte-identical (164 files).
 - `Puregrain.Machine.ZxSpectrum` (2026-10-11) — the first module of the
   `Puregrain.Machine.<Name>` namespace (decided 2026-10-11: one module per
   machine, with its display rules; `C64`, `Msx` would sit next to it).
@@ -766,8 +835,17 @@ from the code alone.
   the tape's screen with the same run's `.scr`.
 - `Puregrain.Machine.C64` (2026-10-17/18, branch `c64-hires`) — the C64's
   hires bitmap mode, the second machine module, imported `as C64`. One
-  module per machine, so the multicolor mode (a TODO.md item) would join
-  it; the names leave room for it (no type called just `Cell`).
+  module per machine, so the multicolor mode (2026-12-06, below) joined
+  it; the names left room for it (no type called just `Cell`).
+  Since 2026-12-06 (the user's idea, when multicolor joined it) the
+  public module only re-exports: the code is in
+  `Puregrain.Internal.Machine.C64` (what both modes share: the colors,
+  the memory addresses, the size check, the bitmap's layout, BASIC
+  lines), `.Hires` and `.Multicolor`, each exporting its cell type
+  without its constructor, so the cells stay opaque even through
+  `Internal`; the doc comments stay on the definitions, which Pursuit
+  shows on the public page, as for the facade. The specs likewise:
+  `C64HiresSpec`, `C64MulticolorSpec` and their helpers, `C64Util`.
   `HiresCell` is opaque, so only the 136 valid values exist (read with
   `foreground` and `background`, color codes 0–15); `hiresCells`,
   `hiresPalette`, `hiresScreen` (the `CellMode`, 8 × 8). The 136: 16
@@ -782,7 +860,7 @@ from the code alone.
   the black–white line); single colors first can't be guarded by that
   property (a single color is always an endpoint of a narrower pair), only
   by the ordering test (mutation checked). Colors come from the `c64`
-  preset by index; `C64Spec` writes them out independently. Its name
+  preset by index; `C64HiresSpec` writes them out independently. Its name
   needed digits in test discovery. `toHiresPrg` (phase 3) writes a
   14,145-byte `.prg`: load address 2049; a five-line BASIC viewer there;
   the colors at 3072 ($0C00), foreground × 16 + background; the bitmap at
@@ -805,9 +883,9 @@ from the code alone.
   rule (`edgeColor`, from the cells, as the bitmap's bits are). A code of
   two digits lengthens line 20 by a byte, which shifts only the viewer's
   later lines: the colors and the bitmap stay at 3072 and 8192.
-  `C64Spec` checks it against an independent count on random screens,
+  `C64HiresSpec` checks it against an independent count on random screens,
   with the ties and a two-digit code; check 11 against the PNG's edge
-  (each mutation-checked). `C64Spec`'s
+  (each mutation-checked). `C64Util`'s
   `listing` walks the BASIC lines through their links with its own token
   table and rejects a keyword stored as plain letters (the C64 wouldn't
   run it); check-cli's check 11 does the same in JavaScript.
@@ -817,11 +895,70 @@ from the code alone.
   2, 0x1f42)`), not just the docs.rs crate's "community knowledge";
   `readArt` and check 12 read it as RECOIL does. Both writers share
   `screenMemory` (the size checks, the bitmap, the colors; a `Left` names
-  the caller), and `isGrid`/`sizeOf` moved to `Puregrain.Internal.Util`,
-  shared with the ZX module. Checked by the user: the `.prg` in VICE's
+  the caller), and `isGrid`/`sizeOf` are shared with the other machines
+  (`Puregrain.Internal.Machine`, since 2026-12-06 with `at`, `word` and
+  `luma`, whose copies in the ZX and MSX modules went). Checked by the user: the `.prg` in VICE's
   online version and in ty64 (ty64 defaults to Colodore, VICE to Pepto
   2001), the `.art` in RECOIL's web viewer (RECOIL's own C64 palette is
   Pepto 2001). User docs: `docs/machine-screens/c64.md`.
+
+  **The multicolor screen** (2026-12-06/07, branch `c64-multicolor`; step 3
+  of the road to 1.0, with the cells API made general, above; the spec:
+  `git show 8507141:docs/c64-multicolor-spec.md`):
+  - **The mode:** 160 × 200 wide pixels in 8 × 8 cells (4 × 8 wide), each
+    pixel two bits: `00` the background (53281, one for the screen), `01`
+    and `10` the screen memory's upper and lower half, `11` the color
+    RAM (fixed at 55296, 4 bits a byte). So a cell has the background and
+    up to 3 of its own, any of the 16.
+  - **The API** (phase 2): `multicolorScreen` (on black) and
+    `multicolorScreenOn :: Int -> Maybe (CellMode MulticolorCell)` (any
+    of the 16; one reason to fail, so `Maybe`): `withPixelWidth 2`,
+    `withNoiseWeight 0.4`, 576 candidates (the background alone, with 1,
+    2 or 3 of the other 15). `MulticolorCell` opaque, its codes and
+    their RGB, read by `pair00` … `pair11` (named by the bits: hires
+    has `foreground`/`background`). Not exported: the candidates' list
+    and the palette function (`modeCandidates`, `modePalette` give them).
+  - **The background** (Q2, the user): a setting, black by default, not
+    searched (all 16 took 8.7 s in the prototype; the cheap guess, the
+    most frequent color, was poor): in the mode, so the engine needs
+    nothing for a shared color and streaming still works. An "auto" is a
+    TODO.md item. Measured 2026-12-07: six backgrounds within about one
+    ΔE of each other on the test images.
+  - **The orders:** own colors in `01`, `10`, `11` darker first by
+    luma (equal: the lower code), unused pairs the background's code
+    (only the files' bits change); a cell's colors for `Puregrain.Cells`
+    darker first, so `orderedInCell`'s base is the darker, as in hires;
+    candidates fewer colors first, then the largest squared distance
+    between two of their colors (the background included), then the codes.
+  - **`toKoala`** (10,003 bytes: load address $6000, bitmap, screen
+    memory, color RAM, background; RECOIL's `DecodeIpt` offsets and
+    FreeImage's plugin; `.kla` the same, the user) and
+    **`toMulticolorPrg`** (14,145 bytes, as hires: the viewer at 2049, the
+    screen memory at 3072, the color RAM's bytes at 4096, a 58-byte swap
+    routine at 5120, the bitmap at 8192). The color RAM also holds the
+    text screen's colors, which the KERNAL can't restore (ROM 901227-03
+    fills it with 53281 when clearing a line, `$E4DA`), so the routine
+    *swaps* it with the file's bytes, before and after: machine code,
+    since the BASIC loop took 40 s to 3 min each way (the user's test).
+    The border is the background (Koala viewers show it there). `Left`
+    for cells on different backgrounds or a wide pixel whose halves
+    differ, besides the hires checks. Checked by the user in step 0: test
+    files by the same rules (`TESTM.PRG` on c64online.com and ty64,
+    `TEST.KOA` in badcode64's viewer); the writers reproduce them (the
+    viewer's listing but for line 30's border and background, the routine
+    byte for byte).
+  - **The module split** (2026-12-06, above): `.Multicolor` beside
+    `.Hires` under `Puregrain.Internal.Machine.C64`; `C64MulticolorSpec`.
+  - **Measured** (2026-12-07, blurred ΔE on the composite and the macaw
+    at 320 × 200, `docs/machine-screens/c64.md` "Which mode"): the Bayer
+    maps alike (within 0.4), Atkinson the closest (12.7 against 15.2 on
+    the macaw), Floyd–Steinberg and the hybrid streaky (27.9 against 19.4
+    on the composite); against hires, multicolor closer in light, hires
+    closer smoothed on the macaw (its narrower pixels).
+  - **Clients:** the CLI's `--machine c64-multicolor`,
+    `--machine-background`, `--format koa` (above); the lab's v2.13
+    (decision 41 in `web/ROADMAP.md`: "Commodore 64, hires" and
+    "Commodore 64, multicolor", the background as a swatch picker).
 - `Puregrain.Machine.Msx` (2026-12-04/05, branch `msx1`; step 2 of the
   road to 1.0) — the MSX1's SCREEN 2 (TMS9918A Graphics II), imported
   `as Msx`: 256 × 192 in cells of 8 × 1, any two of 15 colors. It fit
@@ -1380,7 +1517,7 @@ anchors plus the single name segment keep out the CLI's
 The documented exact checks (docs/test-images.md → "Exact checks") are
 deliberately tested twice, at two levels: as Spec properties over
 arbitrary kernels/palettes/images ("whole images" blocks in
-`PaletteSpec`/`PixelSpec`/`OrderedSpec`/`ZxSpectrumSpec`/`C64Spec`), and end to end through the real CLI on the
+`PaletteSpec`/`PixelSpec`/`OrderedSpec`/`ZxSpectrumSpec`/`C64HiresSpec`), and end to end through the real CLI on the
 generated images (`npm run check:cli`). Not redundant: Spec can't
 reach the CLI's plumbing (PNG I/O, gray/RGB routing, launcher);
 check:cli can't cover arbitrary inputs.
@@ -1396,7 +1533,9 @@ Spectrum's screen) for `npm run dither:zx`: Bayer 2 inside the cells as
 a PNG, a `.scr` and a `.tap`, and Bayer 4 and Atkinson as PNGs, to
 compare. Likewise at 320×200 (the C64's hires screen) for
 `npm run dither:c64`: Bayer 2 as a PNG, a `.prg` and an `.art`, and
-Bayer 4 and Atkinson as PNGs; at 256×192 for `npm run dither:msx1`:
+Bayer 4 and Atkinson as PNGs, and for `npm run dither:c64mc` (the
+multicolor screen, 2026-12-07): Atkinson, its closest mode, as a PNG, a
+`.prg` and a `.koa`, Bayer 2 and 4 as PNGs; at 256×192 for `npm run dither:msx1`:
 Bayer 2 as a PNG and an `.sc2`, Bayer 4 and Atkinson as PNGs. The
 recommendation since 2026-11-03 (the
 user found 2×2 more authentic): Bayer 2 for the look of the time, Bayer
@@ -1426,7 +1565,9 @@ rendered alone: `color:zx-cells` (valid ZX cells, which line up with the
 JS independently of the library) is the exact-check input for
 `--machine zx-spectrum`, and `color:c64-cells` (all 136 hires cells,
 Colodore's colors written out in JS; 2026-10-17) for `--machine c64-hires`,
-at 320×200; `--list` marks such tiles "(alone only)". The two share their
+at 320×200, and `color:c64-multicolor-cells` (all 576 multicolor cells on
+black, in wide pixels; 2026-12-06) for `--machine c64-multicolor`;
+`--list` marks such tiles "(alone only)". The two share their
 drawing; since 136 is a multiple of the 4 cell patterns, each hires cell
 always gets the same pattern (the ZX's 71 cycle through all four), which
 the exact check doesn't depend on.

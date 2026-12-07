@@ -90,6 +90,7 @@ try {
     ['color-256x192.png', 'scr', ['--machine', 'zx-spectrum', '--bayer', '2']],
     ['color-256x192.png', 'tap', ['--machine', 'zx-spectrum', '--bayer', '2']],
     ['color-320x200.png', 'prg', ['--machine', 'c64-hires', '--bayer', '2']],
+    ['color-320x200.png', 'koa', ['--machine', 'c64-multicolor', '--machine-background', 'blue', '--bayer', '2']],
   ];
   // The same file name for both, in two folders: a tape carries its name.
   mkdirSync(join(tmp, 'installed'));

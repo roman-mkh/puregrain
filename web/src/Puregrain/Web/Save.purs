@@ -16,7 +16,7 @@ import Data.String.Pattern (Pattern(..))
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Puregrain.Web.Prepare (Background, backgroundHex)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachinePaletteName(..), Settings, Target(..), kernelId, machineId, machinePaletteId, paletteId, scansSerpentine)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachinePaletteName(..), Settings, Target(..), kernelId, machineId, machinePaletteId, paletteId, scansSerpentine, screenBackgroundId, screenBackgroundsOf)
 import Web.HTML.HTMLElement (HTMLElement)
 
 -- | A pasted picture's name (v2.6): `pasted.png` for a picture from the
@@ -29,8 +29,9 @@ pastedName name = if name == "" || toLower name == "image.png" then "pasted.png"
 -- | extension (what follows its last dot, unless the dot starts the
 -- | name), then the settings in the form's order, with the CLI's names,
 -- | and the format's extension. A machine's palette appears unless it's
--- | the full one; a setting at none is left out; colors at none, with
--- | nothing to save, give `original`. Of the picture's preparation, the
+-- | the full one, and a screen's background unless it's the default,
+-- | black, as `on-` and its name (`on-dark-grey`); a setting at none is
+-- | left out; colors at none, with nothing to save, give `original`. Of the picture's preparation, the
 -- | caller says whether it was fitted (`fit`), and the background color
 -- | when it shows and isn't white (`bg-` and its hex digits).
 -- |
@@ -42,7 +43,7 @@ pastedName name = if name == "" || toLower name == "image.png" then "pasted.png"
 -- | Serpentine scanning follows the kernel: `photo-levels4-atkinson-serpentine.png`.
 fileName :: String -> Settings -> { fitted :: Boolean, background :: Maybe Background } -> String -> String
 fileName name s prepared extension =
-  joinWith "-" ([ stem name ] <> target <> fit <> background <> colors <> kernel <> scan <> bayer <> gamma <> gray) <> "." <> extension
+  joinWith "-" ([ stem name ] <> target <> fit <> background <> colors <> screenBackground <> kernel <> scan <> bayer <> gamma <> gray) <> "." <> extension
   where
   target = case s.target of
     AnyScreen -> []
@@ -56,6 +57,10 @@ fileName name s prepared extension =
     Palette p -> [ paletteId p ]
     MachineColors FullPalette -> []
     MachineColors p -> [ machinePaletteId p ]
+  screenBackground = case s.target, s.colors of
+    Machine machine, MachineColors _ | s.screenBackground /= 0 && not (Array.null (screenBackgroundsOf machine)) ->
+      [ "on-" <> screenBackgroundId machine s.screenBackground ]
+    _, _ -> []
   kernel = if s.kernel == NoDiffusion then [] else [ kernelId s.kernel ]
   scan = if scansSerpentine s then [ "serpentine" ] else []
   bayer = maybe [] (\side -> [ "bayer" <> show side ]) s.bayer

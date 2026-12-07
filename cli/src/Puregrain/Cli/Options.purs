@@ -20,6 +20,7 @@ module Puregrain.Cli.Options
   , machineName
   , machinePaletteName
   , allMachinePalettes
+  , backgroundNames
   , formatName
   , gammaName
   , splitFileName
@@ -41,7 +42,7 @@ import Data.Show.Generic (genericShow)
 import Data.String (Pattern(..), Replacement(..), joinWith, replaceAll, split, toLower)
 import Data.String.CodeUnits as CodeUnits
 import Data.Tuple (Tuple(..), fst)
-import Options.Applicative (ParseError(..), Parser, ParserInfo, ParserResult(..), ReadM, defaultPrefs, eitherReader, execParserPure, flag', fullDesc, header, help, helper, info, infoOption, long, metavar, number, option, parserFailure, progDesc, short, strArgument, switch, value, (<**>))
+import Options.Applicative (ParseError(..), Parser, ParserInfo, ParserResult(..), ReadM, defaultPrefs, eitherReader, execParserPure, flag', fullDesc, header, help, helper, info, infoOption, long, metavar, number, option, parserFailure, progDesc, short, strArgument, strOption, switch, value, (<**>))
 
 -- | `NoDiffusion` is the empty kernel: each pixel is quantized on its
 -- | own, so `--bayer` with it gives pure ordered dithering (the default
@@ -75,11 +76,11 @@ instance Show PaletteName where
   show = genericShow
 
 -- | A machine's screen the image is dithered to, cell by cell: the ZX
--- | Spectrum's, the Commodore 64's hires mode, or the MSX1's SCREEN 2.
--- | (The constructors are named for the screens: `ZxSpectrum`, `C64` and
--- | `Msx1` are the palettes', whose command-line names are "zx15", "c64"
--- | and "msx1".)
-data MachineName = ZxSpectrumScreen | C64HiresScreen | Msx1Screen2
+-- | Spectrum's, the Commodore 64's hires or multicolor mode, or the MSX1's
+-- | SCREEN 2. (The constructors are named for the screens: `ZxSpectrum`,
+-- | `C64` and `Msx1` are the palettes', whose command-line names are
+-- | "zx15", "c64" and "msx1".)
+data MachineName = ZxSpectrumScreen | C64HiresScreen | C64MulticolorScreen | Msx1Screen2
 
 derive instance Eq MachineName
 derive instance Generic MachineName _
@@ -98,10 +99,11 @@ instance Show MachinePaletteName where
 
 -- | The output file's format: a PNG; for `--machine zx-spectrum` the
 -- | Spectrum's own screen file or a tape image that loads and shows it;
--- | for `--machine c64-hires` a C64 program that shows it, or an Art
--- | Studio picture file; for `--machine msx1-screen2` the MSX's screen
--- | file, which Disk BASIC's `BLOAD` shows.
-data FormatName = Png | Scr | Tap | Prg | Art | Sc2
+-- | for either C64 screen a C64 program that shows it; for `--machine
+-- | c64-hires` an Art Studio picture file, and for `--machine
+-- | c64-multicolor` a Koala Painter one; for `--machine msx1-screen2` the
+-- | MSX's screen file, which Disk BASIC's `BLOAD` shows.
+data FormatName = Png | Scr | Tap | Prg | Art | Koa | Sc2
 
 derive instance Eq FormatName
 derive instance Generic FormatName _
@@ -125,13 +127,16 @@ instance Show GammaName where
 -- | and the number of levels (2 unless `--levels` says otherwise).
 -- | `Machine` dithers to a machine's screen, whose cells each allow only
 -- | a few colors; the machine defines them all. With `bayer`, the side of
--- | a Bayer map, it's ordered dithering inside the cells.
+-- | a Bayer map, it's ordered dithering inside the cells. `background` is
+-- | the color code of the screen's background, for a screen that has one
+-- | (the C64's multicolor screen: black, 0, unless `--machine-background`
+-- | says otherwise), and `Nothing` for the others.
 data QuantizerChoice
   = Threshold Number
   | Levels Int
   | Palette PaletteName
   | Bayer { side :: Int, levels :: Int }
-  | Machine { name :: MachineName, palette :: MachinePaletteName, bayer :: Maybe Int }
+  | Machine { name :: MachineName, palette :: MachinePaletteName, background :: Maybe Int, bayer :: Maybe Int }
 
 derive instance Eq QuantizerChoice
 derive instance Generic QuantizerChoice _
@@ -165,13 +170,13 @@ allPalettes :: Array PaletteName
 allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum, Msx1 ]
 
 allMachines :: Array MachineName
-allMachines = [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ]
+allMachines = [ ZxSpectrumScreen, C64HiresScreen, C64MulticolorScreen, Msx1Screen2 ]
 
 allMachinePalettes :: Array MachinePaletteName
 allMachinePalettes = [ FullPalette, NormalPalette, BrightPalette ]
 
 allFormats :: Array FormatName
-allFormats = [ Png, Scr, Tap, Prg, Art, Sc2 ]
+allFormats = [ Png, Scr, Tap, Prg, Art, Koa, Sc2 ]
 
 allGammas :: Array GammaName
 allGammas = [ GammaOff, Gamma1p2, Gamma1p5, Gamma1p8, GammaSrgb ]
@@ -241,6 +246,7 @@ machineName :: MachineName -> String
 machineName = case _ of
   ZxSpectrumScreen -> "zx-spectrum"
   C64HiresScreen -> "c64-hires"
+  C64MulticolorScreen -> "c64-multicolor"
   -- The machine and its mode, as "c64-hires" names them: SCREEN 2 is MSX
   -- BASIC's number for the mode (see Puregrain.Machine.Msx).
   Msx1Screen2 -> "msx1-screen2"
@@ -251,7 +257,23 @@ machinePalettesOf :: MachineName -> Array MachinePaletteName
 machinePalettesOf = case _ of
   ZxSpectrumScreen -> [ FullPalette, NormalPalette, BrightPalette ]
   C64HiresScreen -> [ FullPalette ]
+  C64MulticolorScreen -> [ FullPalette ]
   Msx1Screen2 -> [ FullPalette ]
+
+-- | The names of the colors a machine's screen may have as its background,
+-- | by color code, the default (code 0) first; none for a screen without a
+-- | background of its own. The C64's are its own colors' names, as C64
+-- | users know them (C64-Wiki: Color), with "grey" as the C64 spells it.
+-- | No wildcard: a new machine must say whether it has one.
+backgroundNames :: MachineName -> Array String
+backgroundNames = case _ of
+  C64MulticolorScreen ->
+    [ "black", "white", "red", "cyan", "purple", "green", "blue", "yellow", "orange", "brown"
+    , "light-red", "dark-grey", "grey", "light-green", "light-blue", "light-grey"
+    ]
+  ZxSpectrumScreen -> []
+  C64HiresScreen -> []
+  Msx1Screen2 -> []
 
 -- | The Spectrum's own terms: normal and BRIGHT.
 machinePaletteName :: MachinePaletteName -> String
@@ -267,7 +289,15 @@ formatName = case _ of
   Tap -> "tap"
   Prg -> "prg"
   Art -> "art"
+  Koa -> "koa"
   Sc2 -> "sc2"
+
+-- | The extensions that name a format, in any case: its name, and for a
+-- | Koala Painter file `.kla` too, the other name its files go by.
+extensionsOf :: FormatName -> Array String
+extensionsOf = case _ of
+  Koa -> [ "koa", "kla" ]
+  f -> [ formatName f ]
 
 -- | `off`, not "1.0": in color management, gamma 1.0 means the values
 -- | already are light, so "--gamma 1.0" alone could be read as linear
@@ -287,10 +317,18 @@ describeQuantizer = case _ of
   Levels n -> show n <> " levels"
   Palette p -> "palette " <> paletteName p
   Bayer { side, levels } -> "Bayer " <> show side <> "x" <> show side <> ", " <> show levels <> " levels"
-  Machine { name, palette, bayer } ->
+  Machine { name, palette, background, bayer } ->
     machineName name
       <> (if palette == FullPalette then "" else " (" <> machinePaletteName palette <> ")")
+      -- Named only when it isn't the default, as the palette is.
+      <> (case background of
+        Just code | code /= 0 -> " on " <> backgroundName name code
+        _ -> "")
       <> maybe "" (\side -> ", Bayer " <> show side <> "x" <> show side) bayer
+
+-- | A background's name by its code, or the code for one without a name.
+backgroundName :: MachineName -> Int -> String
+backgroundName name code = fromMaybe (show code) (Array.index (backgroundNames name) code)
 
 -- | A reader for one of a fixed set of names, listing them on a mistake.
 oneOf :: forall a. String -> Array (Tuple String a) -> ReadM a
@@ -347,6 +385,7 @@ type RawOptions =
   , bayer :: Maybe Int
   , machine :: Maybe MachineName
   , machinePalette :: Maybe MachinePaletteName
+  , machineBackground :: Maybe String
   , format :: Maybe FormatName
   , gray :: Boolean
   , gamma :: GammaName
@@ -357,7 +396,7 @@ rawOptions = ado
   input <- strArgument (metavar "INPUT.png" <> help "image to dither (any PNG; alpha is ignored)")
   output <- strArgument
     ( metavar "OUTPUT"
-        <> help ("where to write the result; its extension, " <> orList (map ("." <> _) (map fst formats)) <> ", picks the format unless --format is given")
+        <> help ("where to write the result; its extension, " <> orList (map ("." <> _) (Array.concatMap extensionsOf allFormats)) <> ", picks the format unless --format is given")
     )
   -- No `value` here: the default depends on --bayer (see `resolve`).
   kernel <- optional $ option (oneOf "kernel" kernels)
@@ -393,6 +432,16 @@ rawOptions = ado
               <> " BRIGHT only; " <> andList (map machineName onlyFull) <> " offer only " <> machinePaletteName FullPalette
           )
     )
+  -- The name is checked in `resolve`, which knows the machine.
+  machineBackground <- optional $ strOption
+    ( long "machine-background" <> metavar "COLOR"
+        <> help
+          ( "the screen's background color, for --machine " <> machineName C64MulticolorScreen
+              <> ", which every cell shares: a C64 color's name or code, "
+              <> listWith "or" (Array.mapWithIndex (\code name -> name <> " (" <> show code <> ")") (backgroundNames C64MulticolorScreen))
+              <> " (default: " <> backgroundName C64MulticolorScreen 0 <> ")"
+          )
+    )
   -- No `value` here: without --format, the output's extension decides (see `resolve`).
   format <- optional $ option (oneOf "format" formats)
     ( long "format" <> metavar "NAME"
@@ -400,9 +449,11 @@ rawOptions = ado
           ( "output file format: " <> orList (map fst formats) <> " (default: from OUTPUT's extension); " <> formatName Scr
               <> " is the ZX Spectrum's screen file, " <> formatName Tap
               <> " a tape image that loads and shows it, for --machine " <> machineName ZxSpectrumScreen
-              <> " on a 256x192 image; " <> formatName Prg <> " a C64 program that shows it, and "
-              <> formatName Art <> " an Art Studio picture, for --machine " <> machineName C64HiresScreen
-              <> " on a 320x200 image; " <> formatName Sc2 <> " the MSX screen file that BLOAD shows, for --machine "
+              <> " on a 256x192 image; " <> formatName Prg <> " a C64 program that shows it, for --machine "
+              <> machineName C64HiresScreen <> " or " <> machineName C64MulticolorScreen <> ", "
+              <> formatName Art <> " an Art Studio picture, for --machine " <> machineName C64HiresScreen <> ", and "
+              <> formatName Koa <> " (also .kla) a Koala Painter picture, for --machine " <> machineName C64MulticolorScreen
+              <> ", on a 320x200 image; " <> formatName Sc2 <> " the MSX screen file that BLOAD shows, for --machine "
               <> machineName Msx1Screen2 <> " on a 256x192 image"
           )
     )
@@ -418,7 +469,7 @@ rawOptions = ado
               <> " (linear light); it doesn't adjust the picture"
           )
     )
-  in { input, output, kernel, serpentine, quantizer: q, bayer, machine, machinePalette, format, gray, gamma }
+  in { input, output, kernel, serpentine, quantizer: q, bayer, machine, machinePalette, machineBackground, format, gray, gamma }
   where
   onlyFull = Array.filter (\m -> machinePalettesOf m == [ FullPalette ]) allMachines
 
@@ -448,7 +499,7 @@ programName = "puregrain"
 -- | `spago.yaml` read at run time: a bundled CLI, on npm later, won't have
 -- | that file.
 version :: String
-version = "0.5.0"
+version = "0.6.0"
 
 parserInfo :: ParserInfo RawCommand
 parserInfo = info (rawCommand <**> versionOption <**> helper)
@@ -463,7 +514,9 @@ parserInfo = info (rawCommand <**> versionOption <**> helper)
             <> "screen, two colors per 8x8 cell; as .scr or .tap it writes the Spectrum's own screen file "
             <> "or a tape image. --machine c64-hires dithers to the Commodore 64's hires screen, also "
             <> "two colors per 8x8 cell; as .prg it writes a C64 program that shows it, as .art an "
-            <> "Art Studio picture. --machine msx1-screen2 dithers to the MSX1's SCREEN 2, two colors per "
+            <> "Art Studio picture. --machine c64-multicolor dithers to its multicolor screen, pixels "
+            <> "twice as wide, the background and up to three colors per cell; as .prg it writes a C64 "
+            <> "program that shows it, as .koa (or .kla) a Koala Painter picture. --machine msx1-screen2 dithers to the MSX1's SCREEN 2, two colors per "
             <> "8x1 cell; as .sc2 it writes the screen file that MSX Disk BASIC loads with BLOAD. --gamma keeps the light by a curve instead of the stored values' average; "
             <> "--check-engine checks the curves' arithmetic on this JavaScript engine."
         )
@@ -479,10 +532,12 @@ versionOption = infoOption (programName <> " " <> version)
 -- | `--levels` or `--machine` and nothing else; `--machine` defines all
 -- | the colors, so it combines with none of the quantizer options
 -- | (`--kernel` and `--gray` work with everything); `--machine-palette`
--- | picks among the machine's colors, so it needs `--machine`; a
--- | machine's file holds that machine's screen, so `scr` and `tap`
--- | output need `--machine zx-spectrum`, `prg` and `art` `--machine
--- | c64-hires`, and `sc2` `--machine msx1-screen2`. Without `--format`, the output's
+-- | picks among the machine's colors, so it needs `--machine`, and
+-- | `--machine-background` a machine whose screen has a background, the
+-- | C64's multicolor one; a machine's file holds that machine's screen, so
+-- | `scr` and `tap` output need `--machine zx-spectrum`, `prg` either
+-- | C64 screen, `art` `--machine c64-hires`, `koa` `--machine
+-- | c64-multicolor`, and `sc2` `--machine msx1-screen2`. Without `--format`, the output's
 -- | extension picks the format, and an extension that names none is
 -- | rejected with advice; an explicit `--format` always wins, so
 -- | `--format png` writes a PNG under any name. Without `--kernel`, the kernel is
@@ -501,6 +556,7 @@ resolve raw = ado
     Just m -> machineChoice m
     Nothing ->
       if isJust raw.machinePalette then Left "--machine-palette needs --machine: it picks among a machine's colors"
+      else if isJust raw.machineBackground then Left ("--machine-background needs --machine " <> backgroundMachines <> ": it sets the background of a machine's screen")
       else quantizerChoice
   format <- formatOf raw.format raw.output >>= formatChoice
   serpentine <- serpentineChoice
@@ -518,8 +574,24 @@ resolve raw = ado
     | isJust raw.kernel = Left ("--serpentine needs error diffusion: with --kernel " <> kernelName NoDiffusion <> ", no error is passed on, so the rows' direction changes nothing")
     | otherwise = Left "--serpentine needs error diffusion: --bayer alone passes no error on, so the rows' direction changes nothing; add --kernel NAME for the hybrid"
   machineChoice m = case raw.quantizer of
-    Nothing -> (\palette -> Machine { name: m, palette, bayer: raw.bayer }) <$> paletteChoice m (fromMaybe FullPalette raw.machinePalette)
+    Nothing -> ado
+      palette <- paletteChoice m (fromMaybe FullPalette raw.machinePalette)
+      background <- backgroundChoice m
+      in Machine { name: m, palette, background, bayer: raw.bayer }
     Just _ -> Left "--machine can't be combined with --threshold, --levels or --palette: the machine defines the colors"
+  backgroundMachines = orList (map machineName (Array.filter (not <<< Array.null <<< backgroundNames) allMachines))
+  -- A name, or a code written as a number is (`show`), so "06" isn't one.
+  backgroundChoice m = case raw.machineBackground, backgroundNames m of
+    Nothing, [] -> Right Nothing
+    Nothing, _ -> Right (Just 0)
+    Just _, [] ->
+      Left ("--machine-background works only with --machine " <> backgroundMachines <> ": " <> machineName m <> "'s screen has no background of its own")
+    Just s, names -> case Array.findIndex (_ == s) names <|> Array.find (\code -> show code == s) (Array.range 0 (Array.length names - 1)) of
+      Just code -> Right (Just code)
+      Nothing -> Left
+        ( "unknown machine background \"" <> s <> "\" for " <> machineName m <> "; use a color's name or code: "
+            <> joinWith ", " (Array.mapWithIndex (\code name -> name <> " (" <> show code <> ")") names)
+        )
   quantizerChoice = case raw.quantizer, raw.bayer of
     Nothing, Nothing -> Right (Threshold 128.0)
     Nothing, Just side -> Right (Bayer { side, levels: 2 })
@@ -539,35 +611,35 @@ resolve raw = ado
   formatChoice format = case fileOf format of
     Nothing -> Right format
     Just file
-      | raw.machine == Just file.machine -> Right format
-      | otherwise -> Left (formatName format <> " output needs --machine " <> machineName file.machine <> ": the file holds " <> file.holds)
+      | maybe false (\m -> Array.elem m file.machines) raw.machine -> Right format
+      | otherwise -> Left (formatName format <> " output needs --machine " <> orList (map machineName file.machines) <> ": the file holds " <> file.holds)
 
--- | The machine whose screen a format's file holds, and what to call that
--- | screen; `Nothing` for a PNG, which holds any picture. No wildcard: a
--- | new format must name its machine.
-fileOf :: FormatName -> Maybe { machine :: MachineName, holds :: String }
+-- | The machines whose screens a format's file holds, and what to call such
+-- | a screen; `Nothing` for a PNG, which holds any picture. No wildcard: a
+-- | new format must name its machines.
+fileOf :: FormatName -> Maybe { machines :: Array MachineName, holds :: String }
 fileOf = case _ of
   Png -> Nothing
   Scr -> Just zx
   Tap -> Just zx
-  Prg -> Just c64
-  Art -> Just c64
-  Sc2 -> Just { machine: Msx1Screen2, holds: "an MSX1 SCREEN 2" }
+  Prg -> Just { machines: [ C64HiresScreen, C64MulticolorScreen ], holds: "a C64 screen" }
+  Art -> Just { machines: [ C64HiresScreen ], holds: "a C64 hires screen" }
+  Koa -> Just { machines: [ C64MulticolorScreen ], holds: "a C64 multicolor screen" }
+  Sc2 -> Just { machines: [ Msx1Screen2 ], holds: "an MSX1 SCREEN 2" }
   where
-  zx = { machine: ZxSpectrumScreen, holds: "a ZX Spectrum screen" }
-  c64 = { machine: C64HiresScreen, holds: "a C64 hires screen" }
+  zx = { machines: [ ZxSpectrumScreen ], holds: "a ZX Spectrum screen" }
 
 -- | The output format: `--format` if given, else the one the output
--- | file's extension names, in any case. `Left` with advice when the
--- | extension names none.
+-- | file's extension names (`extensionsOf`), in any case. `Left` with
+-- | advice when the extension names none.
 formatOf :: Maybe FormatName -> String -> Either String FormatName
 formatOf given output = case given of
   Just f -> Right f
-  Nothing -> case Array.find (\f -> formatName f == toLower (splitFileName output).extension) allFormats of
+  Nothing -> case Array.find (\f -> Array.elem (toLower (splitFileName output).extension) (extensionsOf f)) allFormats of
     Just f -> Right f
     Nothing -> Left
       ( "can't tell the output format from \"" <> output <> "\": name it "
-          <> orList (map (\f -> "." <> formatName f) allFormats) <> ", or give --format "
+          <> orList (map ("." <> _) (Array.concatMap extensionsOf allFormats)) <> ", or give --format "
           <> orList (map formatName allFormats)
       )
 

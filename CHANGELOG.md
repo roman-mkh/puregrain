@@ -8,6 +8,67 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-07
+
+### Added
+
+- `Puregrain.Cells`: cells of up to four colors. `colorSet` makes a
+  cell palette of one to four colors (`Nothing` for more). A cell's score
+  is still the least, over the mixes of its colors, of each pixel's
+  squared distance to the mix; when a palette of three or four colors
+  ties exactly, the one whose colors lie nearer the pixels wins. Inside
+  such a cell, `nearestInCell` takes the nearest color, and
+  `orderedInCell` dithers between the two the pixel is best mixed from.
+- `withNoiseWeight` (`Puregrain.Cells`): a cost, from 0 (the default,
+  as before) to 1, for the dots a mix of colors needs, so that cells of
+  four colors don't mix far-apart colors into confetti.
+- `withPixelWidth` (`Puregrain.Cells`): wide pixels, each as wide as
+  that many of the image's, as on the C64's multicolor screen. Each run
+  is averaged (in light under a gamma), the cells are chosen and the rows
+  dithered in wide pixels, and each comes out as that many equal pixels.
+- The C64's multicolor screen (`Puregrain.Machine.C64`):
+  `multicolorScreen`, on a black background, and `multicolorScreenOn`,
+  on any of the 16 colors: pixels twice as wide, each cell with the
+  background and up to three colors of its own, `MulticolorCell`.
+  `toKoala` writes a Koala Painter file (`.koa`, also called `.kla`),
+  `toMulticolorPrg` a C64 program that shows the picture, as
+  `toHiresPrg` does for hires, its border the background.
+
+### Changed
+
+- **Breaking:** `CellMode` (`Puregrain.Cells`) is opaque, so that
+  settings like these can join it without breaking anyone again. Build
+  one with `cellMode`, change it with `withCandidates`, `withNoiseWeight`
+  and `withPixelWidth`, read it with `modeSize`, `modeCandidates`,
+  `modePalette` and `modePixelWidth`:
+
+  ```purescript
+  -- before
+  mode = { size: { width: 8, height: 8 }, palette: identity, candidates }
+  fewer = Zx.screen { candidates = someAttributes }
+  -- after
+  mode = cellMode { size: { width: 8, height: 8 }, palette: identity, candidates }
+  fewer = Zx.screen # withCandidates someAttributes
+  ```
+
+  The machine screens' results stay the same.
+- Dithering with cells is faster: the command-line tool's machine screens
+  take a fifth to nearly half less time.
+
+### Command-line tool
+
+- `--machine c64-multicolor`: the C64's multicolor screen, pixels twice
+  as wide, each cell with the background and up to three colors of its
+  own, with every kernel and `--bayer`; `--machine-palette` offers only
+  `full`.
+- `--machine-background COLOR`: that screen's background, by a C64
+  color's name or code (`blue` or `6`), black by default; the report line
+  names it when it isn't black. Only `c64-multicolor` takes it.
+- `--format koa`, or an output named `.koa` or `.kla`: a Koala Painter
+  picture, for `--machine c64-multicolor` on a 320 × 200 image.
+- `--format prg` now also writes a multicolor screen, a program that
+  shows it with the background as its border.
+
 ## 0.5.0 - 2026-12-06
 
 ### Added

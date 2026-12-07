@@ -3,8 +3,8 @@
 Dithering for PNG images on the command line: error diffusion with 13
 kernels (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Ostromoukhov,
 Zhou–Fang and more), ordered (Bayer) dithering, retro palettes, a choice
-of gamma, and the screens of the ZX Spectrum and the Commodore 64,
-written as the machines' own files.
+of gamma, and the screens of the ZX Spectrum, the Commodore 64 and the
+MSX1, written as the machines' own files.
 
 It gives the same pixels as [puregrain lab](https://roman-mkh.github.io/puregrain/),
 the same dithering in the browser, and the machines' files byte for byte.

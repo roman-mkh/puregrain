@@ -106,11 +106,12 @@ pixels.
   checked against a cited source. See [docs/palettes.md](docs/palettes.md).
 - **Machine screens:** the real look of 8-bit machines whose cells allow
   only a few colors: the ZX Spectrum and the Commodore 64's hires mode,
-two colors per 8×8 cell, and the MSX1's SCREEN 2, two per row of 8
-pixels, with ordered dithering or error diffusion inside the cells. Written as a PNG, or as the machine's own files: the
-  Spectrum's screen file and a tape that loads it, a C64 program that
-  shows the picture, an Art Studio picture, and the MSX's screen file
-for `BLOAD`. See
+  two colors per 8×8 cell, the C64's multicolor mode, up to four in
+  pixels twice as wide, and the MSX1's SCREEN 2, two per row of 8 pixels,
+  with ordered dithering or error diffusion inside the cells. Written as
+  a PNG, or as the machine's own files: the Spectrum's screen file and a
+  tape that loads it, a C64 program that shows the picture, Art Studio
+  and Koala Painter pictures, and the MSX's screen file for `BLOAD`. See
   [docs/machine-screens/](docs/machine-screens/README.md).
 - **In memory or as a stream** (the library): dither a whole image at once, or a lazy
   stream of rows, each dithered only when it's needed, so only the rows in

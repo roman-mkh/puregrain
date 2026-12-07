@@ -26,6 +26,9 @@ module Puregrain.Web.State
   , settingsButtonRef
   , pictureRef
   , targetRef
+  , screenBackgroundRef
+  , screenBackgroundButtonRef
+  , swatchRef
   , engineRef
   , engineButtonRef
   ) where
@@ -90,6 +93,9 @@ type Prepared =
 -- | formats shows (`Puregrain.Web.Download`). `columnHidden` is the
 -- | settings' column slid away (decision 29), and `panelOpen` the
 -- | phone's settings panel open, which holds the runs until it closes.
+-- | `screenBackgroundOpen` is the screen background's swatches shown, and
+-- | `screenBackgroundPointed` the swatch under the pointer or the focus,
+-- | whose name their line shows (decision 41).
 -- | `engine` is the engine check's state, `engineOpen` whether its popup
 -- | shows, and `engineWorker` the worker running it (linear light, step
 -- | 4c). `resultLabel` names the result shown, for screen readers, and
@@ -125,6 +131,8 @@ type State =
   , mac :: Boolean
   , columnHidden :: Boolean
   , panelOpen :: Boolean
+  , screenBackgroundOpen :: Boolean
+  , screenBackgroundPointed :: Maybe Int
   , nextHint :: NextHint
   , engine :: EngineCheck
   , engineOpen :: Boolean
@@ -183,6 +191,10 @@ data Action
   | SerpentineChosen Boolean
   | GrayChosen Boolean
   | GammaChosen String
+  | ScreenBackgroundToggled
+  | ScreenBackgroundChosen Int
+  | ScreenBackgroundPointed (Maybe Int)
+  | ScreenBackgroundKey Int KeyboardEvent
   | Cancel
   | FromWorker Int Foreign
   | WorkerFailed Int String
@@ -296,6 +308,17 @@ engineRef place = H.RefLabel ("engine-" <> place)
 
 engineButtonRef :: String -> H.RefLabel
 engineButtonRef place = H.RefLabel ("engine-button-" <> place)
+
+-- | The screen background's box, its button, which shows the swatches,
+-- | and each swatch, by color code (decision 41).
+screenBackgroundRef :: H.RefLabel
+screenBackgroundRef = H.RefLabel "screen-background"
+
+screenBackgroundButtonRef :: H.RefLabel
+screenBackgroundButtonRef = H.RefLabel "screen-background-button"
+
+swatchRef :: Int -> H.RefLabel
+swatchRef code = H.RefLabel ("swatch-" <> show code)
 
 -- | The target that's chosen, where the focus goes after the first
 -- | picture.

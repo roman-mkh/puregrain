@@ -248,6 +248,19 @@ const C64_HIRES_CELLS = (() => {
   return list;
 })();
 
+// The C64's multicolor cells on a black background: black and up to three
+// of the other 15 colors, each set once, 576 in all (1 + 15 + 105 + 455),
+// each a list of colors, black first.
+const C64_MULTICOLOR_CELLS = (() => {
+  const list = [];
+  const add = (own) => list.push([C64_COLORS[0], ...own.map((c) => C64_COLORS[c])]);
+  add([]);
+  for (let a = 1; a < 16; a++) add([a]);
+  for (let a = 1; a < 16; a++) for (let b = a + 1; b < 16; b++) add([a, b]);
+  for (let a = 1; a < 16; a++) for (let b = a + 1; b < 16; b++) for (let c = b + 1; c < 16; c++) add([a, b, c]);
+  return list;
+})();
+
 // The MSX1's 15 colors by code, 1 to 15 (0 is transparent), written out
 // here independently of the library: WebMSX's palette "V9928", as in its
 // src/main/msx/video/ColorCache.js.
@@ -287,6 +300,29 @@ function drawCells(img, rect, cells, height = 8) {
     const [first, second] = cells[cell % cells.length];
     const firstHere = CELL_PATTERNS[cell % CELL_PATTERNS.length]((x - rect.x0) % 8, (y - rect.y0) % 8);
     setRGB(img, x, y, firstHere ? first : second);
+  });
+}
+
+// Which of a multicolor cell's k colors a wide pixel shows, by its column
+// in the cell (0 to 3) and its row (0 to 7): each pattern uses all k.
+const MULTICOLOR_PATTERNS = [
+  (xw, y, k) => (xw + y) % k,
+  (xw, y, k) => y % k,
+  (xw, y, k) => xw % k,
+  (xw, y, k) => (xw + 3 * y) % k,
+];
+
+// Multicolor cells, 8 × 8 pixels, row by row, each in only the colors of
+// one of `cells`, all of them in turn, with the patterns in turn. Each
+// wide pixel is two equal pixels, as the C64 shows it, so the tile must
+// start at an even x.
+function drawMulticolorCells(img, rect, cells) {
+  const columns = Math.ceil(rect.w / 8);
+  forEachPixel(rect, (x, y) => {
+    const cell = Math.floor((y - rect.y0) / 8) * columns + Math.floor((x - rect.x0) / 8);
+    const colors = cells[cell % cells.length];
+    const pattern = MULTICOLOR_PATTERNS[cell % MULTICOLOR_PATTERNS.length];
+    setRGB(img, x, y, colors[pattern(Math.floor(((x - rect.x0) % 8) / 2), (y - rect.y0) % 8, colors.length)]);
   });
 }
 
@@ -434,6 +470,11 @@ export const TILES = [
     id: 'color:c64-cells',
     description: 'C64 hires cells, rendered alone: each 8×8 cell only the two colors of one hires cell, all 136 in turn. Must come out unchanged with --machine c64-hires.',
     draw: (img, rect) => drawCells(img, rect, C64_HIRES_CELLS),
+  },
+  {
+    id: 'color:c64-multicolor-cells',
+    description: 'C64 multicolor cells on black, rendered alone: each 8×8 cell, 4×8 wide pixels, only black and the colors of one cell, all 576 in turn. Must come out unchanged with --machine c64-multicolor.',
+    draw: (img, rect) => drawMulticolorCells(img, rect, C64_MULTICOLOR_CELLS),
   },
   {
     id: 'color:msx1-cells',

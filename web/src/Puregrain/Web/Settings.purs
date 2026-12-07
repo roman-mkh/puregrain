@@ -19,6 +19,8 @@ module Puregrain.Web.Settings
   , allPalettes
   , allMachines
   , machinePalettesOf
+  , screenBackgroundsOf
+  , screenBackgroundId
   , allGammas
   , bayerSides
   , kernelId
@@ -43,6 +45,7 @@ module Puregrain.Web.Settings
   , chooseBayer
   , chooseGray
   , chooseGamma
+  , chooseScreenBackground
   , SettingsMessage
   , toMessage
   , fromMessage
@@ -89,7 +92,7 @@ instance Show PaletteName where
 
 -- | The machines, as the CLI calls them, named for their screens:
 -- | `ZxSpectrum`, `C64` and `Msx1` are the palettes.
-data MachineName = ZxSpectrumScreen | C64HiresScreen | Msx1Screen2
+data MachineName = ZxSpectrumScreen | C64HiresScreen | C64MulticolorScreen | Msx1Screen2
 
 derive instance Eq MachineName
 derive instance Generic MachineName _
@@ -143,13 +146,17 @@ instance Show Colors where
 -- | `--serpentine`, and is on only where it acts (`serpentineAllowed`);
 -- | `bayer` is the side of the Bayer map, `Nothing` for none; `gray`
 -- | turns the picture gray first, like the CLI's `--gray`; `gamma` is
--- | the CLI's `--gamma`.
-type Settings = { target :: Target, colors :: Colors, kernel :: KernelName, serpentine :: Boolean, bayer :: Maybe Int, gray :: Boolean, gamma :: GammaName }
+-- | the CLI's `--gamma`; `screenBackground` is the color code of the
+-- | screen's background, for a machine whose screen has one (the C64's
+-- | multicolor screen), the CLI's `--machine-background`: kept when the
+-- | target changes, like the fit, and used only where the screen has one
+-- | (`screenBackgroundsOf`).
+type Settings = { target :: Target, colors :: Colors, kernel :: KernelName, serpentine :: Boolean, bayer :: Maybe Int, gray :: Boolean, gamma :: GammaName, screenBackground :: Int }
 
 -- | Every setting at "none", for any screen: the page shows the original
--- | (decision 16).
+-- | (decision 16). The screen's background is the CLI's default, black (0).
 initial :: Settings
-initial = { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine: false, bayer: Nothing, gray: false, gamma: GammaOff }
+initial = { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine: false, bayer: Nothing, gray: false, gamma: GammaOff, screenBackground: 0 }
 
 -- | Every kernel, in the CLI's order with None first (v2.2 in
 -- | ROADMAP.md).
@@ -181,7 +188,7 @@ allPalettes :: Array PaletteName
 allPalettes = [ BlackWhite, Websafe216, Cga16, Ansi16, Ansi256, C64, ZxSpectrum, Msx1 ]
 
 allMachines :: Array MachineName
-allMachines = [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ]
+allMachines = [ ZxSpectrumScreen, C64HiresScreen, C64MulticolorScreen, Msx1Screen2 ]
 
 -- | The palettes a machine offers, the default first, as the CLI's
 -- | `machinePalettesOf`.
@@ -189,7 +196,28 @@ machinePalettesOf :: MachineName -> Array MachinePaletteName
 machinePalettesOf = case _ of
   ZxSpectrumScreen -> [ FullPalette, NormalPalette, BrightPalette ]
   C64HiresScreen -> [ FullPalette ]
+  C64MulticolorScreen -> [ FullPalette ]
   Msx1Screen2 -> [ FullPalette ]
+
+-- | The ids of the colors a machine's screen may have as its background,
+-- | by color code, the default (code 0) first, as the CLI's
+-- | `backgroundNames`: the names `--machine-background` takes, which the
+-- | messages to the worker and the downloads' names use too. None for a
+-- | screen without a background of its own. No wildcard: a new machine
+-- | must say whether it has one.
+screenBackgroundsOf :: MachineName -> Array String
+screenBackgroundsOf = case _ of
+  C64MulticolorScreen ->
+    [ "black", "white", "red", "cyan", "purple", "green", "blue", "yellow", "orange", "brown"
+    , "light-red", "dark-grey", "grey", "light-green", "light-blue", "light-grey"
+    ]
+  ZxSpectrumScreen -> []
+  C64HiresScreen -> []
+  Msx1Screen2 -> []
+
+-- | A background's id by its code, or the code for one without an id.
+screenBackgroundId :: MachineName -> Int -> String
+screenBackgroundId machine code = fromMaybe (show code) (Array.index (screenBackgroundsOf machine) code)
 
 -- | The Bayer maps offered, by side, as on the command line.
 bayerSides :: Array Int
@@ -229,6 +257,7 @@ machineId :: MachineName -> String
 machineId = case _ of
   ZxSpectrumScreen -> "zx-spectrum"
   C64HiresScreen -> "c64-hires"
+  C64MulticolorScreen -> "c64-multicolor"
   Msx1Screen2 -> "msx1-screen2"
 
 machinePaletteId :: MachinePaletteName -> String
@@ -255,6 +284,7 @@ screenSizeOf :: MachineName -> { width :: Int, height :: Int }
 screenSizeOf = case _ of
   ZxSpectrumScreen -> { width: 256, height: 192 }
   C64HiresScreen -> { width: 320, height: 200 }
+  C64MulticolorScreen -> { width: 320, height: 200 }
   Msx1Screen2 -> { width: 256, height: 192 }
 
 -- | Whether nothing is dithered: the colors are "none".
@@ -389,6 +419,14 @@ chooseGray gray s = s { gray = gray }
 chooseGamma :: GammaName -> Settings -> Settings
 chooseGamma gamma s = s { gamma = gamma }
 
+-- | A screen's background, by color code. Ignored unless the target's
+-- | screen has one and the code is one of its colors (the page offers it
+-- | only then); kept afterwards, when the target changes.
+chooseScreenBackground :: Int -> Settings -> Settings
+chooseScreenBackground code s = case s.target of
+  Machine machine | code >= 0 && code < Array.length (screenBackgroundsOf machine) -> s { screenBackground = code }
+  _ -> s
+
 -- | The target's default colors where there are none yet, once a method
 -- | is chosen. For any screen the CLI's: 2 levels with a Bayer map (the
 -- | CLI's `--bayer` alone), else a gray threshold at 128; for a machine,
@@ -408,11 +446,12 @@ withColors s =
 -- | "any" or a machine's name; `colors` is "original", "threshold",
 -- | "levels", a palette's name, or a machine palette's; `amount` the
 -- | threshold or the number of levels; `bayer` a map's side or 0;
--- | `gamma` the CLI's name for it.
-type SettingsMessage = { target :: String, colors :: String, amount :: Int, kernel :: String, serpentine :: Boolean, bayer :: Int, gray :: Boolean, gamma :: String }
+-- | `gamma` the CLI's name for it; `background` the screen's background's
+-- | color code.
+type SettingsMessage = { target :: String, colors :: String, amount :: Int, kernel :: String, serpentine :: Boolean, bayer :: Int, gray :: Boolean, gamma :: String, background :: Int }
 
 toMessage :: Settings -> SettingsMessage
-toMessage s = { target, colors, amount, kernel: kernelId s.kernel, serpentine: s.serpentine, bayer: fromMaybe 0 s.bayer, gray: s.gray, gamma: gammaId s.gamma }
+toMessage s = { target, colors, amount, kernel: kernelId s.kernel, serpentine: s.serpentine, bayer: fromMaybe 0 s.bayer, gray: s.gray, gamma: gammaId s.gamma, background: s.screenBackground }
   where
   target = case s.target of
     AnyScreen -> "any"
@@ -444,6 +483,11 @@ fromMessage m = do
     else if Array.elem m.bayer bayerSides then Just (Just m.bayer)
     else Nothing
   gamma <- Array.find (\g -> gammaId g == m.gamma) allGammas
-  let settings = { target, colors, kernel, serpentine: m.serpentine, bayer, gray: m.gray, gamma }
+  -- Kept across targets, so any machine's background, whatever the
+  -- target (`chooseScreenBackground`).
+  screenBackground <-
+    if m.background >= 0 && Array.any (\machine -> m.background < Array.length (screenBackgroundsOf machine)) allMachines then Just m.background
+    else Nothing
+  let settings = { target, colors, kernel, serpentine: m.serpentine, bayer, gray: m.gray, gamma, screenBackground }
   if not (colorsAllowed target colors) || (bayer /= Nothing && not (bayerAllowed settings)) || (m.serpentine && not (serpentineAllowed settings)) then Nothing
   else Just settings

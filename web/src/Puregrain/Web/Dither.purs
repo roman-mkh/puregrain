@@ -10,6 +10,7 @@ module Puregrain.Web.Dither
   , diffusionOf
   , paletteOf
   , zxModeOf
+  , screenBackgroundColors
   , gammaOf
   , isNeutral
   , toNeutral
@@ -18,20 +19,22 @@ module Puregrain.Web.Dither
 import Prelude
 
 import Data.Array.NonEmpty (NonEmptyArray)
+import Data.Array.NonEmpty as NEA
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), maybe)
 import Partial.Unsafe (unsafeCrashWith)
 import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, msx1, nearestColor, nearestLevel, noDiffusion, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
 import Puregrain.Cells (CellMode, CellQuantizer, nearestInCell, orderedInCell)
 import Puregrain.Machine.ZxSpectrum as Zx
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName, MachinePaletteName(..), PaletteName(..), Settings, Target(..))
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..))
 
 -- | Dither in one gray channel, in RGB, or to a machine's screen (RGB,
--- | cell by cell, with the machine's palette and a rule inside the cells).
+-- | cell by cell, with the machine's palette and background and a rule
+-- | inside the cells).
 data Pipeline
   = Gray (Quantize Number)
   | Color (Quantize RGB)
-  | Screen { machine :: MachineName, palette :: MachinePaletteName, rule :: CellQuantizer }
+  | Screen { machine :: MachineName, palette :: MachinePaletteName, background :: Int, rule :: CellQuantizer }
 
 -- | The quantizer for the settings, as the CLI chooses it: a threshold
 -- | always on gray; levels, with or without a Bayer map, on gray for a
@@ -53,7 +56,7 @@ pipelineFor s grayPicture = case s.colors of
       Just (if grayPicture then Gray scalar else Color (perChannel scalar))
   Palette p -> Just (Color (nearestColor (paletteOf p)))
   MachineColors palette -> case s.target of
-    Machine machine -> Just (Screen { machine, palette, rule: maybe nearestInCell (orderedInCell <<< bayerOf) s.bayer })
+    Machine machine -> Just (Screen { machine, palette, background: s.screenBackground, rule: maybe nearestInCell (orderedInCell <<< bayerOf) s.bayer })
     -- The settings' rules rule these colors out for any screen.
     AnyScreen -> Nothing
 
@@ -104,6 +107,17 @@ zxModeOf = case _ of
   FullPalette -> Zx.screen
   NormalPalette -> Zx.normalScreen
   BrightPalette -> Zx.brightScreen
+
+-- | The colors a machine's screen may have as its background, by color
+-- | code, as `screenBackgroundsOf` names them: the C64's, for its
+-- | multicolor screen, the `c64` preset's, which the library's machine
+-- | module takes them from; none for a screen without a background.
+screenBackgroundColors :: MachineName -> Array RGB
+screenBackgroundColors = case _ of
+  C64MulticolorScreen -> NEA.toArray c64
+  ZxSpectrumScreen -> []
+  C64HiresScreen -> []
+  Msx1Screen2 -> []
 
 -- | The settings offer only powers of 2, for which `bayer` always has a
 -- | map.

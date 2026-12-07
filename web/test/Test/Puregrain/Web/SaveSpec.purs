@@ -4,7 +4,7 @@ import Prelude
 
 import Data.Maybe (Maybe(..))
 import Puregrain.Web.Save (fileName, pastedName, tapeName)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, initial)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseScreenBackground, chooseSerpentine, chooseTarget, initial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -36,6 +36,16 @@ spec = describe "Puregrain.Web.Save" do
         `shouldEqual` "photo-c64-hires-bayer8-gray.prg"
       fileName "photo.jpg" (chooseBayer (Just 4) (chooseTarget (Machine Msx1Screen2) initial)) asIs "sc2"
         `shouldEqual` "photo-msx1-screen2-bayer4.sc2"
+
+    it "names a screen's background after the colors, unless it's the default, black" do
+      let multicolor = chooseBayer (Just 2) (chooseTarget (Machine C64MulticolorScreen) initial)
+      fileName "photo.jpg" multicolor { fitted: true, background: Nothing } "koa"
+        `shouldEqual` "photo-c64-multicolor-fit-bayer2.koa"
+      fileName "photo.jpg" (chooseScreenBackground 11 multicolor) { fitted: true, background: Nothing } "png"
+        `shouldEqual` "photo-c64-multicolor-fit-on-dark-grey-bayer2.png"
+      -- kept across targets, but only a screen with one names it
+      fileName "photo.jpg" (chooseTarget (Machine C64HiresScreen) (chooseScreenBackground 11 multicolor)) asIs "prg"
+        `shouldEqual` "photo-c64-hires-bayer2.prg"
 
     it "says when the picture was fitted, and names a background that shows and isn't white" do
       let zx = chooseTarget (Machine ZxSpectrumScreen) initial

@@ -2,9 +2,10 @@
 // WebKit: the exact parts of the manual checklist (web/README.md,
 // "Checking a change by hand"). For five settings, one for each kind of
 // colors and one of the newer kernels, the downloaded PNG has the CLI's
-// pixel values; for both
+// pixel values; for the
 // machines, at their screens' sizes, the PNG too, and their files are the
-// CLI's, byte for byte; the split shows the original left of it and the
+// CLI's, byte for byte; the multicolor screen's background picker opens,
+// moves and chooses by the keyboard and closes as a popup should; the split shows the original left of it and the
 // result right of it, exact to the screen pixel, dragging its handle
 // selects nothing, and a click on "Original" or "Result" moves it to its
 // end; the target's menu is disabled before a picture, takes the focus
@@ -90,12 +91,14 @@ const KERNEL_MENU = { name: 'Error diffusion' };
 // which also describes the select to screen readers.
 const TARGETS = [
   { value: 'zx-spectrum', title: 'ZX Spectrum', line: '256 × 192, 2 colors per 8×8 cell' },
-  { value: 'c64-hires', title: 'Commodore 64', line: '320 × 200, 2 colors per 8×8 cell' },
+  { value: 'c64-hires', title: 'Commodore 64, hires', line: '320 × 200, 2 colors per 8×8 cell' },
+  { value: 'c64-multicolor', title: 'Commodore 64, multicolor', line: '320 × 200, wide pixels, 4 colors per cell' },
   { value: 'msx1-screen2', title: 'MSX1', line: '256 × 192, 2 colors per 8×1 cell' },
   { value: 'any', title: 'Any screen', line: 'any size, the colors you choose' },
 ];
 // `dir` keeps each entry's CLI files apart; the names in it are the
-// picture's, so that a tape's name is the page's.
+// picture's, so that a tape's name is the page's. `background` is a
+// screen background chosen in its picker, by its swatch's name.
 const MACHINES = [
   { what: 'the ZX Spectrum, Bayer 8', picture: 'color-256x192', target: 'zx-spectrum', bayer: '8', formats: ['png', 'scr', 'tap'],
     dir: 'zx-spectrum', name: 'zx-spectrum-bayer8', cli: [] },
@@ -105,6 +108,9 @@ const MACHINES = [
     dir: 'zx-spectrum-srgb', name: 'zx-spectrum-bayer4-srgb', cli: ['--gamma', 'srgb'] },
   { what: 'the MSX1, Bayer 4', picture: 'color-256x192', target: 'msx1-screen2', bayer: '4', formats: ['png', 'sc2'],
     dir: 'msx1-screen2', name: 'msx1-screen2-bayer4', cli: [] },
+  { what: 'the C64 multicolor on dark grey, Bayer 2', picture: 'color-320x200', target: 'c64-multicolor', bayer: '2',
+    background: 'Dark grey', formats: ['png', 'prg', 'koa'],
+    dir: 'c64-multicolor', name: 'c64-multicolor-on-dark-grey-bayer2', cli: ['--machine-background', 'dark-grey'] },
 ];
 const PICTURE = 'color-320x200';
 // The library's version, which the command line pins (v2.11).
@@ -886,6 +892,10 @@ const checksIn = async (engine, page) => {
     await targetMenu.selectOption(m.target);
     await pick('bayer', m.bayer);
     if (m.gamma) await pick('gamma', m.gamma);
+    if (m.background) {
+      await page.locator('.swatch-button').click();
+      await page.locator('.swatch-grid').getByRole('button', { name: m.background, exact: true }).click();
+    }
     await finished(before);
     for (const format of m.formats) {
       const expected = `${m.picture}-${m.name}.${format}`;
@@ -900,6 +910,79 @@ const checksIn = async (engine, page) => {
       const commandFault = await commandGives(m.picture, file);
       report(commandFault === null, `${engine}: ${m.what}: the command line's line gives ${file.name}${commandFault ? `: ${commandFault}` : ''}`);
     }
+  }
+
+  // The multicolor screen's background (decision 41): a button that shows
+  // the 16 swatches; opened, the focus on the chosen one, eight to a row,
+  // the arrow keys move between them, the line names the one with the
+  // focus, Enter chooses it, closes, puts the focus back on the button and
+  // dithers anew; Escape and a click outside close without choosing. At a
+  // phone's width, in the settings' panel, four to a row: ↓ moves by four,
+  // Escape closes the swatches before the panel.
+  {
+    await open(PICTURE);
+    let before = await runs();
+    await targetMenu.selectOption('c64-multicolor');
+    await pick('bayer', '2');
+    await finished(before);
+    const button = page.locator('.swatch-button');
+    const state = () => page.evaluate(() => ({
+      expanded: document.querySelector('.swatch-button')?.getAttribute('aria-expanded'),
+      shown: !document.getElementById('screen-backgrounds')?.hidden,
+      focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.className ?? '',
+      line: document.querySelector('.swatch-shown')?.textContent ?? '',
+      name: document.getElementById('screen-background-name')?.textContent ?? '',
+      columns: getComputedStyle(document.querySelector('.swatch-grid')).gridTemplateColumns.split(' ').length,
+      panel: document.querySelector('.app')?.classList.contains('panel-open') ?? false,
+    }));
+    const faults = [];
+    const expect = (what, got, want) => {
+      if (JSON.stringify(got) !== JSON.stringify(want)) faults.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+    };
+    let now = await state();
+    expect('closed at first', now.shown, false);
+    expect('its name', now.name, 'Black');
+    await button.click();
+    now = await state();
+    expect('opened', [now.expanded, now.shown, now.focus, now.columns], ['true', true, 'Black', 8]);
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
+    now = await state();
+    expect('moved by the arrows', [now.focus, now.line], ['Dark grey', 'Dark grey']);
+    before = await runs();
+    await page.keyboard.press('Enter');
+    await finished(before);
+    now = await state();
+    expect('chosen by Enter', [now.expanded, now.shown, now.focus, now.name], ['false', false, 'swatch-button', 'Dark grey']);
+    const result = await page.locator('.layers canvas').last().getAttribute('aria-label');
+    expect("the result's name", result, 'The result: Commodore 64 multicolor, 16 colors on dark grey, ordered dithering 2×2');
+    await button.click();
+    now = await state();
+    expect('reopened on the chosen one', [now.focus, now.line], ['Dark grey', 'Dark grey, chosen']);
+    await page.keyboard.press('Escape');
+    now = await state();
+    expect('closed by Escape', [now.shown, now.focus, now.name], [false, 'swatch-button', 'Dark grey']);
+    await button.click();
+    await page.locator('.picture-name').click();
+    now = await state();
+    expect('closed by a click outside', [now.shown, now.name], [false, 'Dark grey']);
+    // A phone's width: the panel, four to a row.
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.waitForFunction(() => document.querySelector('.app')?.classList.contains('panel-open'));
+    await button.click();
+    now = await state();
+    expect('on a phone, opened', [now.shown, now.focus, now.columns], [true, 'Dark grey', 4]);
+    await page.keyboard.press('ArrowUp');
+    now = await state();
+    expect('on a phone, up by four', now.focus, 'Yellow');
+    await page.keyboard.press('Escape');
+    now = await state();
+    expect('on a phone, Escape closes the swatches first', [now.shown, now.panel], [false, true]);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1600, height: 1100 });
+    report(faults.length === 0, `${engine}: the screen background's picker ${faults.length === 0
+      ? 'opens on the chosen swatch, moves by the arrows (8 to a row, 4 on a phone), chooses by Enter, and closes by Escape and a click outside'
+      : 'misbehaves: ' + faults.join('; ')}`);
   }
 
   // The format in the command line's box (v2.11), on a ZX Spectrum screen
