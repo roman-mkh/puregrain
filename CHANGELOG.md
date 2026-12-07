@@ -8,6 +8,8 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-07
+
 ### Added
 
 - `Puregrain.Cells`: cells of up to four colors. `colorSet` makes a

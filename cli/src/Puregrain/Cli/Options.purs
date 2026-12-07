@@ -499,7 +499,7 @@ programName = "puregrain"
 -- | `spago.yaml` read at run time: a bundled CLI, on npm later, won't have
 -- | that file.
 version :: String
-version = "0.5.0"
+version = "0.6.0"
 
 parserInfo :: ParserInfo RawCommand
 parserInfo = info (rawCommand <**> versionOption <**> helper)
