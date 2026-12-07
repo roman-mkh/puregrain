@@ -19,9 +19,9 @@ import Data.Show.Generic (genericShow)
 import Puregrain.Web.Settings (MachineName(..), Target(..), screenSizeOf)
 
 -- | A file the result can be saved as: a PNG, the ZX Spectrum's screen
--- | file and tape, the C64's program with a viewer and Art Studio picture,
--- | the MSX's screen file.
-data Format = Png | Scr | Tap | Prg | Art | Sc2
+-- | file and tape, the C64's program with a viewer, Art Studio picture
+-- | (hires) and Koala Painter picture (multicolor), the MSX's screen file.
+data Format = Png | Scr | Tap | Prg | Art | Koa | Sc2
 
 derive instance Eq Format
 derive instance Generic Format _
@@ -37,6 +37,7 @@ extension = case _ of
   Tap -> "tap"
   Prg -> "prg"
   Art -> "art"
+  Koa -> "koa"
   Sc2 -> "sc2"
 
 -- | A format offered, and whether it's possible for the picture.
@@ -54,6 +55,7 @@ formatsFor target size =
   machineFormats = case _ of
     ZxSpectrumScreen -> [ Scr, Tap ]
     C64HiresScreen -> [ Prg, Art ]
+    C64MulticolorScreen -> [ Prg, Koa ]
     Msx1Screen2 -> [ Sc2 ]
 
 -- | The format the download button names: the one chosen last

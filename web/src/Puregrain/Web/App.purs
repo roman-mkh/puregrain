@@ -33,7 +33,7 @@ import Puregrain.Web.Download (Format(..), buttonFormat, extension, formatsFor)
 import Puregrain.Web.Address (Carried, addressIn, nameOf, siteOf)
 import Puregrain.Web.Drag (DragStep(..), counted, holdsPicture)
 import Puregrain.Web.Estimate (clock, next)
-import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, shortcut, zoomStep)
+import Puregrain.Web.Keys (FocusAfterLoad(..), Shortcut(..), focusAfterLoad, gridStep, shortcut, zoomStep)
 import Puregrain.Web.Message (Reply(..), checkMessage, describe, errorEventMessage, jobMessage, readReply)
 import Puregrain.Web.Command (Command(..))
 import Puregrain.Web.Page (copyText, hasSelection, keptInMemory, narrowScreen, selectContents, setEngineCheck, setTheme, warnInConsole)
@@ -44,9 +44,9 @@ import Puregrain.Web.Pointer (across, capture, mainButton, pointerId, pressed)
 import Puregrain.Web.Prepare (Background, backgroundFromHex, fitOnto, flatten, lightTables, placementOn, screenToFit, white)
 import Puregrain.Web.Save (pastedName, saveBytes, savePng, tapeName)
 import Puregrain.Web.Screen (pixelRatio)
-import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId)
+import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseScreenBackground, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId, screenBackgroundsOf)
 import Puregrain.Web.Split (columnAt, grabAt, keyed)
-import Puregrain.Web.State (Action(..), CopyNote(..), Input, Load(..), Prepared, Said, State, chooserRef, cliButtonRef, commandBoxRef, commandLineRef, commandOf, copyRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, settingsButtonRef, targetRef)
+import Puregrain.Web.State (Action(..), CopyNote(..), Input, Load(..), Prepared, Said, State, chooserRef, cliButtonRef, commandBoxRef, commandLineRef, commandOf, copyRef, downloadName, downloadsRef, engineButtonRef, engineRef, formatsRef, handleRef, layersRef, originalRef, panelRef, pictureRef, resultRef, screenBackgroundButtonRef, screenBackgroundRef, settingsButtonRef, swatchRef, targetRef)
 import Puregrain.Web.Status (EngineCheck(..), LoadFailure(..), NextHint(..), Run(..), engineCheckName, held, hintAfterLoad, outOfMemory, progressDelay, resultShows)
 import Puregrain.Web.Text (texts)
 import Puregrain.Web.Theme (themeName, toggled)
@@ -110,6 +110,8 @@ component = H.mkComponent
       , mac: input.mac
       , columnHidden: false
       , panelOpen: false
+      , screenBackgroundOpen: false
+      , screenBackgroundPointed: Nothing
       , nextHint: HintNotYet
       , engine: EngineChecking
       , engineOpen: false
@@ -290,11 +292,15 @@ handleAction = case _ of
       H.modify_ _ { formatsOpen = false }
       s <- H.get
       download (buttonFormat s.format (choicesOf s))
-    -- The phone's panel first, then the list of formats, then the engine
-    -- check's popup, then the run.
+    -- The screen background's swatches first, which may lie in the
+    -- phone's panel, then the panel, then the list of formats, then the
+    -- engine check's popup, then the run.
     Escape -> do
       s <- H.get
-      if s.panelOpen then do
+      if s.screenBackgroundOpen then do
+        liftEffect (Event.preventDefault (KE.toEvent event))
+        closeScreenBackground
+      else if s.panelOpen then do
         liftEffect (Event.preventDefault (KE.toEvent event))
         closePanel false
       else if s.formatsOpen then do
@@ -320,6 +326,9 @@ handleAction = case _ of
           Just b, Just node -> liftEffect (Node.contains (HTMLElement.toNode b) node)
           _, _ -> pure false
     s <- H.get
+    when s.screenBackgroundOpen do
+      inside <- within screenBackgroundRef
+      unless inside (H.modify_ _ { screenBackgroundOpen = false, screenBackgroundPointed = Nothing })
     when s.formatsOpen do
       inside <- within downloadsRef
       unless inside (H.modify_ _ { formatsOpen = false })
@@ -399,7 +408,9 @@ handleAction = case _ of
       target =
         if value == "any" then Just AnyScreen
         else Machine <$> Array.find (\m -> machineId m == value) allMachines
-    for_ target \t -> change (chooseTarget t)
+    for_ target \t -> do
+      H.modify_ _ { screenBackgroundOpen = false, screenBackgroundPointed = Nothing }
+      change (chooseTarget t)
   FitChosen fit -> do
     old <- H.gets _.fit
     when (fit /= old) do
@@ -444,6 +455,31 @@ handleAction = case _ of
   GrayChosen gray -> change (chooseGray gray)
   GammaChosen value ->
     for_ (Array.find (\g -> gammaId g == value) allGammas) \g -> change (chooseGamma g)
+  -- The screen background (decision 41): its swatches open under its
+  -- button, the focus on the chosen one; a click, Enter or Space chooses
+  -- one and closes them, the focus back on the button; the arrow keys,
+  -- Home and End move between them (`gridStep`), eight to a row, four on
+  -- a phone.
+  ScreenBackgroundToggled -> do
+    s <- H.modify \now -> now { screenBackgroundOpen = not now.screenBackgroundOpen, screenBackgroundPointed = Nothing }
+    when s.screenBackgroundOpen do
+      swatch <- H.getHTMLElementRef (swatchRef s.settings.screenBackground)
+      for_ swatch (liftEffect <<< HTMLElement.focus)
+  ScreenBackgroundChosen code -> do
+    closeScreenBackground
+    change (chooseScreenBackground code)
+  ScreenBackgroundPointed code -> H.modify_ _ { screenBackgroundPointed = code }
+  ScreenBackgroundKey at event -> do
+    s <- H.get
+    narrow <- liftEffect narrowScreen
+    let
+      count = case s.settings.target of
+        Machine m -> Array.length (screenBackgroundsOf m)
+        AnyScreen -> 0
+    for_ (gridStep (keyOf event) { columns: if narrow then 4 else 8, count, at }) \code -> do
+      liftEffect (Event.preventDefault (KE.toEvent event))
+      swatch <- H.getHTMLElementRef (swatchRef code)
+      for_ swatch (liftEffect <<< HTMLElement.focus)
   Cancel -> cancel
   FromWorker id reply -> do
     s <- H.get
@@ -595,6 +631,11 @@ handleAction = case _ of
     H.modify_ _ { commandOpen = false }
     button <- H.getHTMLElementRef cliButtonRef
     for_ button (liftEffect <<< HTMLElement.focus)
+  -- Closed, the focus goes back to the button that opened them.
+  closeScreenBackground = do
+    H.modify_ _ { screenBackgroundOpen = false, screenBackgroundPointed = Nothing }
+    button <- H.getHTMLElementRef screenBackgroundButtonRef
+    for_ button (liftEffect <<< HTMLElement.focus)
   closeFormats = do
     H.modify_ _ { formatsOpen = false }
     more <- H.getHTMLElementRef formatsRef
@@ -705,7 +746,7 @@ drawOriginal prepared = do
 -- | added to the history goes too.
 closePanel :: forall o m. MonadAff m => Boolean -> H.HalogenM State Action () o m Unit
 closePanel fromHistory = do
-  H.modify_ _ { panelOpen = false }
+  H.modify_ _ { panelOpen = false, screenBackgroundOpen = false, screenBackgroundPointed = Nothing }
   unless fromHistory (liftEffect (History.back =<< Window.history =<< window))
   s <- H.get
   case s.run of

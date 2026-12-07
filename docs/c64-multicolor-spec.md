@@ -35,8 +35,14 @@ byte-identical. **Phase 3** (2026-12-06): the CLI, `--machine c64-multicolor`,
 named in the report line when not black), `--format koa` (`.koa` and
 `.kla`), `prg` for both C64 screens; the tile `color:c64-multicolor-cells`
 in check-cli's checks 6, 14 and 18, check 22 reading the `.koa` and the
-`.prg` back, a Koala configuration in `check:npm`. **Next:** phase 4,
-the lab.
+`.prg` back, a Koala configuration in `check:npm`. **Phase 4**
+(2026-12-07): the lab, v2.13: the targets "Commodore 64, hires" and
+"Commodore 64, multicolor" (the user's names), the PRG and KOA
+downloads, the screen background under the colors' menu (decision 41 in
+`web/ROADMAP.md`: a button with the swatch and the name, opening the 16
+as swatches over the page, chosen by the user from four mocked
+designs), `--machine-background` in the command line, `on-<name>` in the
+downloads' names. **Next:** phase 5, the docs.
 
 ## The mode
 

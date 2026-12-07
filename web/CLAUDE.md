@@ -269,6 +269,21 @@ checklist in step.
   focus: `.view` has `tabindex="0"` and its own `keydown`, which the
   handle's keys bubble to; its focus ring is drawn inside it
   (`outline-offset: -2px`).
+- **The screen's background** (v2.13, decision 41): a button showing
+  the chosen swatch and name, opening a floating grid of 16 swatches
+  (8 to a row; 4 at a phone's width, 48 pixels each, the popup aligned
+  right under the ▼), a disclosure as the formats list is. The swatches
+  are buttons with `aria-pressed` and a roving `tabindex`, not radios:
+  a radio group chooses on every arrow key, which would close the popup
+  at the first one. `Keys.gridStep` (pure) moves the focus by the
+  arrows, Home and End, with the row length from `narrowScreen`;
+  Enter or a click chooses, closes and puts the focus back on the
+  button. Esc closes the popup before the panel; a click outside its
+  ref, a new target and the panel's closing close it too. The setting
+  is a code, `screenBackground`, kept across targets and pictures; a
+  target without backgrounds ignores it (`screenBackgroundsOf` is
+  empty), so the hires target's line and name never show it. The run
+  uses `C64.multicolorScreenOn`, as the CLI does.
 - **The knob is sticky** (`position: sticky; top: calc(50% - 16px);
   bottom: calc(50% - 16px)` inside the handle, as tall as the picture),
   and sticky positions count from inside the scroll container's padding:
@@ -860,6 +875,19 @@ stay on the host.
   page, each failing only its own checks in each engine: the MAME
   palette in place of the default (26,505 pixels off, the `.sc2` not
   the CLI's, both command lines), and "8×8" in the target's line.
+- **The C64's multicolor screen** (2026-12-07, v2.13): the target's menu
+  offers "Commodore 64, hires" and "Commodore 64, multicolor", the face
+  and line following the choice; on dark grey with Bayer 2, the
+  320 × 200 composite gives the CLI's PNG, `.prg` and `.koa` byte for
+  byte, and the command lines (`--machine-background dark-grey`) give
+  all three. The picker: open on the chosen swatch, the arrows moving
+  the focus, Enter choosing and closing, the result's label, Esc and a
+  click outside closing; at 393 pixels, in the panel, 4 to a row, Up
+  from dark grey to yellow, Esc closing the popup before the panel. In
+  all three engines: 246 checks, in 244 s. Mutation-checked in the
+  specs (the run, the name, the command line, the grid's step, the
+  setting's rule, the pipeline each ignoring or misreading the
+  background).
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

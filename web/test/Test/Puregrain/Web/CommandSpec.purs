@@ -40,6 +40,18 @@ spec = describe "Puregrain.Web.Command" do
     lineOf (commandFor base { output = "o.sc2", format = Sc2, settings = initial { target = Machine Msx1Screen2, colors = MachineColors FullPalette, bayer = Just 4 } })
       `shouldEqual` "npx puregrain@0.4.0 photo.png o.sc2 --machine msx1-screen2 --machine-palette full --kernel none --bayer 4 --gamma off --format sc2"
 
+  -- Written out always for a screen with a background, the default
+  -- (black) included, as every other setting is.
+  it "names a multicolor screen's background, the default included" do
+    let multicolor = initial { target = Machine C64MulticolorScreen, colors = MachineColors FullPalette, bayer = Just 2 }
+    lineOf (commandFor base { output = "o.koa", format = Koa, settings = multicolor })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.koa --machine c64-multicolor --machine-palette full --machine-background black --kernel none --bayer 2 --gamma off --format koa"
+    lineOf (commandFor base { output = "o.prg", format = Prg, settings = multicolor { screenBackground = 11 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.prg --machine c64-multicolor --machine-palette full --machine-background dark-grey --kernel none --bayer 2 --gamma off --format prg"
+    -- kept across targets, but only a screen with one names it
+    lineOf (commandFor base { output = "o.prg", format = Prg, settings = multicolor { target = Machine C64HiresScreen, screenBackground = 11 } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.prg --machine c64-hires --machine-palette full --kernel none --bayer 2 --gamma off --format prg"
+
   -- The CLI names a tape after its file, the page after the picture: the
   -- line writes <picture>.tap, so the tape's name and bytes are the
   -- download's.

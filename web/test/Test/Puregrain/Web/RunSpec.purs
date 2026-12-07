@@ -22,7 +22,7 @@ import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Web.Dither (Pipeline(..), gammaOf, isNeutral, pipelineFor, toNeutral, zxModeOf)
 import Puregrain.Web.Pixels (byteArray, newPixels, readRow, writeRgbRow)
 import Puregrain.Web.Run (ditherPicture)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, initial)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Settings, Target(..), chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseScreenBackground, chooseSerpentine, chooseTarget, initial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
 
@@ -117,6 +117,13 @@ cliScreen settings p = do
           d = ditherCellsBy params s.rule Msx.screen2 rows
         in
           { image: d.image, files: [ { format: "sc2", bytes: Msx.toSc2 d } ] }
+      C64MulticolorScreen -> case C64.multicolorScreenOn s.background of
+        Just mode ->
+          let
+            d = ditherCellsBy params s.rule mode rows
+          in
+            { image: d.image, files: [ { format: "prg", bytes: C64.toMulticolorPrg d }, { format: "koa", bytes: C64.toKoala d } ] }
+        Nothing -> { image: [], files: [] }
     _ -> { image: [], files: [] }
 
 colorful :: Effect Picture
@@ -199,6 +206,9 @@ c64 = chooseTarget (Machine C64HiresScreen) initial
 msx :: Settings
 msx = chooseTarget (Machine Msx1Screen2) initial
 
+multicolor :: Settings
+multicolor = chooseTarget (Machine C64MulticolorScreen) initial
+
 machineSettingsToCompare :: Array Settings
 machineSettingsToCompare =
   [ chooseBayer (Just 8) zx
@@ -209,11 +219,16 @@ machineSettingsToCompare =
   , chooseKernel Atkinson (chooseBayer (Just 4) c64)
   , chooseBayer (Just 4) msx
   , chooseKernel Atkinson msx
+  -- the C64's multicolor screen, on its default background and on others
+  , chooseBayer (Just 2) multicolor
+  , chooseBayer (Just 2) (chooseScreenBackground 11 multicolor)
+  , chooseKernel Atkinson (chooseScreenBackground 6 multicolor)
   -- under curves
   , chooseGamma GammaSrgb (chooseBayer (Just 4) zx)
   , chooseGamma Gamma1p5 (chooseGray true (chooseKernel FloydSteinberg (chooseColors (MachineColors NormalPalette) zx)))
   , chooseGamma Gamma1p8 (chooseKernel Atkinson c64)
   , chooseGamma GammaSrgb (chooseKernel FloydSteinberg (chooseBayer (Just 2) msx))
+  , chooseGamma GammaSrgb (chooseBayer (Just 4) (chooseScreenBackground 14 multicolor))
   ]
     <> serpentineMachineSettings
     <> ostromoukhovMachineSettings
@@ -226,6 +241,7 @@ serpentineMachineSettings =
   [ chooseSerpentine true (chooseKernel FloydSteinberg zx)
   , chooseSerpentine true (chooseKernel Atkinson (chooseBayer (Just 4) c64))
   , chooseSerpentine true (chooseKernel FloydSteinberg msx)
+  , chooseSerpentine true (chooseKernel FloydSteinberg (chooseScreenBackground 9 multicolor))
   , chooseGamma Gamma1p5 (chooseSerpentine true (chooseKernel FloydSteinberg (chooseColors (MachineColors BrightPalette) zx)))
   ]
 
@@ -236,6 +252,7 @@ ostromoukhovMachineSettings =
   [ chooseKernel Ostromoukhov zx
   , chooseKernel Ostromoukhov (chooseBayer (Just 4) c64)
   , chooseKernel Ostromoukhov msx
+  , chooseKernel Ostromoukhov multicolor
   , chooseGamma GammaSrgb (chooseKernel Ostromoukhov (chooseColors (MachineColors NormalPalette) zx))
   ]
 
@@ -246,6 +263,7 @@ zhouFangMachineSettings =
   [ chooseKernel ZhouFang zx
   , chooseKernel ZhouFang c64
   , chooseKernel ZhouFang msx
+  , chooseKernel ZhouFang (chooseScreenBackground 12 multicolor)
   , chooseGamma GammaSrgb (chooseKernel ZhouFang (chooseColors (MachineColors NormalPalette) zx))
   ]
 
@@ -282,6 +300,7 @@ spec = describe "Puregrain.Web.Run" do
     for_ machineSettingsToCompare \settings -> do
       p <- liftEffect case settings.target of
         Machine C64HiresScreen -> screenPicture 320 200
+        Machine C64MulticolorScreen -> screenPicture 320 200
         _ -> screenPicture 256 192
       result <- liftEffect (resultOf settings p)
       want <- liftEffect (cliScreen settings p)

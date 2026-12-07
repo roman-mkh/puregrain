@@ -265,6 +265,20 @@ users is a separate task, see TODO.md.)
   machines. The command line, pinned to the published CLI, runs only
   once a release with the MSX1 is on npm, so the branch goes into
   `master`, which publishes the lab, with that release.
+- **v2.13, the C64's multicolor screen** (2026-12-07, on the branch
+  `c64-multicolor`, with the library's and the CLI's multicolor work,
+  `docs/c64-multicolor-spec.md`; decision 41): a fourth machine, as the
+  CLI's `--machine c64-multicolor`. The C64's two targets named by their
+  modes, "Commodore 64, hires" and "Commodore 64, multicolor" (the user's
+  names), the latter's line "320 × 200, wide pixels, 4 colors per cell";
+  its 16 colors as its only palette; under them the screen's background,
+  black unless another is chosen; the PRG ("C64 program with a viewer")
+  and KOA ("Koala Painter picture") downloads, byte for byte the CLI's;
+  in the result's description "16 colors on dark grey", in a download's
+  name `on-dark-grey`, both only when it isn't black, and in the command
+  line always, `--machine-background black` included. As with the MSX1,
+  the command line runs only once a release with the multicolor screen
+  is on npm, so the branch goes into `master` with that release.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -1065,6 +1079,53 @@ these decisions are phase 6's reference (the user).
       download's, which the download's own name would break); the focus,
       Copy and Ctrl+C with their toasts, Esc; the reasons for a fitted and
       a transparent picture; no button at a phone's width.
+
+41. **The screen's background** (2026-12-06/07, v2.13; designed with the
+    user from mockups in the real page, four designs and their variants).
+    - **Where:** in step 3, under the colors' menu, labelled "Screen
+      background" (step 5, "Background", is the color under transparent
+      parts and around a fitted picture, another thing), with a note:
+      "Every cell may use it, besides 3 colors of its own; a picture's
+      files show it as the border too." Only for a screen that has one
+      (`Settings.screenBackgroundsOf`, the CLI's `backgroundNames`).
+    - **The control** (the user's choice of four mocked designs: the 16
+      swatches always open; a native select with a swatch beside it; a
+      customizable `<select>`, `appearance: base-select`, which Firefox
+      157 lacks; this one): a button like the menus, with the chosen
+      color's swatch and name and ▾, that shows the 16 as swatches in a
+      box over the page, eight to a row the column's width on a desktop.
+      On a phone, four to a row of 48 × 48 pixels (a finger's size, as
+      decision 33 asks), in a box only as wide as the grid at the
+      button's right, under its ▾ (the user's choice over a box the
+      panel's width, whose right half was empty, and over a grid opening
+      in the flow, pushing the controls down). A line under the swatches
+      names the one under the pointer or the focus, ", chosen" after the
+      chosen one: swatches alone carry no names. Rejected: the browser's
+      color picker, which can't be limited to 16 colors (`<input
+      type=color list>` only suggests them).
+    - **Keys and focus:** the swatches are buttons, `aria-pressed` on the
+      chosen one, each named by its color, one in the Tab order (the
+      chosen); opening puts the focus there; the arrow keys move between
+      them, by a row up and down, Home and End to the ends
+      (`Keys.gridStep`), without choosing: native radio buttons would
+      choose on every arrow and close the box. A click, Enter or Space
+      chooses, closes and puts the focus back on the button; Escape (before
+      the phone's panel) and a click outside close without choosing, as
+      the list of formats (decision 34).
+    - **The setting:** `Settings.screenBackground`, a color code, black (0)
+      by default, as in the CLI; kept when the target changes and for the
+      next picture, like the fit, and used only where the screen has a
+      background. Its names are the CLI's (`dark-grey`), shown capitalized
+      without hyphens ("Dark grey"); the swatches' colors are the library's
+      `c64` preset, the very colors of the screen's mode (`DitherSpec`).
+    - **Checked:** the specs (the setting's rules and message, the
+      pipeline and the worker against the CLI's results and files on four
+      backgrounds, the names, the command line, the keys; six mutations,
+      each caught); `check:web` in three engines: the target's face, the
+      multicolor screen on dark grey, its PNG, PRG and KOA the CLI's and
+      the command lines giving them, and the picker: open on the chosen
+      swatch, the arrows, Enter, Escape, a click outside, at a phone's
+      width four to a row and Escape closing it before the panel.
 
 ## v1 in detail
 

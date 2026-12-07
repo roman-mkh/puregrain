@@ -75,6 +75,14 @@ ditherPicture job progress = do
             C64HiresScreen -> do
               dithered <- bands C64.hiresScreen
               filesOf atSize [ { format: "prg", bytes: C64.toHiresPrg dithered }, { format: "art", bytes: C64.toArtStudio dithered } ]
+            -- `multicolorScreenOn`, as in the CLI: `multicolorScreen` would
+            -- be built whenever the worker loads, for every run. The settings
+            -- allow only the codes 0 to 15, for which it always has a mode.
+            C64MulticolorScreen -> case C64.multicolorScreenOn screen.background of
+              Just mode -> do
+                dithered <- bands mode
+                filesOf atSize [ { format: "prg", bytes: C64.toMulticolorPrg dithered }, { format: "koa", bytes: C64.toKoala dithered } ]
+              Nothing -> pure (Left ("no multicolor screen on the background " <> show screen.background))
             Msx1Screen2 -> do
               dithered <- bands Msx.screen2
               filesOf atSize [ { format: "sc2", bytes: Msx.toSc2 dithered } ]

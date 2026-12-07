@@ -3,12 +3,14 @@
 -- | box is open (v2.11), Esc to close the list of formats or to cancel a
 -- | run, anywhere on the page; + and − to zoom in the picture
 -- | area. Cmd works as Ctrl, on every system. And where the focus goes
--- | when a picture arrives. Pure, so specs test it.
+-- | when a picture arrives, and how the arrow keys move it in a grid of
+-- | swatches. Pure, so specs test it.
 module Puregrain.Web.Keys
   ( Pressed
   , Shortcut(..)
   , shortcut
   , zoomStep
+  , gridStep
   , FocusAfterLoad(..)
   , focusAfterLoad
   , macPlatform
@@ -115,3 +117,22 @@ zoomStep p =
     "=" -> Just 1
     "-" -> Just (-1)
     _ -> Nothing
+
+-- | Where an arrow key moves the focus in a grid of `count` swatches,
+-- | `columns` to a row, from the swatch `at` (decision 41): left and
+-- | right to the one before and after, up and down a row, Home and End to
+-- | the first and the last; none past an edge, nor with Ctrl, Alt or Cmd
+-- | held, nor for another key.
+gridStep :: Pressed -> { columns :: Int, count :: Int, at :: Int } -> Maybe Int
+gridStep p g =
+  if p.ctrl || p.meta || p.alt then Nothing
+  else case p.key of
+    "ArrowLeft" -> within (g.at - 1)
+    "ArrowRight" -> within (g.at + 1)
+    "ArrowUp" -> within (g.at - g.columns)
+    "ArrowDown" -> within (g.at + g.columns)
+    "Home" -> within 0
+    "End" -> within (g.count - 1)
+    _ -> Nothing
+  where
+  within i = if i >= 0 && i < g.count && i /= g.at then Just i else Nothing

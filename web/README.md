@@ -70,14 +70,20 @@ fills the page, and the settings open over it (see below).
    - **the target** (step 2): any screen, or a machine's: the ZX
      Spectrum's, or the Commodore 64's hires screen, where each 8×8 cell
      may use only two colors, or the MSX1's SCREEN 2, where each cell of
-     8×1 pixels may
+     8×1 pixels may, or the Commodore 64's multicolor screen, whose pixels
+     are twice as wide, where each cell may use the screen's background
+     and three colors of its own
      ([machine screens](../docs/machine-screens/README.md));
    - **the colors** (step 3), which follow the target: for any screen,
      gray, black and white at a threshold (0–255, with a slider and a
      number), a number of levels per channel (2–256, with − and +), or
      one of the palettes; for the Spectrum all its 15 colors, the normal
      ones only or the bright ones only; for the C64 its 16; for the MSX1
-     its 15;
+     its 15. For the C64's multicolor screen, under them, the **screen
+     background**, black unless you choose another of the 16: a button
+     with its swatch and name, which shows the 16 as swatches (the arrow
+     keys move between them, Enter or a click chooses, Esc closes); it
+     stays chosen for the next picture and when the target changes;
    - **the method** (step 4): error diffusion with one of 11 kernels
      (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke first, and eight
      more, grouped in the menu under the one each derives from), or with
@@ -151,8 +157,9 @@ fills the page, and the settings open over it (see below).
 5. **Download.** As a PNG, or for a machine's screen also as the
    machine's own files: the Spectrum's screen file (`.scr`) and a tape
    that loads it (`.tap`), or a C64 program that shows the picture
-   (`.prg`) and an Art Studio picture (`.art`), or the MSX's screen file
-   (`.sc2`), which MSX BASIC shows with `BLOAD`
+   (`.prg`) and an Art Studio picture (`.art`), or for its multicolor
+   screen the program and a Koala Painter picture (`.koa`), or the MSX's
+   screen file (`.sc2`), which MSX BASIC shows with `BLOAD`
    ([what they are, and how to open them](../docs/machine-screens/README.md)).
    The button under the picture names its format, "Download PNG"; for a
    machine, ▾ beside it lists the formats, each with the name it's saved
@@ -249,8 +256,9 @@ hand:
 
 | On the page | `npm run dither-cli -- IN.png OUT.png ...` |
 |---|---|
-| Target: a machine | `--machine NAME` (`zx-spectrum`, `c64-hires`, `msx1-screen2`) |
+| Target: a machine | `--machine NAME` (`zx-spectrum`, `c64-hires`, `c64-multicolor`, `msx1-screen2`) |
 | Colors, for a machine | `--machine-palette NAME` (`full`, `normal`, `bright`) |
+| Screen background, for the C64's multicolor screen | `--machine-background NAME` (`black`, `white`, `red`, … `dark-grey`, …; the swatch's name in lower case, `-` for a space) |
 | Colors: gray, black and white at a threshold | `--threshold T` |
 | Colors: levels per channel | `--levels N` |
 | Colors: a palette | `--palette NAME` (`bw`, `websafe216`, `cga16`, `ansi16`, `ansi256`, `c64`, `zx15`, `msx1`) |
@@ -262,7 +270,8 @@ hand:
 
 A downloaded file's name spells these options:
 `photo-levels4-atkinson-bayer8.png` is
-`--levels 4 --kernel atkinson --bayer 8`. One difference: a setting the
+`--levels 4 --kernel atkinson --bayer 8`, and `on-dark-grey` is
+`--machine-background dark-grey` (black, the default, isn't named). One difference: a setting the
 page leaves at "none" isn't in the name, but the command-line tool's
 kernel defaults to Floyd–Steinberg (to none with `--bayer`). For
 `photo-threshold128.png`, the command line therefore needs
@@ -498,8 +507,17 @@ ideally in each of the browsers above:
    (`npm run generate-images` makes `samples/color-256x192.png` and
    `samples/color-320x200.png`), the machine's files are in the list of
    formats and open in an emulator (an `.sc2` in WebMSX, on its disk,
-   with `10 COLOR 15,1,1:SCREEN 2:BLOAD "NAME.SC2",S` and `20 GOTO 20`); at any other size, the note, and
-   only the PNG possible.
+   with `10 COLOR 15,1,1:SCREEN 2:BLOAD "NAME.SC2",S` and `20 GOTO 20`;
+   a multicolor `.prg` in VICE, its `.koa` in RECOIL's viewer, both with
+   the screen background chosen around it as the border); at any other
+   size, the note, and only the PNG possible. For the C64's multicolor
+   screen, the screen background's button opens its swatches (16, eight
+   to a row; four, larger, at a phone's width, at the button's right),
+   the focus on the chosen one; the arrow keys move, the line names the
+   swatch under the pointer or the focus, Enter or a click chooses and
+   closes, Esc and a click outside close; a screen reader names the
+   button "Screen background" with the color, and each swatch by its
+   color.
 10. Fitting to the screen: a large picture is scaled down and cropped, a
    small one centered on the background, each with a note saying so; the
    fit stays on for the next picture, and unticking it brings the poster

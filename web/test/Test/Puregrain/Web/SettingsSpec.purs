@@ -2,10 +2,11 @@ module Test.Puregrain.Web.SettingsSpec (spec) where
 
 import Prelude
 
+import Data.Array ((..))
 import Data.Array as Array
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..))
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerAllowed, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, paletteId, kernelMenu, machinePalettesOf, scansSerpentine, serpentineAllowed, serpentineFixed, toMessage)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), allGammas, allKernels, allMachines, allPalettes, bayerAllowed, bayerSides, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseSerpentine, chooseScreenBackground, chooseTarget, flatCells, fromMessage, gammaActs, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, paletteId, kernelMenu, machinePalettesOf, scansSerpentine, screenBackgroundId, screenBackgroundsOf, serpentineAllowed, serpentineFixed, toMessage)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -14,7 +15,7 @@ spec = describe "Puregrain.Web.Settings" do
   describe "the rules, as in the CLI" do
     it "starts with every setting at none: the original" do
       isOriginal initial `shouldEqual` true
-      initial `shouldEqual` { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine: false, bayer: Nothing, gray: false, gamma: GammaOff }
+      initial `shouldEqual` { target: AnyScreen, colors: Original, kernel: NoDiffusion, serpentine: false, bayer: Nothing, gray: false, gamma: GammaOff, screenBackground: 0 }
 
     it "gives a kernel chosen without colors the CLI's default colors, a gray threshold at 128" do
       (chooseKernel FloydSteinberg initial).colors `shouldEqual` Threshold 128
@@ -66,7 +67,7 @@ spec = describe "Puregrain.Web.Settings" do
     it "keeps a Bayer map through 'none', and then gives a kernel 2 levels, not a threshold" do
       let s = chooseColors Original (chooseBayer (Just 8) (chooseColors (Levels 4) initial))
       isOriginal s `shouldEqual` true
-      chooseKernel Atkinson s `shouldEqual` { target: AnyScreen, colors: Levels 2, kernel: Atkinson, serpentine: false, bayer: Just 8, gray: false, gamma: GammaOff }
+      chooseKernel Atkinson s `shouldEqual` { target: AnyScreen, colors: Levels 2, kernel: Atkinson, serpentine: false, bayer: Just 8, gray: false, gamma: GammaOff, screenBackground: 0 }
 
   describe "serpentine scanning (decision 36)" do
     let withAtkinson = chooseKernel Atkinson (chooseColors (Levels 4) initial)
@@ -183,6 +184,31 @@ spec = describe "Puregrain.Web.Settings" do
       flatCells (chooseColors Original zx) `shouldEqual` false
       flatCells (chooseColors (Levels 4) initial) `shouldEqual` false
 
+  describe "the screen's background (decision 41)" do
+    let multicolor = chooseTarget (Machine C64MulticolorScreen) initial
+
+    it "has one only on the C64's multicolor screen, its 16 colors, black first, by the CLI's names" do
+      screenBackgroundsOf C64MulticolorScreen `shouldEqual`
+        [ "black", "white", "red", "cyan", "purple", "green", "blue", "yellow", "orange", "brown", "light-red", "dark-grey", "grey", "light-green", "light-blue", "light-grey" ]
+      for_ [ ZxSpectrumScreen, C64HiresScreen, Msx1Screen2 ] \m -> screenBackgroundsOf m `shouldEqual` []
+      screenBackgroundId C64MulticolorScreen 11 `shouldEqual` "dark-grey"
+
+    it "takes one of the screen's colors, and nothing else" do
+      (chooseScreenBackground 11 multicolor).screenBackground `shouldEqual` 11
+      (chooseScreenBackground 15 multicolor).screenBackground `shouldEqual` 15
+      chooseScreenBackground 16 multicolor `shouldEqual` multicolor
+      chooseScreenBackground (-1) multicolor `shouldEqual` multicolor
+      -- not where the screen has none
+      chooseScreenBackground 6 initial `shouldEqual` initial
+      let hires = chooseTarget (Machine C64HiresScreen) initial
+      chooseScreenBackground 6 hires `shouldEqual` hires
+
+    it "keeps it when the target changes, like the fit, and changes nothing else" do
+      let blue = chooseScreenBackground 6 (chooseBayer (Just 2) multicolor)
+      blue `shouldEqual` (chooseBayer (Just 2) multicolor) { screenBackground = 6 }
+      (chooseTarget (Machine C64HiresScreen) blue).screenBackground `shouldEqual` 6
+      (chooseTarget (Machine C64MulticolorScreen) (chooseTarget AnyScreen blue)).screenBackground `shouldEqual` 6
+
   describe "messages to the worker" do
     -- The CLI's names, written out here: the web package doesn't depend on
     -- the CLI's. The menu shows the kernels in this order.
@@ -202,8 +228,8 @@ spec = describe "Puregrain.Web.Settings" do
 
     it "names the palettes, the machines and their palettes as the CLI does" do
       map paletteId allPalettes `shouldEqual` [ "bw", "websafe216", "cga16", "ansi16", "ansi256", "c64", "zx15", "msx1" ]
-      map machineId allMachines `shouldEqual` [ "zx-spectrum", "c64-hires", "msx1-screen2" ]
-      map (map machinePaletteId <<< machinePalettesOf) allMachines `shouldEqual` [ [ "full", "normal", "bright" ], [ "full" ], [ "full" ] ]
+      map machineId allMachines `shouldEqual` [ "zx-spectrum", "c64-hires", "c64-multicolor", "msx1-screen2" ]
+      map (map machinePaletteId <<< machinePalettesOf) allMachines `shouldEqual` [ [ "full", "normal", "bright" ], [ "full" ], [ "full" ], [ "full" ] ]
 
     it "names the gammas as the CLI's --gamma does, off first" do
       map gammaId allGammas `shouldEqual` [ "off", "1.2", "1.5", "1.8", "srgb" ]
@@ -212,15 +238,19 @@ spec = describe "Puregrain.Web.Settings" do
       let
         everyColors = [ Original, Threshold 0, Threshold 128, Threshold 255, Levels 2, Levels 256 ] <> map Palette allPalettes
       for_ everyColors \colors -> for_ allKernels \kernel -> for_ [ false, true ] \serpentine -> for_ ([ Nothing ] <> map Just bayerSides) \bayer -> for_ [ false, true ] \gray -> for_ allGammas \gamma -> do
-        let s = { target: AnyScreen, colors, kernel, serpentine, bayer, gray, gamma }
+        let s = { target: AnyScreen, colors, kernel, serpentine, bayer, gray, gamma, screenBackground: 0 }
         -- Combinations the rules rule out aren't sent; the rest come back.
         when ((bayer == Nothing || ((colors == Original || isLevels colors) && kernel /= ZhouFang)) && (not serpentine || serpentineAllowed s)) do
           fromMessage (toMessage s) `shouldEqual` Just s
       for_ allMachines \machine -> for_ ([ Original ] <> map MachineColors (machinePalettesOf machine)) \colors ->
         for_ allKernels \kernel -> for_ [ false, true ] \serpentine -> for_ ([ Nothing ] <> map Just bayerSides) \bayer -> for_ [ false, true ] \gray -> for_ allGammas \gamma -> do
-          let s = { target: Machine machine, colors, kernel, serpentine, bayer, gray, gamma }
+          let s = { target: Machine machine, colors, kernel, serpentine, bayer, gray, gamma, screenBackground: 0 }
           when ((bayer == Nothing || kernel /= ZhouFang) && (not serpentine || serpentineAllowed s)) do
             fromMessage (toMessage s) `shouldEqual` Just s
+      -- A screen's background, kept across targets, so with any target.
+      for_ (0 .. 15) \code -> for_ ([ AnyScreen ] <> map Machine allMachines) \target -> do
+        let s = (chooseTarget target initial) { screenBackground = code }
+        fromMessage (toMessage s) `shouldEqual` Just s
 
     it "rejects what the page wouldn't send" do
       let m = toMessage (chooseColors (Levels 4) initial)
@@ -243,6 +273,8 @@ spec = describe "Puregrain.Web.Settings" do
       fromMessage (m { target = "zx-spectrum" }) `shouldEqual` Nothing
       fromMessage (m { colors = "full" }) `shouldEqual` Nothing
       fromMessage (m { target = "c64-hires", colors = "normal", amount = 0 }) `shouldEqual` Nothing
+      fromMessage (m { background = 16 }) `shouldEqual` Nothing
+      fromMessage (m { background = -1 }) `shouldEqual` Nothing
       fromMessage (m { target = "zx-spectrum", colors = "bright", amount = 0 }) `shouldEqual` Just ((chooseTarget (Machine ZxSpectrumScreen) initial) { colors = MachineColors BrightPalette })
   where
   isLevels = case _ of

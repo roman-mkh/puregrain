@@ -3,18 +3,21 @@ module Test.Puregrain.Web.DitherSpec (spec) where
 import Prelude
 
 import Data.Array ((..))
+import Data.Array as Array
+import Data.Array.NonEmpty as NEA
+import Data.Tuple (Tuple(..))
 import Data.Foldable (for_)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
 import Puregrain (Diffusion, Gamma, Quantize, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withScan, RGB(..), gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, atkinson, bayer, burkes, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, nearestColor, nearestLevel, noDiffusion, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, ansi16, ansi256, blackWhite, c64, cga16, msx1, zxSpectrum)
-import Puregrain.Cells (CellQuantizer, ditherCells, modeCandidates, modeSize, nearestInCell, orderedInCell)
+import Puregrain.Cells (CellQuantizer, cellColors, ditherCells, modeCandidates, modePalette, modeSize, nearestInCell, orderedInCell)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
 import Puregrain.Gamma (toLight)
-import Puregrain.Web.Dither (Pipeline(..), diffusionOf, gammaOf, paletteOf, paramsOf, pipelineFor, toNeutral, zxModeOf)
-import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseTarget, initial)
+import Puregrain.Web.Dither (Pipeline(..), diffusionOf, gammaOf, paletteOf, paramsOf, pipelineFor, screenBackgroundColors, toNeutral, zxModeOf)
+import Puregrain.Web.Settings (Colors(..), GammaName(..), KernelName(..), allGammas, allKernels, allMachines, MachineName(..), MachinePaletteName(..), PaletteName(..), Target(..), chooseBayer, chooseColors, chooseScreenBackground, chooseTarget, initial, screenBackgroundsOf)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual)
 
@@ -63,9 +66,13 @@ screenProbe :: Array (Array RGB)
 screenProbe = map (\y -> map (\x -> RGB { r: toNumber ((x * 37 + y * 11) `mod` 256), g: toNumber ((x * 13 + y * 29) `mod` 256), b: toNumber ((x * y * 7) `mod` 256) }) (0 .. 15)) (0 .. 15)
 
 shouldBeScreen :: Maybe Pipeline -> MachineName -> MachinePaletteName -> CellQuantizer -> Aff Unit
-shouldBeScreen pipeline machine palette expected = case pipeline of
+shouldBeScreen pipeline machine palette expected = shouldBeScreenOn pipeline machine palette 0 expected
+
+-- | The same on a screen's background, by color code.
+shouldBeScreenOn :: Maybe Pipeline -> MachineName -> MachinePaletteName -> Int -> CellQuantizer -> Aff Unit
+shouldBeScreenOn pipeline machine palette background expected = case pipeline of
   Just (Screen s) -> do
-    { machine: s.machine, palette: s.palette } `shouldEqual` { machine, palette }
+    { machine: s.machine, palette: s.palette, background: s.background } `shouldEqual` { machine, palette, background }
     case machine of
       ZxSpectrumScreen ->
         ditherCells noDiffusion s.rule (zxModeOf palette) screenProbe `shouldEqual` ditherCells noDiffusion expected (zxModeOf palette) screenProbe
@@ -73,6 +80,9 @@ shouldBeScreen pipeline machine palette expected = case pipeline of
         ditherCells noDiffusion s.rule C64.hiresScreen screenProbe `shouldEqual` ditherCells noDiffusion expected C64.hiresScreen screenProbe
       Msx1Screen2 ->
         ditherCells noDiffusion s.rule Msx.screen2 screenProbe `shouldEqual` ditherCells noDiffusion expected Msx.screen2 screenProbe
+      C64MulticolorScreen -> case C64.multicolorScreenOn background of
+        Just mode -> ditherCells noDiffusion s.rule mode screenProbe `shouldEqual` ditherCells noDiffusion expected mode screenProbe
+        Nothing -> fail ("no multicolor screen on " <> show background)
   Just _ -> fail "expected a machine's screen"
   Nothing -> fail "expected a machine's screen, got nothing"
 
@@ -135,11 +145,15 @@ spec = describe "Puregrain.Web.Dither" do
       for_ [ NormalPalette, BrightPalette ] \palette ->
         shouldBeScreen (pipelineFor (chooseColors (MachineColors palette) zx) false) ZxSpectrumScreen palette nearestInCell
       case bayer 8, bayer 4 of
-        Just m8, Just m4 -> do
+        Just m8, Just m4 -> for_ (bayer 2) \m2 -> do
           shouldBeScreen (pipelineFor (chooseBayer (Just 8) zx) false) ZxSpectrumScreen FullPalette (orderedInCell m8)
           shouldBeScreen (pipelineFor (chooseBayer (Just 4) (chooseTarget (Machine C64HiresScreen) initial)) false) C64HiresScreen FullPalette (orderedInCell m4)
           shouldBeScreen (pipelineFor (chooseBayer (Just 4) (chooseTarget (Machine Msx1Screen2) initial)) false) Msx1Screen2 FullPalette (orderedInCell m4)
           shouldBeScreen (pipelineFor (chooseTarget (Machine Msx1Screen2) initial) false) Msx1Screen2 FullPalette nearestInCell
+          -- The C64's multicolor screen on its background, black by default.
+          let multicolor = chooseTarget (Machine C64MulticolorScreen) initial
+          shouldBeScreen (pipelineFor multicolor false) C64MulticolorScreen FullPalette nearestInCell
+          shouldBeScreenOn (pipelineFor (chooseBayer (Just 2) (chooseScreenBackground 11 multicolor)) false) C64MulticolorScreen FullPalette 11 (orderedInCell m2)
         _, _ -> fail "no Bayer maps"
 
     it "has nothing to dither for a machine's colors without the machine, which the rules rule out" do
@@ -165,6 +179,17 @@ spec = describe "Puregrain.Web.Dither" do
       same (zxModeOf FullPalette) Zx.screen
       same (zxModeOf NormalPalette) Zx.normalScreen
       same (zxModeOf BrightPalette) Zx.brightScreen
+
+    -- The swatches (decision 41) show the very color the screen's mode
+    -- uses: its first candidate is the background alone.
+    it "gives each screen background's swatch the color the library's mode puts in the cells" do
+      for_ allMachines \machine ->
+        Array.length (screenBackgroundColors machine) `shouldEqual` Array.length (screenBackgroundsOf machine)
+      Array.length (screenBackgroundColors C64MulticolorScreen) `shouldEqual` 16
+      for_ (Array.mapWithIndex Tuple (screenBackgroundColors C64MulticolorScreen)) \(Tuple code color) ->
+        case C64.multicolorScreenOn code of
+          Just mode -> cellColors (modePalette mode (NEA.head (modeCandidates mode))) `shouldEqual` NEA.singleton color
+          Nothing -> fail ("no multicolor screen on " <> show code)
 
   describe "paramsOf" do
     -- DitherParams can't be compared directly; what they dither can.

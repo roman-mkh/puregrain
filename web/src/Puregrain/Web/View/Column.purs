@@ -12,16 +12,22 @@ module Puregrain.Web.View.Column (column) where
 
 import Prelude
 
-import Data.Maybe (Maybe(..), isJust, isNothing, maybe)
+import Data.Array as Array
+import Data.Int (hexadecimal, round, toStringAs)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing, maybe)
+import Data.String.CodeUnits as CodeUnits
 import Halogen as H
 import Halogen.HTML as HH
 import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
+import Puregrain (RGB(..))
+import Puregrain.Web.Dither (screenBackgroundColors)
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Prepare (backgroundHex, backgroundShows)
-import Puregrain.Web.Settings (Colors(..), KernelName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, bayerTakesColors, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, scansSerpentine, screenSizeOf, serpentineAllowed, serpentineFixed)
-import Puregrain.Web.State (Action(..), Load(..), Prepared, State, chooserRef, targetRef)
+import Puregrain.Web.Settings (Colors(..), KernelName, MachineName, Settings, Target(..), allGammas, allMachines, allPalettes, bayerAllowed, bayerSides, bayerTakesColors, flatCells, gammaActs, gammaId, kernelId, kernelMenu, machineId, machinePaletteId, machinePalettesOf, paletteId, scansSerpentine, screenBackgroundsOf, screenSizeOf, serpentineAllowed, serpentineFixed)
+import Puregrain.Web.State (Action(..), Load(..), Prepared, State, chooserRef, screenBackgroundButtonRef, screenBackgroundRef, swatchRef, targetRef)
 import Puregrain.Web.Text (texts)
+import Puregrain.Web.View.Icon as Icon
 import Puregrain.Web.View.Controls (cardMenu, fileButton, keysAfter, mainLink, note, segments, step, stepper, toggleSwitch)
 import Puregrain.Web.View.Parts (option)
 
@@ -34,7 +40,7 @@ column state =
   [ HH.div [ HP.class_ (H.ClassName "steps") ]
       ( [ step 1 texts.picture false (pictureStep state.mac loaded)
         , step 2 texts.target off (targetStep s loaded state.fit)
-        , step 3 texts.colors off (colorsStep s state.typed.threshold)
+        , step 3 texts.colors off (colorsStep state)
         , step 4 texts.method off (methodStep s gammaIdle)
         ]
           <> backgroundStep
@@ -135,14 +141,20 @@ targetStep s loaded fit =
 -- | The colors' menu, the palettes grouped, then its value: the levels
 -- | between − and +, or the threshold as a slider and a number. The slider
 -- | shows its value while dragged and starts the run when released
--- | (`ThresholdDragged`, then `ThresholdTyped`).
-colorsStep :: forall w. Settings -> Int -> Array (HH.HTML w Action)
-colorsStep s shownThreshold =
+-- | (`ThresholdDragged`, then `ThresholdTyped`). For a machine whose
+-- | screen has a background, the background's picker.
+colorsStep :: forall w. State -> Array (HH.HTML w Action)
+colorsStep state =
   [ HH.select [ HP.attr (H.AttrName "aria-label") texts.colors, HE.onValueChange ColorsChosen ]
       ([ option "original" texts.colorsOriginal (s.colors == Original) ] <> options s.target)
   ]
     <> amount
+    <> case s.target of
+      Machine m | not (Array.null (screenBackgroundsOf m)) -> screenBackgroundPicker state m
+      _ -> []
   where
+  s = state.settings
+  shownThreshold = state.typed.threshold
   options = case _ of
     AnyScreen ->
       [ option "threshold" texts.colorsThreshold (isThreshold s.colors)
@@ -190,6 +202,75 @@ colorsStep s shownThreshold =
           ]
       ]
     _ -> []
+
+-- | The screen's background (decision 41): a button with the chosen
+-- | color's swatch and name, and ▾, that shows the machine's colors as
+-- | swatches under it, in a box over the page, eight to a row (four, and
+-- | larger, on a phone, by the stylesheet). A line under them names the
+-- | swatch under the pointer or the focus, else the chosen one. The
+-- | swatches are buttons, one in the Tab order, the chosen one; the arrow
+-- | keys move between them (`ScreenBackgroundKey`). A note says what the
+-- | background is.
+screenBackgroundPicker :: forall w. State -> MachineName -> Array (HH.HTML w Action)
+screenBackgroundPicker state m =
+  [ HH.div [ HP.class_ (H.ClassName "field") ]
+      [ HH.span [ HP.id "screen-background-label", HP.class_ (H.ClassName "label") ] [ HH.text texts.screenBackground ]
+      , HH.div [ HP.ref screenBackgroundRef, HP.class_ (H.ClassName "swatch-picker") ]
+          [ HH.button
+              [ HP.ref screenBackgroundButtonRef
+              , HP.type_ HP.ButtonButton
+              , HP.class_ (H.ClassName "swatch-button")
+              , HP.attr (H.AttrName "aria-expanded") (if open then "true" else "false")
+              , HP.attr (H.AttrName "aria-controls") "screen-backgrounds"
+              , HP.attr (H.AttrName "aria-labelledby") "screen-background-label screen-background-name"
+              , HE.onClick (const ScreenBackgroundToggled)
+              ]
+              [ swatchOf chosen
+              , HH.span [ HP.id "screen-background-name", HP.class_ (H.ClassName "name") ] [ HH.text (nameOf chosen) ]
+              , Icon.caretDown
+              ]
+          , HH.div [ HP.id "screen-backgrounds", HP.class_ (H.ClassName "swatches"), HP.prop (H.PropName "hidden") (not open) ]
+              [ HH.div [ HP.class_ (H.ClassName "swatch-grid"), HP.attr (H.AttrName "role") "group", HP.attr (H.AttrName "aria-labelledby") "screen-background-label" ]
+                  (Array.mapWithIndex swatchButton (screenBackgroundColors m))
+              , HH.p [ HP.class_ (H.ClassName "swatch-shown"), HP.attr (H.AttrName "aria-hidden") "true" ]
+                  ( [ HH.b_ [ HH.text (nameOf shown) ] ]
+                      <> (if shown == chosen then [ HH.text texts.screenBackgroundChosen ] else [])
+                  )
+              ]
+          ]
+      ]
+  , note [ HH.text texts.screenBackgroundNote ]
+  ]
+  where
+  chosen = state.settings.screenBackground
+  open = state.screenBackgroundOpen
+  shown = fromMaybe chosen state.screenBackgroundPointed
+  nameOf = texts.screenBackgroundName m
+  colorOf code = fromMaybe "#000000" (hexOf <$> Array.index (screenBackgroundColors m) code)
+  swatchOf code = HH.span [ HP.class_ (H.ClassName "swatch"), HP.style ("background: " <> colorOf code) ] []
+  swatchButton code color =
+    HH.button
+      [ HP.ref (swatchRef code)
+      , HP.type_ HP.ButtonButton
+      , HP.style ("background: " <> hexOf color)
+      , HP.attr (H.AttrName "aria-label") (nameOf code)
+      , HP.attr (H.AttrName "aria-pressed") (if code == chosen then "true" else "false")
+      , HP.title (nameOf code)
+      , HP.tabIndex (if code == chosen then 0 else -1)
+      , HE.onClick (const (ScreenBackgroundChosen code))
+      , HE.onKeyDown (ScreenBackgroundKey code)
+      , HE.onMouseEnter (const (ScreenBackgroundPointed (Just code)))
+      , HE.onMouseLeave (const (ScreenBackgroundPointed Nothing))
+      , HE.onFocus (const (ScreenBackgroundPointed (Just code)))
+      , HE.onBlur (const (ScreenBackgroundPointed Nothing))
+      ]
+      []
+
+-- | A color as CSS writes it, `#rrggbb`.
+hexOf :: RGB -> String
+hexOf (RGB c) = "#" <> byte c.r <> byte c.g <> byte c.b
+  where
+  byte v = let digits = toStringAs hexadecimal (round v) in if CodeUnits.length digits < 2 then "0" <> digits else digits
 
 -- | The error diffusion's menu (`kernelMenu`: the originals, then two
 -- | groups, as the colors' menu has "Palettes") with serpentine scanning's
