@@ -65,7 +65,7 @@ from the code alone.
   `C64HiresScreen`, `C64MulticolorScreen` and `Msx1Screen2`, since `ZxSpectrum` and `C64` are the palettes'; that palette's
   CLI name was renamed from `zx-spectrum` to `zx15` on 2026-10-11, named by
   its color count like `cga16`, so `zx-spectrum` means only the real
-  look; the CLI isn't published, so nobody outside broke) is a quantizer
+  look; the CLI wasn't published then, so nobody outside broke) is a quantizer
   choice of its own, `Machine { name, palette, background, bayer }`: `resolve` rejects it with
   `--threshold`, `--levels`, `--palette` (the machine defines the colors);
   `--bayer N` is allowed since 2026-10-15, ordered dithering inside the
@@ -371,9 +371,8 @@ from the code alone.
 - Module names must be unique across all packages in the workspace
   (shared `output/`) — hence no `Main` modules; entry points get
   qualified names like `Puregrain.Cli.Main`.
-- The future web GUI would be another sibling package. Splitting
-  packages into separate repos is possible later; the package
-  boundary is what matters.
+- Splitting packages into separate repos is possible later; the
+  package boundary is what matters.
 
 ## Documentation map
 
@@ -656,7 +655,7 @@ from the code alone.
   the settings. Chosen over the defaults for the closer colors, a
   legitimate setting of the same model. VICE's *default* palette file is
   still Pepto 2001 (`pepto-pal`), so "what VICE shows" favors neither.
-  Output with `c64` changes, so the next release is 0.2.0.
+  Output with `c64` changed, hence 0.2.0.
 - `Puregrain.Ordered` — ordered (Bayer) dithering as an ordinary
   `Quantize Number`, over levels; color via `perChannel`. Pure ordered
   dithering = `noDiffusion`; with any other kernel it's the
@@ -721,8 +720,8 @@ from the code alone.
   pre-dithered image (no information lost, no dot noise in the choice,
   independent of the kernel); in-memory and streaming results are
   identical, pinned by a property. The score: the sum of each pixel's
-  squared RGB distance to the *segment* between the two colors, since
-  dithering can produce any mix of them. (Scoring by the nearer color
+  squared RGB distance to the *segment* between the two colors (for 3
+  or 4, their hull; below), since dithering can produce any mix of them. (Scoring by the nearer color
   fails: a gray scores the same with black–white and blue–white, as the
   user pointed out.) Candidates are tried in the given order and the
   earlier wins a tie (`<`): the order is the caller's policy (ZX: single
@@ -732,7 +731,7 @@ from the code alone.
   search, with exact ties (a duplicate candidate, images made of the
   candidates' own colors). The tie example alone doesn't catch a `<=`;
   the property does (mutation checked). `CellPalette` is a plain
-  container: its two colors are symmetric for the choice and for
+  container: its colors are symmetric for the choice and for
   `nearestInCell`; only `orderedInCell` uses their order (the pattern's
   direction: the first is the base, the second's dots come in as a pixel
   nears it). What they mean (ink, paper, BRIGHT) belongs to
@@ -787,7 +786,7 @@ from the code alone.
     ×0.55 to ×0.80. Every other machine screen byte-identical (164 files).
 - `Puregrain.Machine.ZxSpectrum` (2026-10-11) — the first module of the
   `Puregrain.Machine.<Name>` namespace (decided 2026-10-11: one module per
-  machine, with its display rules; `C64`, `Msx` would sit next to it).
+  machine, with its display rules; `C64` and `Msx` sit next to it).
   Imported `as Zx`, with ZX names: `Attribute` (opaque, so only the 71
   valid values exist; read with `ink`, `paper` as color codes 0–7, and
   `bright`), `attributes`, `attributePalette`, `normalScreen` and
@@ -1021,9 +1020,9 @@ from the code alone.
   CLI), by decision: the old
   `Dither.Ffi` (a monomorphic `ditherImageArray` wrapper) was deleted
   once the JS CLI, its only user, was replaced by `puregrain-cli`. The
-  npm interface gets designed fresh when the npm package work starts
-  — JS can't call typeclass-polymorphic functions (they need instance
-  dictionaries), so it will again be a monomorphic layer.
+  JavaScript API gets designed fresh (TODO.md) — JS can't call
+  typeclass-polymorphic functions (they need instance dictionaries), so
+  it will again be a monomorphic layer.
 - `Puregrain.Internal.State` / `.Step` / `.Row` / `.Image` — diffusion
   core, polymorphic over `Fifo f` and `Ring a, Scalable a`. Public image
   type (decided 2026-10-06): `Puregrain.Dither.ditherImage` takes and
@@ -1556,8 +1555,8 @@ alternative worth trying for photos (2026-10-17, the user's find), not
 as a recommendation: measured after blurring, they keep the tones least
 faithfully of the valid variants. Atkinson crushes dark and light tones (the sphere's shadow
 turns black); with Floyd–Steinberg the ZX output shows streaks (error a
-cell can't use builds up; calmer diffusion in cells is a Future
-directions idea in TODO.md). One script per machine, with its best mode; the CLI's default kernel stays Floyd–Steinberg for
+cell can't use builds up; calmer diffusion in cells is a TODO.md
+item). One script per machine, with its best mode; the CLI's default kernel stays Floyd–Steinberg for
 every mode (no per-mode defaults, decided 2026-10-12), except `--bayer`,
 where the kernel picks the method (none, since 2026-10-14). A tile may be left out of every composite and only
 rendered alone: `color:zx-cells` (valid ZX cells, which line up with the
