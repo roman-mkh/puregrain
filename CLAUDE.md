@@ -1818,6 +1818,25 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   to `master`, so from the merge until `npm publish` its lines named a
   version not yet on npm; accepted once, kept short by going straight
   through the steps (deploying the lab from tags instead: to decide).
+- **0.6.0 was published on 2026-12-07** (19:10 UTC): tag `v0.6.0` on
+  `efa1850`, the merge commit of PR #14 (the branch `c64-multicolor`),
+  after `a553d5d` ("Release 0.6.0"); registry job
+  `9791ccac-77c7-4e44-8a9e-895cd9742eab` (log:
+  https://registry.purescript.org/api/v1/jobs/9791ccac-77c7-4e44-8a9e-895cd9742eab;
+  finished after 37 s, `success: true`, docs on Pursuit), the compiler
+  matrix queued; CI on the tag creates the GitHub Release; lab v2.13 on
+  Pages. Contents: the cells API made general (`CellMode` opaque, breaking,
+  hence a minor version; `colorSet`, `withNoiseWeight`, `withPixelWidth`),
+  the C64's multicolor screen (`multicolorScreen`, `toKoala`,
+  `toMulticolorPrg`), `--machine c64-multicolor`,
+  `--machine-background`, `.koa`; the registry description now names
+  the MSX1 and multicolor (297 characters, the registry allows 300). The
+  package set stayed 83.3.0: 85.5.0 changed none of our 98 locked
+  packages. npm: `puregrain@0.6.0` published by the user at 19:15 UTC
+  (shasum `4f60a15e…`), confirmed with `npx puregrain@0.6.0 --version`
+  from an empty folder, a minute or two after the publish. The user
+  loaded the multicolor `.prg` and `.koa` of a real picture in an
+  emulator and a viewer before the release.
 - Releases (decided 2026-10-07): `spago publish` checks a clean tree,
   the tag against `publish.version` and the version ranges, then
   **pushes the tag itself** right before calling the registry (verified
