@@ -228,10 +228,10 @@ digits, identical to color.js's results, the same on every engine).
 - **Other terminal themes** (Windows' Campbell, Solarized, …): user
   choices rather than standards. Pass your own palette instead:
   `nearestColor` takes any non-empty array of colors.
-- **More block-restricted looks:** C64 multicolor modes, and
-  pseudo-graphics from block characters (ANSI/Unicode blocks, PETSCII,
-  teletext). Like the ZX Spectrum's screen (see above), they choose
-  colors per block rather than per pixel, but with other rules. Listed
+- **More block-restricted looks:** pseudo-graphics from block characters
+  (ANSI/Unicode blocks, PETSCII, teletext). Like the machine screens (see
+  above), they choose colors per block rather than per pixel, but with
+  other rules. Listed
   as a future extension in [TODO.md](../TODO.md).
 - **A perceptual distance measure** (OKLab, CIELAB): measured and not
   adopted; see [Why RGB distance](#why-rgb-distance).

@@ -44,8 +44,9 @@ useful there: 1024×64 against 64×1024 separates cost per row from the number
 of rows. `npm run generate-images` also writes the color composite at
 256×192, the ZX Spectrum's screen size, for `--machine zx-spectrum`
 (`npm run dither:zx`) and the MSX1's for `--machine msx1-screen2`
-(`npm run dither:msx1`), and at 320×200, the C64's hires screen, for
-`--machine c64-hires` (`npm run dither:c64`).
+(`npm run dither:msx1`), and at 320×200, the C64's screen, for
+`--machine c64-hires` (`npm run dither:c64`) and `--machine
+c64-multicolor` (`npm run dither:c64mc`).
 
 ## How to look at dithered output
 
@@ -359,6 +360,18 @@ stay flat, since the C64 has no pure red, green or blue. Bayer 4, Bayer
 8 and Atkinson keep the tones equally well here (measured after
 blurring, 2026-10-18); with Floyd–Steinberg, the streaks known from the
 Spectrum appear.
+
+For the visual check of `--machine c64-multicolor`, use the same
+composite. `npm run dither:c64mc` writes it with Atkinson, the closest
+mode there, as `samples/output-c64mc-atkinson.png` (and as `.prg` and
+`.koa`, for an emulator and a viewer), and with `--bayer 2` and `--bayer
+4` as `samples/output-c64mc-bayer2.png` and `-bayer4.png`, on the
+default black background. Look for pixels two wide everywhere, every
+8×8 cell in black and at most three other colors, and smooth shading
+mixed from a few near colors, not confetti of far-apart ones. Bayer 2, 4 and 8
+keep the tones equally well, Atkinson a little better, and
+Floyd–Steinberg streaks (measured after blurring, 2026-12-07,
+[c64.md](machine-screens/c64.md#which-mode)).
 
 For the visual check of `--machine msx1-screen2`, use the color
 composite at 256×192. `npm run dither:msx1` writes it with `--bayer 2`

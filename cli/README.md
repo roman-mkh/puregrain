@@ -340,7 +340,8 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
     (keep the space after `BLOAD`; CTRL+STOP ends it).
 
   The CLI writes only the format you choose; for several, run it once per
-  format, as `npm run dither:zx`, `npm run dither:c64` and `npm run dither:msx1` do. The files'
+  format, as `npm run dither:zx`, `npm run dither:c64`, `npm run dither:c64mc`
+  and `npm run dither:msx1` do. The files'
   layouts, and emulators and viewers to try them in:
   [zx-spectrum.md](../docs/machine-screens/zx-spectrum.md),
   [c64.md](../docs/machine-screens/c64.md), [msx.md](../docs/machine-screens/msx.md).
@@ -477,6 +478,7 @@ npm run dither-cli -- samples/color-320x200.png samples/c64mc-bayer2.koa --machi
 | `npm run dither:color:bayer` | `color-512.png` with `--bayer 4 --kernel none --levels 4` |
 | `npm run dither:zx` | `color-256x192.png` with `--machine zx-spectrum`: `--bayer 2` as a PNG, a screen file and a tape (`.scr`, `.tap`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
 | `npm run dither:c64` | `color-320x200.png` with `--machine c64-hires`: `--bayer 2` as a PNG, a program and an Art Studio picture (`.prg`, `.art`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
+| `npm run dither:c64mc` | `color-320x200.png` with `--machine c64-multicolor`: `--kernel atkinson` as a PNG, a program and a Koala Painter picture (`.prg`, `.koa`), and `--bayer 2` and `--bayer 4` as PNGs, to compare |
 | `npm run dither:msx1` | `color-256x192.png` with `--machine msx1-screen2`: `--bayer 2` as a PNG and a screen file (`.sc2`), and `--bayer 4` and `--kernel atkinson` as PNGs, to compare |
 
 ## Output and timing

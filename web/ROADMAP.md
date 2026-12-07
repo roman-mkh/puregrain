@@ -267,7 +267,8 @@ users is a separate task, see TODO.md.)
   `master`, which publishes the lab, with that release.
 - **v2.13, the C64's multicolor screen** (2026-12-07, on the branch
   `c64-multicolor`, with the library's and the CLI's multicolor work,
-  `docs/c64-multicolor-spec.md`; decision 41): a fourth machine, as the
+  `git show 8507141:docs/c64-multicolor-spec.md`; user docs
+  `docs/machine-screens/c64.md`; decision 41): a fourth machine, as the
   CLI's `--machine c64-multicolor`. The C64's two targets named by their
   modes, "Commodore 64, hires" and "Commodore 64, multicolor" (the user's
   names), the latter's line "320 × 200, wide pixels, 4 colors per cell";

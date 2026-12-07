@@ -2,8 +2,9 @@
 
 Some 8-bit home computers couldn't color every pixel freely. Their screens
 are divided into **cells**, and each cell may use only a few colors: on the
-ZX Spectrum and in the Commodore 64's hires mode, two per 8×8 cell, and
-on the MSX1 two per row of 8 pixels.
+ZX Spectrum and in the Commodore 64's hires mode, two per 8×8 cell, in
+the C64's multicolor mode up to four, one of them shared by the whole
+screen, and on the MSX1 two per row of 8 pixels.
 puregrain dithers a picture to such a
 screen, cell by cell, so the result is a picture the machine could really
 show.
@@ -15,12 +16,14 @@ of its own:
 |---|---|---|---|---|
 | ZX Spectrum | 8×8 | 2 of 15: an ink and a paper, both normal or both bright | `--machine zx-spectrum` | [zx-spectrum.md](zx-spectrum.md) |
 | Commodore 64, hires mode | 8×8 | 2 of 16, any two: a foreground and a background | `--machine c64-hires` | [c64.md](c64.md) |
+| Commodore 64, multicolor mode | 8×8, in pixels twice as wide | the screen's background and up to 3 of 16 | `--machine c64-multicolor` | [c64.md](c64.md#the-multicolor-screen) |
 | MSX1, SCREEN 2 | 8×1 | 2 of 15, any two: a foreground and a background | `--machine msx1-screen2` | [msx.md](msx.md) |
 
 In the library, `Puregrain.Cells` dithers with cells of any size and any
 candidate colors, and a `Puregrain.Machine.<Name>` module describes one
 machine. On the command line, `--machine NAME` picks the machine, and
-`--machine-palette NAME` which of its colors the cells may use (see
+`--machine-palette NAME` which of its colors the cells may use, and
+`--machine-background NAME` the C64 multicolor screen's background (see
 [cli/README.md](../../cli/README.md#machine-screens)).
 
 ## How it works
@@ -28,14 +31,18 @@ machine. On the command line, `--machine NAME` picks the machine, and
 The picture is processed in **bands**, one row of cells at a time. In each
 band:
 
-1. **Every cell gets its colors.** Each candidate, one color or two, gets a
-   score: the sum, over the cell's pixels in the original picture, of each
-   pixel's squared distance (in r, g and b) to the nearest color the
-   candidate can produce. For two colors, that's the nearest point on the
-   straight line between them, since dithering can mix any share of the
-   two; for one color, it's that color. The lowest score wins; on a tie,
-   the candidate listed first. A middle gray, for example, fits black and
-   white perfectly, but blue and white poorly.
+1. **Every cell gets its colors.** Each candidate, one to four colors,
+   gets a score: the sum, over the cell's pixels in the original picture,
+   of each pixel's squared distance (in r, g and b) to the nearest color
+   the candidate can produce. For two colors, that's the nearest point on
+   the straight line between them, since dithering can mix any share of
+   the two; for one color, it's that color; for three or four, the
+   nearest point in the triangle or the solid between them. The lowest
+   score wins; on a tie, the candidate listed first. A middle gray, for
+   example, fits black and white perfectly, but blue and white poorly.
+   A screen mode may add a cost for the dots a mix needs, as the C64's
+   multicolor screen does, so that its cells don't mix far-apart colors
+   into confetti ([c64.md](c64.md#the-multicolor-screen)).
 2. **The band's pixels are dithered** with their cells' colors, by one of
    the two rules below, and the error-diffusion kernel passes each pixel's
    error on to its neighbours, across cell and band borders as usual.
@@ -49,8 +56,7 @@ light (see the rules below).
 ## The two rules inside a cell
 
 - **The nearer color** (`nearestInCell` in the library; the command
-  line's default): each pixel becomes the nearer of its cell's two
-  colors, nearer on stored values under every gamma. With a kernel, that's error diffusion inside the cells; without
+  line's default): each pixel becomes the nearest of its cell's colors, nearer on stored values under every gamma. With a kernel, that's error diffusion inside the cells; without
   one (`--kernel none`), flat cells.
 - **Ordered** (`orderedInCell`; `--bayer N`): each pixel lies some share of
   the way from its cell's first color to the second. It becomes the second
@@ -59,7 +65,8 @@ light (see the rules below).
   `--bayer`, that's pure ordered dithering: regular patterns, no error
   passed on. With a kernel, it's the hybrid, which also passes on the
   difference between a pixel's value and its color. Under a gamma, the
-  share is measured in light.
+  share is measured in light. In a cell of more than two colors, the
+  rule works between the two the pixel is best mixed from.
 
 Under a gamma, the error a kernel passes on is an amount of light, with
 either rule.
@@ -95,7 +102,9 @@ Atkinson. Only the Spectrum's screens were counted: the C64's hires mode, with
 the same two colors per 8×8 cell, follows by analogy. On the MSX1, whose
 cells are a row of 8 pixels, the 2×2, 4×4 and 8×8 maps keep the tones
 equally well after blurring, so `--bayer 2` costs nothing there
-([msx.md](msx.md#which-mode)).
+([msx.md](msx.md#which-mode)), and so they do on the C64's multicolor
+screen, where Atkinson keeps the tones best
+([c64.md](c64.md#which-mode)).
 
 On the Spectrum, an alternative worth trying for photos is two steps:
 `--palette zx15 --kernel atkinson` first, then `--machine zx-spectrum
@@ -125,7 +134,7 @@ screen is scaled, and with `--bayer 2` under `srgb` turns
 the dark tones black. The measurements: [gamma.md](../gamma.md#machine-screens).
 
 The rest of this advice comes from the generated [test
-images](../test-images.md), on all three machines, and from a portrait photo
+images](../test-images.md), on every screen, and from a portrait photo
 at 256×192. On the C64's test image too, ordered dithering and Atkinson
 keep the tones about equally well, and Floyd–Steinberg streaks.
 
@@ -133,7 +142,7 @@ keep the tones about equally well, and Floyd–Steinberg streaks.
 
 - **Attribute clash:** where colors change, the cell grid shows, and a
   colored edge steps from cell to cell. On the Spectrum this was called
-  *attribute clash*; the C64's hires mode shows it too. It's much of what
+  *attribute clash*; the C64's and the MSX1's screens show it too. It's much of what
   makes the pictures look authentic.
 - **Inside a cell,** smooth shading becomes a pattern of the cell's two
   colors: regular with ordered dithering, irregular with error diffusion.
@@ -177,33 +186,40 @@ memory. `ditherCellsBy` and `ditherBandsBy` take their settings as a
 (`defaults # withKernel atkinson # withGamma gammaSrgb`).
 
 A machine's screen mode is a `CellMode`: the cell size, the candidates,
-and each candidate's colors (`Zx.screen` for the Spectrum,
-`C64.hiresScreen` for the C64, `Msx.screen2` for the MSX1). For cells of
-your own, write the record; the candidates can be the palettes themselves:
+each candidate's colors, and two settings, a noise weight and a pixel
+width (`Zx.screen` for the Spectrum, `C64.hiresScreen` and
+`C64.multicolorScreen` for the C64, `Msx.screen2` for the MSX1). For
+cells of your own, build one with `cellMode`; the candidates can be the
+palettes themselves, of one color (`singleColor`), two (`colorPair`), or
+up to four (`colorSet`):
 
 ```purescript
 import Data.Array.NonEmpty as NEA
-import Puregrain.Cells (CellMode, CellPalette, colorPair)
+import Puregrain.Cells (CellMode, CellPalette, cellMode, colorPair)
 
 -- 4 × 4 cells, each black and white, or blue and yellow
 -- (black, white, blue and yellow are RGB values of your own)
 mode :: CellMode CellPalette
-mode =
+mode = cellMode
   { size: { width: 4, height: 4 }
   , palette: identity
   , candidates: NEA.cons' (colorPair black white) [ colorPair blue yellow ]
   }
 ```
 
-To change one part of a machine's mode, update its record, as in
-`Zx.screen { candidates = fewer }`. The order of a pair's two colors
-matters only for the ordered rule: the first is the base, and the second's
-dots come in as a pixel nears it.
+To change one part of a mode, use its `with…` function, as in
+`Zx.screen # withCandidates fewer`; `withNoiseWeight` sets the cost of
+a mix's dots (0, none, by default), and `withPixelWidth 2` makes the
+pixels twice as wide. The order of a pair's two colors matters only for
+the ordered rule: the first is the base, and the second's dots come in as
+a pixel nears it.
 
 ## Not supported (yet)
 
-- **Other machines,** such as the Commodore 64's multicolor mode (4 colors
-  per 4×8 cell, one of them shared by the whole screen), the MSX2's screens and pseudo-graphics with characters. They're in
+- **Other machines,** such as the MSX2's screens and pseudo-graphics with
+  characters. They're in
   [TODO.md](../../TODO.md).
+- **Choosing the C64 multicolor screen's background** from the picture:
+  it's a setting, black by default.
 - **Calmer error diffusion inside cells,** by clamping the error or by
   stopping it at cell borders: an idea in [TODO.md](../../TODO.md).

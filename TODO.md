@@ -224,7 +224,7 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
 
 1. remove the `…With` twins (small and breaking, one minor version);
 2. MSX1: step 0, then the machine, the lighter test of the cells API (done 2026-12-05: it fit unchanged);
-3. C64 multicolor: the cells API made general, on a branch of its own;
+3. C64 multicolor: the cells API made general, on a branch of its own (done 2026-12-07);
 4. `--fit` and `--background` in the CLI;
 5. the API review, the version rules, the status note.
 
@@ -232,10 +232,10 @@ pixel, of which about 1.3 µs is the diffusion (without it, 0.63 µs).
   `Palette`, `Palette.Presets`, `Ordered`, `Gamma`, `SelfCheck`), `Puregrain.Cells` and `Puregrain.Machine.*`
   included, and the CLI's options, exit codes and file formats (public since 0.3.0). Not `Puregrain.Internal.*`
   (each says so), not the lab (its own versions), not a future JavaScript API (an addition when it comes).
-- [ ] **The cells API made general before the freeze** (the user's choice over leaving `Cells` and `Machine.*`
+- [x] **The cells API made general before the freeze** (the user's choice over leaving `Cells` and `Machine.*`
       experimental in 1.x): designed with the C64's multicolor mode as the real case (up to 4 colors per cell, one
-      shared by the whole screen, double-wide pixels; "More block-constrained output" below), which comes with it,
-      a new machine screen. And MSX1 (the TMS9918's Screen 2, as on the ColecoVision and SG-1000: 256 × 192, 15
+      shared by the whole screen, double-wide pixels), which comes with it, a new machine screen (done 2026-12-07:
+      `CellMode` opaque, `colorSet`, `withNoiseWeight`, `withPixelWidth`; breaking, so 0.6.0). And MSX1 (the TMS9918's Screen 2, as on the ColecoVision and SG-1000: 256 × 192, 15
       fixed colors, 2 per cell of 8 × 1 pixels, `.sc2` files) as a second real case (the user, 2026-12-05): it
       should fit today's API, but going deeper may show otherwise, which must show before the freeze. Step 0
       first: the file format from two sources and checked against an emulator, and the palette's RGB values,
@@ -313,18 +313,24 @@ on phones (its own versions).
       `.tap` under the picture's name (`photo.tap`) to give the download's bytes. With the option, the line could
       write the download's own name. A new public option, for a minor release; the lab's line could use it only
       once a release with it is on npm, since the line pins the version.
-- [ ] The C64 `.prg` viewer's border as the user's choice (the user, 2026-11-20): automatic (today's rule, the edge's
-      most frequent color), black, or a color, with a color picker in the lab and an option in the CLI; in the
+- [ ] The C64 hires `.prg` viewer's border as the user's choice (the user, 2026-11-20; the multicolor viewer's is the
+      screen's background): automatic (today's rule, the edge's most frequent color), black, or a color, with a color picker in the lab and an option in the CLI; in the
       library a function or field next to `toHiresPrg`, so nothing breaks. Why: blending is a matter of taste. On a
       tiger photo the rule chose black, which looked right; grey and dark grey looked bad; green was not bad, but the
       picture's edge ran into the border.
-- [ ] More block-constrained output, after the ZX Spectrum's and the C64's hires screens (docs/machine-screens/):
-      - the C64's multicolor mode, `--machine c64-multicolor`: up to 4 colors per cell of 4×8 double-wide pixels,
-        one of them shared by the whole screen (names planned: `multicolorScreen`, `toMulticolorPrg`, `toKoala`).
-        It needs changes to the cells API that hires didn't: up to 4 colors per cell, a color shared by all
-        cells, and double-wide pixels;
-      - pseudo-graphics (ANSI/Unicode block characters, PETSCII, teletext mosaics): a character plus
-        foreground/background per cell.
+- [ ] More block-constrained output, after the ZX Spectrum's, the C64's and the MSX1's screens
+      (docs/machine-screens/): pseudo-graphics (ANSI/Unicode block characters, PETSCII, teletext mosaics), a
+      character plus foreground/background per cell.
+- [ ] **The C64 multicolor screen's background chosen from the picture** (2026-12-06, set aside: start closed): today a
+      setting, black by default. Trying all 16 and keeping the lowest total score took 8.7 s in the JavaScript
+      prototype (on the macaw, black won, barely ahead of yellow; the most frequent nearest color, grey, wasn't
+      among the best four, so that cheap guess is poor); a faster search would score a sample of the pixels first.
+      An "auto" value of `--machine-background` and the lab's setting, if pictures show the need; measured
+      2026-12-07, six backgrounds kept the test images' tones within about one ΔE of each other
+      (docs/machine-screens/c64.md, "Which mode").
+- [ ] **The multicolor cells' score, analyzed** (the user, 2026-12-06): whether the distance to the mixes of a cell's
+      colors (the hull), with the noise weight 0.4 chosen by eye, is the right measure for cells of four colors, or
+      another (each pixel's distance to its best mix's dots, say) keeps the tones and the calm better.
 - [ ] Ordered dithering against a palette (vectorED) — not supported: `Puregrain.Ordered` decides between two
       neighbouring levels per channel, and a palette's colors have no such order. Needs a different method,
       e.g. Joel Yliluoma's positional dithering algorithms. Until then, palettes that are a grid of per-channel
