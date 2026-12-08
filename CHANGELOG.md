@@ -8,6 +8,16 @@ raises the minor version (0.1 → 0.2).
 
 ## Unreleased
 
+### Added
+
+- `Puregrain.Preprocess`: preparing a picture before it's dithered, by
+  the rules puregrain lab uses. `flatten` puts a pixel with transparency
+  onto a background color; `placement` says where a picture goes on a
+  screen (scaled down, never up, to cover it, centered); `fit` fits a
+  picture to a screen by area averaging, the background where it doesn't
+  reach. Both mix in the gamma's light under a curve, and give the same
+  bytes on every engine.
+
 ## 0.6.0 - 2026-12-07
 
 ### Added
