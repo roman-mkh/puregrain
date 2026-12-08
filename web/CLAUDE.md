@@ -31,9 +31,11 @@ checklist in step.
   `Puregrain.Web.Picture`
   (decoding and reading a picture with its transparency, exactly, drawing
   pixels, reading a picture from the clipboard; FFI in `Picture.js`), `Puregrain.Web.Prepare` (the
-  background and the fit, decisions 22 and 27: the rules pure, the loops
-  over a whole picture in `Prepare.js`, pinned to the rules by
-  `PrepareSpec`), `Puregrain.Web.Estimate` (the time left, decision 23:
+  background and the fit, decisions 22 and 27: the rules the library's
+  `Puregrain.Preprocess`, which the CLI runs too, the loops over a whole
+  picture in `Prepare.js`, pinned to the library byte for byte by
+  `PrepareSpec`, on random pictures, sizes and backgrounds under every
+  gamma), `Puregrain.Web.Estimate` (the time left, decision 23:
   pure, with the page's clock, `Effect.Now`),
   `Puregrain.Web.Status` (pure: the run's states, which picture shows,
   when the progress shows, the bar's note on the run; decision 30; why
@@ -439,8 +441,11 @@ checklist in step.
   whole numbers (the overlaps, counted in units of 1/m of a picture
   pixel along an axis of n pixels scaled to m), so every sum is a whole
   number below 2^53, exact in a double whatever the order of adding, and
-  the mean rounded with `Math.round`. A later PureScript version, for
-  the CLI's `--fit`, gives the same bytes if it keeps these weights.
+  the mean rounded with `Math.round`. The library's `Puregrain.Preprocess`
+  (2026-12-08, for the CLI's `--fit` and `--background`) keeps these
+  weights and the loops' order of operations, so it gives the same bytes;
+  the lab keeps its loops for speed and memory (one byte array, no
+  PureScript values per pixel), and `PrepareSpec` pins them to it.
   With a gamma other than off (linear light's step 4b), the fit and the
   flattening mix in the curve's light: each byte's light from a table,
   the same weights and order, then back to a byte by the light of the

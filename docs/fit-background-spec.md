@@ -11,8 +11,8 @@ This file holds the findings and decisions while the work is on the branch;
 at the end they move into the user docs, CLAUDE.md and the CHANGELOG, and
 this file is deleted, kept in git history like the earlier specs.
 
-Status: **phase 1 done** (2026-12-08): `Puregrain.Preprocess` and its
-spec. **Decided** (the user, 2026-12-08): Q1 `Puregrain.Preprocess`, not
+Status: **phases 1 and 2 done** (2026-12-08): `Puregrain.Preprocess` and
+its spec; the lab on its rules. **Decided** (the user, 2026-12-08): Q1 `Puregrain.Preprocess`, not
 in the facade; Q2 as proposed; Q3 rounded and clamped; Q4 hex as `RRGGBB`
 only, without `#`.
 
@@ -28,6 +28,21 @@ covering, the shape kept within a rounding, centered). Mutation-checked:
 15 mutations, each caught but one, a cut compared with `<` in place of `<=`,
 which differs only for a mix whose light is exactly a half-step's, which no
 mix of bytes seems to reach.
+
+**Phase 2:** the lab's own rules went (`flattenChannel`, `flattenChannelIn`,
+`placementOn`): it places by the library's `placement`, and its loops stay
+in `Prepare.js` (speed, one byte array). `PrepareSpec` compares them with
+`Puregrain.Preprocess` byte for byte under every gamma: `flatten` on every
+value at every alpha onto six backgrounds (three random), `fit` on 150
+random pictures (sides 1–60, screens 1–16, random backgrounds) and 300 × 220
+onto 256 × 192; no tolerance at half-steps any more (the old hand-made
+reference summed in another order). Its independent references went: the
+library's spec has them. Mutation-checked, 14 mutations of the loops and the
+tables, each caught but one: the columns' light summed right to left. Of
+601,768 means (random pictures, four curves), 17% then differ in the last
+bits, but none came within 2·10⁻⁶ of a half-step, so no byte changes: the
+order matters to the bits, not in practice to the bytes, and no test on
+bytes can see it; the loops keep the library's order by reading.
 
 ## What the lab does today
 

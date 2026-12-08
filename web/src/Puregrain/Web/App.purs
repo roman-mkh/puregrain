@@ -29,6 +29,7 @@ import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
 import Halogen.Query.Event (eventListener)
 import Halogen.Subscription as HS
+import Puregrain.Preprocess (placement)
 import Puregrain.Web.Download (Format(..), buttonFormat, extension, formatsFor)
 import Puregrain.Web.Address (Carried, addressIn, nameOf, siteOf)
 import Puregrain.Web.Drag (DragStep(..), counted, holdsPicture)
@@ -41,7 +42,7 @@ import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Picture as Picture
 import Puregrain.Web.Pixels (copyPixels, toImageData, transferable)
 import Puregrain.Web.Pointer (across, capture, mainButton, pointerId, pressed)
-import Puregrain.Web.Prepare (Background, backgroundFromHex, fitOnto, flatten, lightTables, placementOn, screenToFit, white)
+import Puregrain.Web.Prepare (Background, backgroundFromHex, fitOnto, flatten, lightTables, screenToFit, white)
 import Puregrain.Web.Save (pastedName, saveBytes, savePng, tapeName)
 import Puregrain.Web.Screen (pixelRatio)
 import Puregrain.Web.Settings (Colors(..), Settings, Target(..), allGammas, allKernels, allMachines, allPalettes, chooseBayer, chooseColors, chooseGamma, chooseGray, chooseKernel, chooseScreenBackground, chooseSerpentine, chooseTarget, gammaId, initial, isOriginal, kernelId, machineId, machinePaletteId, machinePalettesOf, paletteId, screenBackgroundsOf)
@@ -709,7 +710,7 @@ prepare p settings fit background = do
     Just screen -> do
       pixels <- fitOnto tables opaque size screen background
       image <- toImageData pixels screen.width screen.height
-      pure { width: screen.width, height: screen.height, image, fitted: Just { screen, placement: placementOn screen size } }
+      pure { width: screen.width, height: screen.height, image, fitted: Just { screen, placement: placement screen size } }
     Nothing -> do
       image <- toImageData opaque p.width p.height
       pure { width: p.width, height: p.height, image, fitted: Nothing }
