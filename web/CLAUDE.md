@@ -867,7 +867,7 @@ stay on the host.
   On the first run: the focus on Copy when opened, Copy and Ctrl+C each
   with its toast ("Copied", or refused with the line selected), Esc
   closing it with the focus back on `>_`, and no button at 393 pixels.
-  A fitted and a transparent picture: no line, the reason.
+  A fitted and a transparent picture: no line, the reason (until v2.14).
 - **Links that leave the lab** (2026-12-04, v2.11): on a page with a
   result (so the command box's link is there too), every `a[href^=http]`
   has `target="_blank"`, `rel` with `noopener` and a name ending "(opens
@@ -893,6 +893,19 @@ stay on the host.
   specs (the run, the name, the command line, the grid's step, the
   setting's rule, the pipeline each ignoring or misreading the
   background).
+- **Fitted and transparent pictures against the CLI** (2026-12-09,
+  v2.14, step 4 of the road to 1.0): the references are the CLI's own
+  runs with `--fit` and `--background` on the original pictures (before,
+  the CLI's runs on pictures prepared in Node by the page's
+  `Puregrain.Web.Prepare`), and the shown original of every value at
+  every alpha is the CLI's `--levels 256 --kernel none` (which writes a
+  picture of bytes back as it is). Four cases: the 512 × 512 composite
+  fitted to the ZX Spectrum (PNG, `.scr`), the alpha ramps on white
+  under `srgb` and on 2a5ac8 (the color input's `fill`), and a
+  160 × 120 picture fitted to the MSX1 on 2a5ac8 (PNG, `.sc2`); each
+  download's line has `--fit` exactly when fitted and `--background`
+  exactly when the background shows and isn't white, and gives the
+  download: 267 checks, in 253 s.
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

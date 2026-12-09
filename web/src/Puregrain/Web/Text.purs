@@ -140,8 +140,6 @@ texts
      , commandCopied :: String
      , copyFailed :: Boolean -> String
      , commandNeeds :: { before :: String, link :: String, after :: String }
-     , commandNotFitted :: String
-     , commandNotTransparent :: String
      , commandNameNotQuotable :: String
      , withKeys :: String -> String -> String
      , chooseKeys :: String
@@ -219,7 +217,7 @@ texts =
         )
   -- In parts that the footer keeps whole, so that a narrow screen breaks
   -- the line after the comma, not between "puregrain" and its version.
-  , versions: \library -> if library == "" then [ "puregrain lab v2.13" ] else [ "puregrain lab v2.13,", "powered by puregrain " <> library ]
+  , versions: \library -> if library == "" then [ "puregrain lab v2.14" ] else [ "puregrain lab v2.14,", "powered by puregrain " <> library ]
   , codeLicense: "The code: MIT"
   , logoLicense: "Logo terms"
   , onGitHub: "puregrain on GitHub"
@@ -459,8 +457,6 @@ texts =
   , commandCopied: "Command copied."
   , copyFailed: \mac -> "Couldn't copy: it's selected, press " <> (if mac then "⌘C" else "Ctrl+C")
   , commandNeeds: { before: "Needs ", link: "Node.js 22", after: " or later; run it in the picture's folder." }
-  , commandNotFitted: "No command gives this result yet: the command-line tool can't fit a picture to a machine's screen."
-  , commandNotTransparent: "No command gives this result yet: the command-line tool can't put a picture's transparent parts onto a background."
   , commandNameNotQuotable: "No command for this picture's name: it holds a character a command line would change (\" $ ` \\ ! %). Rename the file to get one."
   -- The shortcuts in the tooltips (decision 33), written the same way on
   -- every system: Ctrl works on a Mac too, as does Cmd.

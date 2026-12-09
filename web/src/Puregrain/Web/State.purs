@@ -43,7 +43,7 @@ import Halogen.Subscription as HS
 import Puregrain.Web.Command (Command(..), commandFor)
 import Puregrain.Web.Download (Format, buttonFormat, extension, formatsFor)
 import Puregrain.Web.Picture (Picture)
-import Puregrain.Web.Prepare (Background, Placement, backgroundShows, white)
+import Puregrain.Web.Prepare (Background, Placement, backgroundHex, backgroundShows, white)
 import Puregrain.Web.Save (fileName)
 import Puregrain.Web.Settings (Settings)
 import Puregrain.Web.Status (EngineCheck, LoadFailure, NextHint, Run(..))
@@ -231,9 +231,16 @@ commandOf s = case s.load, s.run of
         , settings: s.settings
         , format
         , fitted: isJust l.prepared.fitted
-        , transparent: l.picture.transparent
+        , background: backgroundHex <$> shownBackground s l
         }
   _, _ -> NothingDithered
+
+-- | The background, when it shows in the result and isn't white: what the
+-- | download's name and the command line name.
+shownBackground :: State -> { picture :: Picture, prepared :: Prepared } -> Maybe Background
+shownBackground s l =
+  if backgroundShows l.picture.transparent l.prepared.fitted && s.background /= white then Just s.background
+  else Nothing
 
 -- | A download's name (`Puregrain.Web.Save.fileName`): the picture's
 -- | name and the settings; `fit` when the picture was fitted to a
@@ -243,9 +250,7 @@ downloadName :: State -> { picture :: Picture, prepared :: Prepared } -> Format 
 downloadName s l format =
   fileName l.picture.name s.settings
     { fitted: isJust l.prepared.fitted
-    , background:
-        if backgroundShows l.picture.transparent l.prepared.fitted && s.background /= white then Just s.background
-        else Nothing
+    , background: shownBackground s l
     }
     (extension format)
 

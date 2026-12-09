@@ -381,8 +381,6 @@ commandBox state loaded =
       reason ->
         [ HH.p [ HP.class_ (H.ClassName "reason") ]
             [ HH.text case reason of
-                NotFitted -> texts.commandNotFitted
-                NotTransparent -> texts.commandNotTransparent
                 NameNotQuotable -> texts.commandNameNotQuotable
                 _ -> ""
             ]

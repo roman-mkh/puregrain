@@ -119,27 +119,37 @@ const LAUNCHER = path.resolve('cli/bin/puregrain-cli.mjs');
 // A command line's words, double quotes kept together (the page quotes a
 // name with spaces that way).
 const words = (line) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
-// With a gamma, the page fits and flattens in the curve's light (linear
-// light's decision 6, CLAUDE.md). The reference prepares the same
-// picture in Node with the page's own compiled code (Puregrain.Web.Prepare),
-// and the CLI dithers that: the page's results must be the CLI's. The
+// A picture fitted to a machine's screen, or put onto a background: the
+// page's results must be the CLI's own, with --fit and --background (step 4
+// of the road to 1.0; until then the reference was prepared in Node with the
+// page's code), and each command line must give the download. With a gamma
+// both mix in the curve's light (linear light's decision 6, CLAUDE.md). The
 // transparent picture's channels are only 0 or 255, which come back exactly
 // from a canvas too, should a browser here lack WebGL (web/CLAUDE.md,
 // "Transparency"); black over white at every alpha still mixes in light.
+// `background` is chosen in the page's picker, which shows only where the
+// background does: the line names it then, and white never; the 512x512
+// composite covers the screen, so the background doesn't show there.
 const PREPARED = [
   { what: 'the 512x512 composite fitted to the ZX Spectrum, Bayer 4, sRGB', picture: 'color-512', target: 'zx-spectrum',
-    fit: { width: 256, height: 192 }, bayer: '4', gamma: 'srgb', formats: ['png', 'scr'], name: 'zx-spectrum-fit-bayer4-srgb',
-    cli: ['--machine', 'zx-spectrum', '--bayer', '4', '--gamma', 'srgb'] },
+    fit: true, bayer: '4', gamma: 'srgb', formats: ['png', 'scr'], name: 'zx-spectrum-fit-bayer4-srgb',
+    cli: ['--machine', 'zx-spectrum', '--fit', '--bayer', '4', '--gamma', 'srgb'] },
   { what: 'eight colors at every alpha on white, 4 levels, Atkinson, sRGB', picture: 'alpha-ramps',
     colors: 'levels', levels: '4', kernel: 'atkinson', gamma: 'srgb', formats: ['png'], name: 'levels4-atkinson-srgb',
     cli: ['--levels', '4', '--kernel', 'atkinson', '--gamma', 'srgb'] },
+  { what: 'eight colors at every alpha on 2a5ac8, 4 levels, Atkinson', picture: 'alpha-ramps', background: '2a5ac8',
+    colors: 'levels', levels: '4', kernel: 'atkinson', formats: ['png'], name: 'bg-2a5ac8-levels4-atkinson',
+    cli: ['--levels', '4', '--kernel', 'atkinson', '--background', '2a5ac8'] },
+  { what: 'a 160x120 picture fitted to the MSX1 on 2a5ac8, Bayer 2, sRGB', picture: 'color-160x120', target: 'msx1-screen2',
+    fit: true, background: '2a5ac8', bayer: '2', gamma: 'srgb', formats: ['png', 'sc2'], name: 'msx1-screen2-fit-bg-2a5ac8-bayer2-srgb',
+    cli: ['--machine', 'msx1-screen2', '--fit', '--background', '2a5ac8', '--bayer', '2', '--gamma', 'srgb'] },
 ];
 
 fs.rmSync(out, { recursive: true, force: true });
 // (zx.png, a short name, is made below from color-256x192.png: its tape's
 // name differs from the download's, which a longer name would hide.)
 for (const dir of ['downloads', 'prepared', ...MACHINES.map((m) => m.dir)]) fs.mkdirSync(`${out}/${dir}`, { recursive: true });
-for (const size of ['320x200', '256x192', '512', '2048x1024']) {
+for (const size of ['320x200', '256x192', '512', '2048x1024', '160x120']) {
   execFileSync('node', ['scripts/generate-images.mjs', '--pattern', 'color', '--size', size, '--out', out]);
 }
 fs.copyFileSync(`${out}/color-256x192.png`, `${out}/zx.png`);
@@ -171,30 +181,16 @@ const SAMPLE = { file: 'pictures/macaw-and-toucan.png', name: 'macaw-and-toucan.
   download: 'macaw-and-toucan-cga16-floyd-steinberg-gamma1.8.png' };
 cli(SAMPLE.file, `${out}/cli-sample.png`, ['--palette', 'cga16', '--kernel', 'floyd-steinberg', '--gamma', '1.8']);
 // The tape's name comes from the output file's name: the picture's, as on the page.
-{
-  const Prepare = await import(path.resolve('output/Puregrain.Web.Prepare/index.js'));
-  const Settings = await import(path.resolve('output/Puregrain.Web.Settings/index.js'));
-  const gammas = { srgb: Settings.GammaSrgb.value, off: Settings.GammaOff.value };
-  for (const p of PREPARED) {
-    const picture = PNG.sync.read(fs.readFileSync(`${out}/${p.picture}.png`));
-    const pixels = new Uint8ClampedArray(picture.data);
-    const size = { width: picture.width, height: picture.height };
-    const tables = Prepare.lightTables(gammas[p.gamma]);
-    const prepared = p.fit
-      ? { ...p.fit, pixels: Prepare.fitOnto(tables)(pixels)(size)(p.fit)(Prepare.white)() }
-      : { ...size, pixels: Prepare.flatten(tables)(pixels)(Prepare.white)() };
-    const png = new PNG({ width: prepared.width, height: prepared.height });
-    png.data = Buffer.from(prepared.pixels);
-    fs.writeFileSync(`${out}/prepared/${p.picture}.png`, PNG.sync.write(png, { colorType: 2 }));
-    for (const format of p.formats) cli(`${out}/prepared/${p.picture}.png`, `${out}/prepared/${p.picture}-dithered.${format}`, p.cli);
-  }
-  // The file's own values flattened onto white, in Node, with off and srgb:
-  // what the page must show as the original.
-  const every = PNG.sync.read(fs.readFileSync(`${out}/every-alpha.png`));
-  for (const gamma of ['off', 'srgb']) {
-    const flat = Prepare.flatten(Prepare.lightTables(gammas[gamma]))(new Uint8ClampedArray(every.data))(Prepare.white)();
-    fs.writeFileSync(`${out}/prepared/every-alpha-${gamma}.rgba`, Buffer.from(flat));
-  }
+for (const p of PREPARED) {
+  for (const format of p.formats) cli(`${out}/${p.picture}.png`, `${out}/prepared/${p.name}.${format}`, p.cli);
+}
+// The file's own values put onto white by the CLI, with off and srgb: what
+// the page must show as the original. --levels 256 --kernel none writes a
+// picture of bytes back as it is (check:cli, check 23).
+for (const gamma of ['off', 'srgb']) {
+  cli(`${out}/every-alpha.png`, `${out}/prepared/every-alpha-${gamma}.png`, ['--levels', '256', '--kernel', 'none', '--gamma', gamma]);
+  const flat = PNG.sync.read(fs.readFileSync(`${out}/prepared/every-alpha-${gamma}.png`)).data;
+  fs.writeFileSync(`${out}/prepared/every-alpha-${gamma}.rgba`, flat);
 }
 for (const m of MACHINES) {
   for (const format of m.formats) {
@@ -1023,33 +1019,37 @@ const checksIn = async (engine, page) => {
     if (p.levels) await page.locator('.stepper input[type=number]').fill(p.levels);
     if (p.kernel) await kernelMenu.selectOption(p.kernel);
     if (p.bayer) await pick('bayer', p.bayer);
-    await pick('gamma', p.gamma);
+    if (p.gamma) await pick('gamma', p.gamma);
+    if (p.background) await page.locator('label.color input[type=color]').fill(`#${p.background}`);
     await finished(before);
-    {
-      await page.locator('.cli-button').click();
-      const reason = (await page.locator('.command-box .reason').textContent()).trim();
-      const noLine = (await page.locator('.command-box code').count()) === 0;
-      await page.keyboard.press('Escape');
-      const want = p.fit ? "can't fit a picture" : "can't put a picture's transparent parts";
-      report(noLine && reason.includes(want), `${engine}: ${p.what}: the command line's box ${noLine ? 'gives no line' : 'GIVES A LINE'} and says: "${reason}"`);
-    }
     for (const format of p.formats) {
       const expected = `${p.picture}-${p.name}.${format}`;
       const file = await download(p.target ? fromList(format) : () => page.locator('.downloads button').first().click());
-      const reference = fs.readFileSync(`${out}/prepared/${p.picture}-dithered.${format}`);
+      const reference = fs.readFileSync(`${out}/prepared/${p.name}.${format}`);
       const diff = format === 'png' ? differing(pixelsOf(file.bytes), pixelsOf(reference)) : null;
       const same = format === 'png' ? diff === 0 : file.bytes.equals(reference);
       const how = format === 'png'
-        ? (diff === 0 ? "the CLI's pixels on the picture prepared in Node" : `${diff} pixels differ from the CLI's on the picture prepared in Node`)
+        ? (diff === 0 ? "the CLI's pixels" : `${diff} pixels differ from the CLI's`)
         : (same ? "the CLI's file, byte for byte" : `not the CLI's file (${file.bytes.length} bytes, the CLI's ${reference.length})`);
       report(file.name === expected && same, `${engine}: ${p.what}: ${file.name}${file.name === expected ? '' : ` (not ${expected})`}, ${how}`);
+      // The line has --fit for a fitted picture, and --background only where
+      // the background shows and isn't white: a line with --background
+      // ffffff, or with a background that doesn't show, gives the same file.
+      await page.locator('.cli-button').click();
+      const line = (await page.locator('.command-box code').textContent()).replace(/\s+/g, ' ').trim();
+      await page.keyboard.press('Escape');
+      const options = words(line).filter((w, i, all) => w === '--fit' || all[i - 1] === '--background' || w === '--background').join(' ');
+      const wanted = [p.fit ? '--fit' : null, p.background ? `--background ${p.background}` : null].filter((o) => o !== null).join(' ');
+      const commandFault = await commandGives(p.picture, file);
+      report(commandFault === null && options === wanted,
+        `${engine}: ${p.what}: the command line's line, with ${options === '' ? 'neither --fit nor --background' : options}${options === wanted ? '' : ` (NOT ${wanted || 'neither'})`}, gives ${file.name}${commandFault ? `: ${commandFault}` : ''}`);
     }
   }
 
   // A picture with transparency is read exactly, through an <img> and
   // WebGL (see Puregrain.Web.Picture): the original the page shows, put onto
-  // white with off and with srgb, is the file's own values put onto white in
-  // Node. Without WebGL, the page reads the canvas's rounded values, by
+  // white with off and with srgb, is the file's own values put onto white by
+  // the CLI. Without WebGL, the page reads the canvas's rounded values, by
   // design not exact: then the line says so instead of failing.
   {
     // The original as drawn, read in the page: whether it's drawn (opaque),
@@ -1086,7 +1086,7 @@ const checksIn = async (engine, page) => {
     }
     const exact = results.every((r) => r.endsWith('exact'));
     if (webgl || exact) {
-      report(exact, `${engine}: every value at every alpha, put onto white: the shown original is the file's values put onto white in Node (${results.join(', ')})`);
+      report(exact, `${engine}: every value at every alpha, put onto white: the shown original is the file's values put onto white by the CLI (${results.join(', ')})`);
     } else {
       console.log(`NOTE  ${engine}: no WebGL here, so a picture with transparency is read from the canvas, rounded by design (${results.join(', ')})`);
     }

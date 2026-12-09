@@ -8,10 +8,13 @@
 -- | folder it writes the very file; and every setting written out, the
 -- | CLI's defaults included (`--kernel none`, `--gamma off`,
 -- | `--machine-palette full`, `--machine-background black` for a screen
--- | with a background, `--format png`), except the three that are
--- | switches or optional with no value for "off": `--serpentine`, `--gray`
--- | and `--bayer N`, absent when off. The settings' ids are the CLI's names
--- | (`Puregrain.Web.Settings`), so the line can't drift from the options.
+-- | with a background, `--format png`), except the switches and the options
+-- | with no value for "off": `--fit` (only when the picture was fitted),
+-- | `--serpentine`, `--gray` and `--bayer N`, absent when off; and
+-- | `--background RRGGBB`, written only when the background shows in the
+-- | result and isn't white, as the download's name has it (step 4's Q6). The
+-- | settings' ids are the CLI's names (`Puregrain.Web.Settings`), so the line
+-- | can't drift from the options.
 -- |
 -- | A ZX Spectrum tape is the exception to "the download's name": the CLI
 -- | names the tape inside after its output file, the page after the
@@ -41,15 +44,10 @@ import Puregrain.Web.Save (stem)
 import Puregrain.Web.Settings (Colors(..), Settings, Target(..), gammaId, kernelId, machineId, machinePaletteId, paletteId, screenBackgroundId, screenBackgroundsOf)
 
 -- | The line, as its words (shown with a space between them, so that the
--- | line breaks only there), or why there's none: a picture fitted to a
--- | machine's screen or one with transparent parts, which the CLI can't
--- | prepare yet (TODO.md, `--fit` and `--background`); a file name no
--- | quoting carries alike through bash, PowerShell and cmd; or nothing
--- | to dither.
+-- | line breaks only there), or why there's none: a file name no quoting
+-- | carries alike through bash, PowerShell and cmd; or nothing to dither.
 data Command
   = Line (Array String)
-  | NotFitted
-  | NotTransparent
   | NameNotQuotable
   | NothingDithered
 
@@ -65,13 +63,11 @@ commandFor
      , settings :: Settings
      , format :: Format
      , fitted :: Boolean
-     , transparent :: Boolean
+     , background :: Maybe String
      }
   -> Command
-commandFor r
-  | r.fitted = NotFitted
-  | r.transparent = NotTransparent
-  | otherwise = case colorOptions r.settings, argumentOf r.picture, argumentOf (outputOf r) of
+commandFor r =
+  case colorOptions r.settings, argumentOf r.picture, argumentOf (outputOf r) of
       Nothing, _, _ -> NothingDithered
       _, Nothing, _ -> NameNotQuotable
       _, _, Nothing -> NameNotQuotable
@@ -79,6 +75,11 @@ commandFor r
         Line $
           [ "npx", if r.version == "" then "puregrain" else "puregrain@" <> r.version, picture, output ]
             <> colors
+            <> (if r.fitted then [ "--fit" ] else [])
+            <> (case r.background of
+                  Just hex -> [ "--background", hex ]
+                  Nothing -> []
+               )
             <> [ "--kernel", kernelId r.settings.kernel ]
             <> (if r.settings.serpentine then [ "--serpentine" ] else [])
             <> (case r.settings.bayer of

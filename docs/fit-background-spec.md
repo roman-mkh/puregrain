@@ -74,6 +74,24 @@ by the CLI's specs, `Main`'s and the reader's by checks 23 and 24), one
 only after a case was added, "cropped" for a picture overflowing in
 height alone.
 
+**Phase 4:** `Command.commandFor` takes `fitted` and `background` (a hex
+or `Nothing`) and writes `--fit` and `--background RRGGBB` after the
+colors; `State.shownBackground` (the background when it shows and isn't
+white, Q6) feeds the line and the download's name alike. The reasons for
+no line (`NotFitted`, `NotTransparent`) and their texts are gone. Lab
+v2.14. check:web: the references are the CLI's runs with `--fit` and
+`--background` on the original pictures, the shown original of every
+alpha the CLI's `--levels 256 --kernel none`; four cases (the 512²
+composite fitted to the ZX Spectrum, the alpha ramps on white and on
+2a5ac8 through the color input, a 160 × 120 picture fitted to the MSX1 on
+2a5ac8), each download's line checked for `--fit` and `--background`
+exactly where expected, and run: 267 checks in three engines.
+Mutation-checked: the line never with `--fit`, never with `--background`,
+or with `#` (each caught by `CommandSpec`); in the built page, the line
+never with `--fit` (12 checks failed, the two fitted cases in each engine),
+or always with `--background` (9: `ffffff` where it shouldn't be named),
+each failing only the lines' checks.
+
 ## What the lab does today
 
 `Puregrain.Web.Prepare` (rules in PureScript) and `Prepare.js` (the loops

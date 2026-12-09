@@ -196,9 +196,10 @@ fills the page, and the settings open over it (see below).
    picture's name (`photo.tap`), so the name on the tape is the page's.
    The copy button (or Ctrl+C while the box is open) puts the command on
    the clipboard; where the browser refuses, the command is selected,
-   for Ctrl+C by hand. For a fitted picture or one with transparent
-   parts there's no command yet: the command-line tool can't prepare
-   them. Not on phones.
+   for Ctrl+C by hand. A fitted picture's command has `--fit`, and
+   one whose background shows (around a fitted picture, or under
+   transparent parts) `--background RRGGBB` unless it's white, the
+   command-line tool's default. Not on phones.
 
 **On a phone,** the settings open from the sliders button in the
 header, once a picture is loaded, over the whole screen. After the first
@@ -266,6 +267,8 @@ hand:
 | Serpentine: every other row right to left | `--serpentine` |
 | Ordered dithering (Bayer map) | `--bayer N` |
 | Turn the picture gray first | `--gray` |
+| Fit the picture to the screen | `--fit` |
+| Background, under transparent parts and around a fitted picture | `--background RRGGBB` (`ffffff`, white, the default) |
 | Gamma | `--gamma NAME` (`off`, `1.2`, `1.5`, `1.8`, `srgb`) |
 
 A downloaded file's name spells these options:
@@ -282,13 +285,10 @@ A PNG's bytes aren't: the browser writes its own PNGs (Firefox: 8-bit
 RGBA), while the command-line tool writes gray results as grayscale PNGs
 and color ones as RGB.
 
-**Not yet for a picture with transparent parts, or a fitted one:** the
-page puts transparent parts onto the background color, while the
-command-line tool ignores transparency and dithers the colors the file
-stores under them; and the command-line tool can't fit a picture yet.
-Both are planned for it, with the page's rules (`--background`,
-`--fit`). Until then, a fitted picture saved as a PNG and given to the
-command-line tool gives the same result.
+A picture with transparent parts, or a fitted one, is prepared by the
+same rules in both (puregrain's `Puregrain.Preprocess`), so their
+results are the same too: `--background` and `--fit` need puregrain
+0.7.0 or later on the command line.
 
 ## Privacy
 
@@ -523,7 +523,9 @@ ideally in each of the browsers above:
    fit stays on for the next picture, and unticking it brings the poster
    back. A picture with transparency (a PNG icon) shows the background's
    color picker, and a new color changes what's under the transparent
-   parts.
+   parts. The `>_` button's command has `--fit` for a fitted picture,
+   and `--background` with the color where the background shows and
+   isn't white; run, it writes the very file.
 11. A run of more than 10 seconds (a picture of 10 megapixels or more)
    shows the time left after a few seconds, counting down in steps, and
    keeps it to the end; a short run shows none.

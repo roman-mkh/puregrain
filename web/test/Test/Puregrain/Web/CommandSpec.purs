@@ -18,7 +18,7 @@ lineOf = case _ of
 spec :: Spec Unit
 spec = describe "Puregrain.Web.Command" do
   let
-    base = { version: "0.4.0", picture: "photo.png", output: "photo-levels4-atkinson.png", settings: initial, format: Png, fitted: false, transparent: false }
+    base = { version: "0.4.0", picture: "photo.png", output: "photo-levels4-atkinson.png", settings: initial, format: Png, fitted: false, background: Nothing }
 
   it "writes every setting out, the CLI's defaults included, pinned to the library's version" do
     lineOf (commandFor base { settings = initial { colors = Levels 4, kernel = Atkinson } })
@@ -61,9 +61,19 @@ spec = describe "Puregrain.Web.Command" do
     lineOf (commandFor base { picture = "my picture.jpeg", output = "x.tap", format = Tap, settings = initial { target = Machine ZxSpectrumScreen, colors = MachineColors NormalPalette } })
       `shouldEqual` "npx puregrain@0.4.0 \"my picture.jpeg\" \"my picture.tap\" --machine zx-spectrum --machine-palette normal --kernel none --gamma off --format tap"
 
-  it "gives no line for what the CLI can't prepare yet, or nothing dithered" do
-    commandFor base { fitted = true, settings = initial { colors = Levels 4 } } `shouldEqual` NotFitted
-    commandFor base { transparent = true, settings = initial { colors = Levels 4 } } `shouldEqual` NotTransparent
+  -- --fit when the picture was fitted, --background when the background
+  -- shows and isn't white (the state decides both, as for the download's
+  -- name), after the colors.
+  it "adds --fit for a fitted picture and --background for a background that shows and isn't white" do
+    let zx = initial { target = Machine ZxSpectrumScreen, colors = MachineColors FullPalette, bayer = Just 4 }
+    lineOf (commandFor base { output = "o.scr", format = Scr, fitted = true, settings = zx })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.scr --machine zx-spectrum --machine-palette full --fit --kernel none --bayer 4 --gamma off --format scr"
+    lineOf (commandFor base { output = "o.png", fitted = true, background = Just "2a5ac8", settings = zx { gamma = GammaSrgb } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.png --machine zx-spectrum --machine-palette full --fit --background 2a5ac8 --kernel none --bayer 4 --gamma srgb --format png"
+    lineOf (commandFor base { output = "o.png", background = Just "000000", settings = initial { colors = Levels 4, kernel = Atkinson } })
+      `shouldEqual` "npx puregrain@0.4.0 photo.png o.png --levels 4 --background 000000 --kernel atkinson --gamma off --format png"
+
+  it "gives no line with nothing dithered" do
     commandFor base `shouldEqual` NothingDithered
 
   it "leaves the version out when the page doesn't know it" do

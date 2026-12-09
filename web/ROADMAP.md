@@ -280,6 +280,19 @@ users is a separate task, see TODO.md.)
   line always, `--machine-background black` included. As with the MSX1,
   the command line runs only once a release with the multicolor screen
   is on npm, so the branch goes into `master` with that release.
+- **v2.14, command lines for fitted and transparent pictures**
+  (2026-12-09, on the branch `fit-background`, with the library's
+  `Puregrain.Preprocess` and the CLI's `--fit` and `--background`;
+  step 4 of the road to 1.0, `docs/fit-background-spec.md` until its
+  deletion): the page fits and flattens by the library's rules (its loops
+  pinned to them by `PrepareSpec`), and the command line, which gave only
+  a reason for such pictures (decision 40), now writes `--fit` and, where
+  the background shows and isn't white, `--background RRGGBB`.
+  `check:web` compares these results with the CLI's own runs with the two
+  options (before, with the CLI's runs on pictures prepared in Node by the
+  page's code), and runs their lines. As with v2.12, the lines run only
+  once a release with the two options is on npm, so the branch goes into
+  `master` with that release.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -1049,8 +1062,11 @@ these decisions are phase 6's reference (the user).
       and refused when no quoting carries through bash, PowerShell and cmd
       alike (`" $ ` \ ! %`); a name starting with `-` gets `./`. The
       line breaks only between whole options (an option with its value).
-      No line, but the reason, for a fitted picture or one with
-      transparent parts (the CLI has no `--fit` or `--background` yet).
+      Until v2.14 no line, but the reason, for a fitted picture or one with
+      transparent parts (the CLI had no `--fit` or `--background`); since
+      v2.14 the line has `--fit` for a fitted picture, and `--background
+      RRGGBB` only where the background shows and isn't white (the CLI's
+      default), as the download's name has `bg-`.
     - **The format:** the line follows the download button's format, named
       in the box's heading as a word of the sentence, "The same PNG▾ on
       the command line:" (the user's design, after segments looked
