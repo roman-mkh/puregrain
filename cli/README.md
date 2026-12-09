@@ -63,7 +63,7 @@ keep them.
 puregrain INPUT.png OUTPUT [-k|--kernel NAME] [--serpentine]
           [--threshold T | --levels N | --palette NAME] [--bayer N]
           [--machine NAME] [--machine-palette NAME] [--machine-background COLOR]
-          [--format NAME] [--gray] [--gamma NAME]
+          [--format NAME] [--gray] [--gamma NAME] [--background RRGGBB] [--fit]
 puregrain --check-engine
 puregrain --version
 ```
@@ -72,7 +72,7 @@ puregrain --version
 
 | Option | Argument | Default | What it does |
 |---|---|---|---|
-| `INPUT.png` | path | required | The image to dither: any PNG pngjs can decode (grayscale, RGB, indexed, with or without alpha). Alpha is ignored. |
+| `INPUT.png` | path | required | The image to dither: any PNG pngjs can decode (grayscale, RGB, indexed, with or without alpha). Transparent parts are put onto `--background`. |
 | `OUTPUT` | path | required | Where to write the result. Its extension picks the format: `.png`, `.scr`, `.tap`, `.prg`, `.art`, `.koa` or `.kla` (both Koala), or `.sc2`, in any case; `--format` overrides it. An existing file is overwritten; the directory must already exist. |
 | `-k`, `--kernel` | `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`, `none` | `floyd-steinberg`; `none` with `--bayer` | The error-diffusion kernel; `none` passes no error on. `zhou-fang` doesn't combine with `--bayer`. See [Kernels](#kernels). |
 | `--serpentine` | | off | Serpentine scanning: every other row runs right to left, starting with the second, with the kernel mirrored on those rows. Needs error diffusion. `ostromoukhov` and `zhou-fang` always scan so. See [Kernels](#kernels). |
@@ -86,6 +86,8 @@ puregrain --version
 | `--format` | `png`, `scr`, `tap`, `prg`, `art`, `koa`, `sc2` | from `OUTPUT`'s extension | The output file's format, for an output name whose extension doesn't say it, or to override it: `--format png` writes a PNG under any name. `scr` is the ZX Spectrum's own screen file, `tap` a tape image that loads and shows it, both for `--machine zx-spectrum` on a 256×192 image; `prg` is a C64 program that shows it, for `--machine c64-hires` or `c64-multicolor` on a 320×200 image, `art` an Art Studio picture, for `c64-hires`, and `koa` a Koala Painter picture, for `c64-multicolor`; `sc2` is the MSX's screen file, which Disk BASIC's `BLOAD` shows, for `--machine msx1-screen2` on a 256×192 image. See [Machine screens](#machine-screens). |
 | `--gray` | | off | Converts a color input to gray before dithering: by luma with `--gamma off`, else to the gray that gives off as much light as the color. See [How the output is chosen](#how-the-output-is-chosen). |
 | `--gamma` | `off`, `1.2`, `1.5`, `1.8`, `srgb` | `off` | How the screen turns the stored values into light, which the dithering then keeps: the error and the ordered patterns work in that light. `off` (also `1.0` or `1`) keeps the stored values' average, as dithering traditionally does; `srgb` is linear light. It doesn't adjust the picture. See [Gamma](#gamma). |
+| `--background` | `RRGGBB`, six hex digits without `#`, in any case | `ffffff` (white) | The color under a picture's transparent parts, and around a picture `--fit` doesn't stretch to the screen's edges. Mixed in the light of `--gamma`. Accepted where it doesn't show. See [Transparency and fitting](#transparency-and-fitting). |
+| `--fit` | | off | Fits a picture of any size to `--machine`'s screen: scaled down, never up, to cover it, centered, cropped where it overflows. Needs `--machine`. See [Transparency and fitting](#transparency-and-fitting). |
 | `--check-engine` | | | Checks that this JavaScript engine computes the light curves exactly as the reference does, then exits: 0 if it does, 1 if not. Takes no other arguments. |
 | `--version` | | | Prints the version, `puregrain X.Y.Z`, and exits. It's the library's: the CLI isn't released on its own, and a release holds both. |
 | `-h`, `--help` | | | Shows the help and exits. |
@@ -97,8 +99,8 @@ or `--palette`. Without `--kernel`, it passes no error on: pure ordered
 dithering. Every other mode uses Floyd–Steinberg unless `--kernel` says
 otherwise. `--machine` defines all the colors itself, so it combines
 with none of `--threshold`, `--levels` and `--palette`; with `--bayer`,
-it uses ordered dithering inside the cells. `--machine-palette` needs
-`--machine`, and `--machine-background` needs `--machine c64-multicolor`. `--kernel`, `--gray` and `--gamma` work with every mode,
+it uses ordered dithering inside the cells. `--machine-palette` and `--fit`
+need `--machine`, and `--machine-background` needs `--machine c64-multicolor`. `--kernel`, `--gray`, `--gamma` and `--background` work with every mode,
 except `--kernel zhou-fang` with `--bayer`: Zhou–Fang raises the
 threshold by noise, and the Bayer map sets it already.
 `--serpentine` works with every mode that diffuses error; with
@@ -309,11 +311,13 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
   converts the input to gray first.
 - **Size:** a PNG can have any size, a poster in a machine's style, say;
   the CLI then prints a note. A machine's own files need exactly its
-  screen's size, 256×192 (the Spectrum, the MSX) or 320×200 (the C64): for any other size the CLI stops
-  with an error before dithering. To bring a picture to the screen's
-  size, resize it with another tool first, for example ImageMagick (the
-  `!` ignores the aspect ratio): `magick photo.png -resize '256x192!'
-  screen.png`.
+  screen's size, 256×192 (the Spectrum, the MSX) or 320×200 (the C64): for
+  any other size the CLI stops with an error before dithering, unless
+  `--fit` fits the picture to the screen first (see [Transparency and
+  fitting](#transparency-and-fitting)). Resizing with another tool works
+  too, for a fit of your own: ImageMagick's `magick photo.png -resize
+  '256x192!' screen.png` stretches the picture to the screen (the `!`
+  ignores the aspect ratio).
 - **Output:** an RGB PNG, or a machine's own file, by the output's
   extension:
   - `.scr`: the Spectrum's screen memory, 6912 bytes, which emulators
@@ -351,10 +355,45 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
 
 The library side is `Puregrain.Cells` (cells of any size, with any
 candidate colors), `Puregrain.Machine.ZxSpectrum` (the Spectrum's
-screen mode, and `toScr` and `toTap` for its files) and
-`Puregrain.Machine.C64` (the C64's hires screen mode, and `toHiresPrg`
-and `toArtStudio` for its files) and `Puregrain.Machine.Msx` (the
-MSX1's SCREEN 2, and `toSc2` for its file).
+screen mode, and `toScr` and `toTap` for its files),
+`Puregrain.Machine.C64` (the C64's hires and multicolor screen modes, and
+`toHiresPrg`, `toArtStudio`, `toMulticolorPrg` and `toKoala` for their
+files) and `Puregrain.Machine.Msx` (the MSX1's SCREEN 2, and `toSc2` for
+its file).
+
+## Transparency and fitting
+
+Before dithering, the CLI prepares the picture as
+[puregrain lab](../web/README.md) does, by the same rules, so the two give
+the same pixels:
+
+- **Transparent parts** are put onto `--background`, white unless you
+  give another color, `--background 2a5ac8` say (six hex digits, without
+  the `#` of CSS, which a shell would need quoted). Each channel is mixed
+  as color × alpha + background × (1 − alpha), rounded; under a `--gamma`
+  other than `off`, in that curve's light. An opaque picture is left as it
+  is, whatever the background.
+- **`--fit`**, with `--machine`, fits a picture of any size to the
+  machine's screen: scaled down, never up, until it covers the screen,
+  centered, and cropped where it overflows; a picture smaller than the
+  screen stays as it is, centered on `--background`. Scaling averages
+  the pixels each screen pixel covers, by their share of it (in the
+  curve's light under a `--gamma`), the same on every computer. Then a
+  machine's own files work for any picture. A picture of the screen's
+  size is left as it is.
+
+The report says what was done, after the `Read` line:
+
+```
+Read photo.png: 512x512, color
+Fitted to a ZX Spectrum screen, 256x192: scaled down from 512x512 to 256x256, cropped to the screen
+```
+
+or `Transparent parts put onto the background, ffffff`, and for a small
+picture `Fitted to …: not scaled, the background, 2a5ac8, around it`.
+
+The library side is `Puregrain.Preprocess` (`flatten`, `placement`,
+`fit`).
 
 ## Examples
 
@@ -458,6 +497,10 @@ npm run dither-cli -- samples/color-320x200.png samples/c64-atk.png --machine c6
 npm run dither-cli -- samples/color-320x200.png samples/c64-bayer2.prg --machine c64-hires --bayer 2
 npm run dither-cli -- samples/color-320x200.png samples/c64-bayer2.art --machine c64-hires --bayer 2
 
+# any picture fitted to the Spectrum's screen, as a tape; a smaller one centered on the C64's, on blue
+npm run dither-cli -- samples/color-512.png samples/zx-fit.tap --machine zx-spectrum --fit --bayer 2
+npm run dither-cli -- samples/color-256x192.png samples/c64-fit.png --machine c64-hires --fit --background 2a5ac8 --bayer 2
+
 # the C64's multicolor screen on a blue background, as a PNG and a Koala picture
 npm run dither-cli -- samples/color-320x200.png samples/c64mc-bayer2.png --machine c64-multicolor --machine-background blue --bayer 2
 npm run dither-cli -- samples/color-320x200.png samples/c64mc-bayer2.koa --machine c64-multicolor --machine-background blue --bayer 2
@@ -505,12 +548,12 @@ error.
 | Code | When |
 |---|---|
 | `0` | Success, `--help`, `--version`, or `--check-engine` passing. |
-| `1` | Anything else: `--check-engine` failing, invalid options, an input that can't be read or decoded, an image that isn't 256×192 for a `.scr`, `.tap` or `.sc2` output or 320×200 for a `.prg`, `.art` or `.koa`, an output that can't be written, or the CLI not built yet. |
+| `1` | Anything else: `--check-engine` failing, invalid options, an input that can't be read or decoded, an image that isn't 256×192 for a `.scr`, `.tap` or `.sc2` output or 320×200 for a `.prg`, `.art` or `.koa` (without `--fit`), an output that can't be written, or the CLI not built yet. |
 
 ## Limitations
 
 - PNG only, apart from the ZX Spectrum's screen file and tape as output.
-- Alpha is ignored on input and never written.
+- Transparency is put onto a background on input, never written.
 - Every input counts as sRGB: color profiles aren't read, so a picture in
   Adobe RGB, say, comes out a little off under `--gamma` (see [Gamma](#gamma)).
 - Palette matching uses plain RGB distance, which isn't perceptual (see

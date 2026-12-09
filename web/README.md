@@ -5,8 +5,7 @@ repository (its package here is `puregrain-web`): choose a picture, choose how t
 for a ZX Spectrum's, a Commodore 64's or an MSX1's, and compare the result with the
 original, pixel for pixel, before saving it as a PNG or as the machine's
 own files. The same settings give the same pixels and files as the
-[command-line tool](../cli/README.md), for pictures without transparency
-(see below).
+[command-line tool](../cli/README.md) (see below).
 
 > **Status: version 2.3,** on GitHub Pages: designed, checked for
 > accessibility, and checked in three browser engines. Version 3 is

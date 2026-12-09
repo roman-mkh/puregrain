@@ -114,15 +114,41 @@ from the code alone.
   the lab shows too) sets the multicolor screen's background, black by default;
   `resolve` rejects it for a machine without one, and the report line
   names it when it isn't black (`c64-multicolor on blue`). Not
-  `--background`, kept for the color under transparent parts (TODO.md).
+  `--background`, which is the color under transparent parts.
   `ditherScreen` calls `C64.multicolorScreenOn`, never
   `multicolorScreen`, so the 576 candidates are built only when asked
   for (a top-level value costs the module's load about 10 ms on every
-  run). `screenSizeCheck`
-  runs before dithering: for an image other than the machine's screen
-  (256×192, or 320×200 for the C64's), a note with a
+  run). `--background RRGGBB` and `--fit` (2026-12-08/09, step 4 of the
+  road to 1.0, branch `fit-background`; the spec, with every phase:
+  `git show d74cd8f:docs/fit-background-spec.md`): the PNG reader keeps the
+  alpha (`Png.readRgbaRows`), and `Pipeline.prepare` (pure) puts a
+  picture with any alpha below 255 onto the background, then fits it when
+  `--fit` is given and its size isn't the screen's, both by the library's
+  `Puregrain.Preprocess` under the run's gamma, before `--gray` and the
+  dithering; `Main` prints its notes after "Read …" ("Transparent parts
+  put onto the background, 2a5ac8"; "Fitted to a ZX Spectrum screen,
+  256x192: scaled down from 512x512 to 256x256, cropped to the screen", or
+  "not scaled, the background, 2a5ac8, around it"). The screens' sizes and
+  names in one place, `screenOf`. Decided with the user (2026-12-08):
+  `--background` takes `RRGGBB` only, any case, white by default; a
+  value with `#` (quoted in a shell) is rejected with "write the
+  background without its #: --background 2a5ac8"; accepted silently where
+  it doesn't show (the CLI knows only after reading the picture); `--fit`
+  is a switch that needs `--machine` (`resolve`). An output change: a
+  picture with transparency no longer gives the colors stored under its
+  transparent parts (hence 0.7.0). `check:cli`'s check 23 (every value at
+  every alpha onto white and 2a5ac8: under off against the mix in whole
+  numbers, under srgb against the compiled `flatten`; an opaque picture
+  unchanged by any background) and check 24 (`--fit` against the run
+  without it on a picture fitted in Node by the library's `fit`, every
+  machine's every file, smaller and wider pictures too) add about 35 s;
+  both read the picture back through `--levels 256 --kernel none`, which
+  writes a picture of bytes as it is under every gamma. `check:npm` has
+  two more configurations. `screenSizeCheck`
+  runs before dithering, on the prepared size: for an image other than the
+  machine's screen (256×192, or 320×200 for the C64's), a note with a
   PNG (any size works, e.g. a poster), an error with any machine's file (exit
-  1, no file). `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
+  1, no file), each naming `--fit`. `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
   `tapeFile` to its tape writer (`Zx.toTap`, 2026-10-16, `--format tap`),
   with the name from `tapeName`: the output file's name without directory
   and extension, printable ASCII only, cut to 10. For a C64 screen both
@@ -508,7 +534,8 @@ from the code alone.
     `ditherImage`, `ditherRows`, `initDithering`, which take a kernel
     alone; their `…With` twins, which took a gamma too, were removed
     before 1.0, 2026-12-04), `.Kernel`, `.Pixel`, `.Quantize`,
-    `.Palette`, `.Palette.Presets`, `.Ordered`, `.Gamma`, `.SelfCheck`.
+    `.Palette`, `.Palette.Presets`, `.Ordered`, `.Gamma`, `.SelfCheck`,
+    `.Preprocess` (not in the facade, like `.Cells`).
   - `Puregrain` — a facade, re-exports only: what a typical application
     needs plus the types for signatures; building blocks for
     customization (`compilePalette`, `distance2`, `nearestColorFast`,
@@ -1004,6 +1031,36 @@ from the code alone.
     streaks. So the same recommendation, `--bayer 2` costing nothing,
     and Floyd–Steinberg to avoid. User docs: `docs/machine-screens/msx.md`.
 
+- `Puregrain.Preprocess` (2026-12-08, step 4 of the road to 1.0; the
+  spec: `git show d74cd8f:docs/fit-background-spec.md`) — preparing a
+  picture, the lab's rules (decisions 22 and 27 in `web/ROADMAP.md`) moved
+  into the library so the CLI and the lab give the same pixels. Decided
+  with the user (2026-12-08): the name (over `Puregrain.Prepare`, the
+  lab's word); not in the facade (start closed); `flatten :: Gamma -> RGB
+  -> RGBA -> RGB` per pixel, its tables built once per `flatten g bg`,
+  so it streams; `placement` (scaled down, never up, to cover the
+  screen, one side exact, the other rounded halves up, centered, `left`
+  and `top` rounded down, negative where cropped); `fit :: Gamma ->
+  { width, height } -> RGB -> Array (Array RGB) -> Array (Array RGB)` on
+  the whole picture (the averaging reads several rows per screen row; a
+  streaming one can come later); channels that aren't bytes rounded and
+  clamped first. The arithmetic is the lab's, in its order: area
+  averaging with whole-number overlap weights (units of 1/m pixel), exact
+  with `gammaOff` (sums below 2^53, the mean rounded halves up); under a
+  curve the light's sums row by row, each row's columns in order, back to
+  a byte by the half-steps' cuts (linear light's decision 6). The lab
+  keeps its JavaScript loops (`Prepare.js`) for speed and memory,
+  pinned to the library byte for byte by `PrepareSpec` on random
+  pictures, sizes, backgrounds and every gamma; summing a column's light
+  in reverse changed the last bits of 17% of the means but no byte (no
+  mean lies within 2e-6 of a cut), so the loops keep the order by
+  reading, not by a test. `PreprocessSpec` checks `fit` against an
+  independent reference (each overlap a plain fraction), `flatten`
+  against the mix in whole numbers and by the curves, `placement` by
+  properties. Mutation-checked in every phase (library 15, lab 14, CLI
+  15, the lab's command line 5); two survivors, the lab's column order
+  (above) and the library's cut compared with `<` for `<=`, which only a
+  mix exactly at a half-step's light could show.
 - `Puregrain.Gamma` (2026-11-14) — `Gamma` (opaque; defined in
   `Puregrain.Internal.Gamma`, with `Conversion`, `conversionFor`,
   `noConversion` and each curve's lazy table), the presets `gammaOff`,
@@ -1423,7 +1480,8 @@ from the code alone.
     `off`, the integer loops unchanged), back to a byte by the half-steps
     `toLight(b + 0.5)` (the user's choice over `fromLight` and
     rounding): one setting for every step that mixes colors. The CLI's
-    future `--background` and `--fit` follow the same rule.
+    `--background` and `--fit` follow the same rule, through
+    `Puregrain.Preprocess` (2026-12-08).
   - **7, names:** `--gamma` with `off` (`1.0` alone could read as
     "already linear", as in color management); `gamma1p2`… ("p" for the
     point: a name can't hold a dot, no underscores, no Unicode

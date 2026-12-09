@@ -283,8 +283,8 @@ users is a separate task, see TODO.md.)
 - **v2.14, command lines for fitted and transparent pictures**
   (2026-12-09, on the branch `fit-background`, with the library's
   `Puregrain.Preprocess` and the CLI's `--fit` and `--background`;
-  step 4 of the road to 1.0, `docs/fit-background-spec.md` until its
-  deletion): the page fits and flattens by the library's rules (its loops
+  step 4 of the road to 1.0, `git show d74cd8f:docs/fit-background-spec.md`):
+  the page fits and flattens by the library's rules (its loops
   pinned to them by `PrepareSpec`), and the command line, which gave only
   a reason for such pictures (decision 40), now writes `--fit` and, where
   the background shows and isn't white, `--background RRGGBB`.
@@ -590,7 +590,9 @@ Decisions for v2 (2026-10-22, from v2's questions Q1 to Q7):
     6 in the root `CLAUDE.md`), and the page then takes
     the library's helper, as planned for `luma`. Until then the clients
     differ on a picture with transparency: the CLI dithers the colors
-    stored under transparent parts.
+    stored under transparent parts. Done in v2.14 (2026-12-09): the
+    library's `Puregrain.Preprocess`, the CLI's `--background` and
+    `--fit`, the page on the library's rules.
 28. **The logo** (2026-10-25 and 26, phase 4, the user's choices from
     five rounds of candidates): made by puregrain itself, in `logo/` at
     the repository's root, with its own README.

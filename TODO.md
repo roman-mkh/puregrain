@@ -12,16 +12,12 @@ The road:
 2. ~~MSX1, the lighter test of the cells API~~ (0.5.0: it fit unchanged);
 3. ~~C64 multicolor, the cells API made general~~ (0.6.0, 2026-12-07: `CellMode` opaque, `colorSet`,
    `withNoiseWeight`, `withPixelWidth`);
-4. `--fit` and `--background` in the CLI;
+4. ~~`--fit` and `--background` in the CLI~~ (for 0.7.0, 2026-12-09: `Puregrain.Preprocess`, the lab on its rules);
 5. the API review, the version rules, the status note.
 
 - **What 1.0 promises:** the library's public modules (the facade, `Dither`, `Kernel`, `Pixel`, `Quantize`,
-  `Palette`, `Palette.Presets`, `Ordered`, `Gamma`, `SelfCheck`, `Cells`, `Machine.*`) and the CLI's options, exit
+  `Palette`, `Palette.Presets`, `Ordered`, `Gamma`, `SelfCheck`, `Cells`, `Machine.*`, `Preprocess`) and the CLI's options, exit
   codes and file formats. Not `Puregrain.Internal.*`, not the lab (its own versions), not a future JS API.
-- [ ] **`--fit` and `--background` in the CLI** (the user, 2026-12-05): semver doesn't need them, but "the lab and
-      the CLI give the same pixels" does: today a fitted picture or one with transparency has no CLI command. The
-      fit's and the flattening's rules move from the lab into the library, a public API designed before the freeze.
-      Both items under "Command-line tool".
 - [ ] **A final API review:** names, the facade's contents, every public doc comment complete for Pursuit.
 - [ ] **Version rules after 1.0 in CONTRIBUTING.md:** major only when the API breaks; an output change (a corrected
       palette, fixed arithmetic, a better rule, a changed default, a bug fix) is a minor version, named clearly in
@@ -33,23 +29,10 @@ picture, the ST-based core, the lab's v3 and its work on phones.
 
 ## Command-line tool
 
-- [ ] **`--background RRGGBB`** (decision 27 in `web/ROADMAP.md`): the color under transparent parts, white by
-      default, as in the lab; today the CLI ignores alpha and dithers the colors stored under transparent pixels.
-      Flattening per channel: color × alpha + background × (1 − alpha), rounded; under a gamma in the curve's
-      light, back to a byte by the half-steps, as the lab does (linear light's decision 6).
-- [ ] **`--fit`** (decision 22 in `web/ROADMAP.md`; needs `--machine`): scaled down, never up, to cover the screen,
-      centered, cropped where it overflows, `--background` where it doesn't reach; area averaging with
-      whole-number weights, in the curve's light under a gamma. Until then: the lab, or another tool first
-      (cli/README.md, "Machine screens"). A branch of its own, with `--background`.
-
-      Sharing (the user, 2026-11-21): the lab's rules (`Puregrain.Web.Prepare`: target size, placement, weights,
-      light tables) move into the library; the library gets PureScript loops for the CLI; the lab keeps its
-      JavaScript loops (`Prepare.js`, 73 ms for 12.6 MP, no large picture as PureScript values), pinned to the
-      library's byte for byte by a spec, as `PrepareSpec` pins them today; `check:web` compares the lab's fitted
-      and flattened results with the CLI's directly. The same weights and order of adding give the same bytes.
 - [ ] **Streaming rows, with progress:** `ditherRowsBy`/the stepper instead of `ditherImageBy` (`Main` holds the
       whole image twice as JS arrays), progress every few percent on stderr (the benchmark reads only "Dithered
-      in … ms"). Whether it fixes the large-image slowdown: see "Large images".
+      in … ms"). Whether it fixes the large-image slowdown: see "Large images". `--fit` reads the whole picture
+      (`Preprocess.fit`; a streaming fit would read only the rows each screen row covers).
 - [ ] **Compact PNG output:** 1-bit for black and white, indexed (color type 3, 1–8 bits) for palettes; today 8 bits
       per channel. 1-bit halves the size (2.66 → 1.33 MB for a 6000 × 5807 photo, 2026-10-09). pngjs can't write
       either: a small writer on Node's `zlib` (~40 lines for 1-bit, tried in a scratch script).
