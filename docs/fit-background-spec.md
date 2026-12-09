@@ -11,8 +11,8 @@ This file holds the findings and decisions while the work is on the branch;
 at the end they move into the user docs, CLAUDE.md and the CHANGELOG, and
 this file is deleted, kept in git history like the earlier specs.
 
-Status: **phases 1 and 2 done** (2026-12-08): `Puregrain.Preprocess` and
-its spec; the lab on its rules. **Decided** (the user, 2026-12-08): Q1 `Puregrain.Preprocess`, not
+Status: **phases 1 to 3 done** (2026-12-08/09): `Puregrain.Preprocess` and
+its spec; the lab on its rules; the CLI's `--background` and `--fit`. **Decided** (the user, 2026-12-08): Q1 `Puregrain.Preprocess`, not
 in the facade; Q2 as proposed; Q3 rounded and clamped; Q4 hex as `RRGGBB`
 only, without `#`.
 
@@ -43,6 +43,36 @@ tables, each caught but one: the columns' light summed right to left. Of
 bits, but none came within 2·10⁻⁶ of a half-step, so no byte changes: the
 order matters to the bits, not in practice to the bytes, and no test on
 bytes can see it; the loops keep the library's order by reading.
+
+**Phase 3:** the PNG reader keeps the alpha (`readRgbaRows`); `Options`
+has `background` (white by default; `#` rejected with "write the
+background without its #: --background 2a5ac8"; anything but six hex
+digits rejected) and `fit` (rejected without `--machine`); `Pipeline.prepare`
+(pure, tested) flattens a picture with transparency, then fits it when
+`--fit` is given and the size isn't the screen's, in the gamma's light, and
+gives the report's lines in the lab's words: "Transparent parts put onto
+the background, 2a5ac8", "Fitted to a ZX Spectrum screen, 256x192: scaled
+down from 512x384 to 256x192" (or "not scaled", "cropped to the screen",
+"the background, 2a5ac8, around it"). `Main` reads, prepares, prints the
+lines after "Read …", then dithers as before; `screenSizeCheck` sees the
+prepared size, and its note and error now mention `--fit`. The screens'
+sizes in one place, `screenOf`. Q5 as proposed: `--background` silent
+where it doesn't show, and an opaque picture gives the old bytes.
+`check:cli` check 23: every value at every alpha (`--levels 256 --kernel
+none` writes a picture of bytes back as it is, checked under off and srgb)
+onto white and 2a5ac8, under off against the mix in whole numbers written
+out in the check, under srgb against the library's compiled `flatten`; an
+opaque picture the same with any background; `#` rejected. Check 24:
+every machine's every file for the 512² composite, and a PNG for 160 × 120
+and 600 × 150, under off and srgb, the same bytes as the run without
+`--fit` on the picture fitted in Node by the library's `fit`; `--fit`
+without `--machine` rejected. They add about 35 s. `check:npm`: two more
+configurations, a picture with transparency onto 2a5ac8 under srgb, and an
+`.sc2` with `--fit`.
+Mutation-checked: 15 mutations, each caught (the options' and `prepare`'s
+by the CLI's specs, `Main`'s and the reader's by checks 23 and 24), one
+only after a case was added, "cropped" for a picture overflowing in
+height alone.
 
 ## What the lab does today
 

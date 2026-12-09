@@ -4,7 +4,8 @@
 -- | represents a newtype at runtime. Callers convert with `coerce`.
 module Puregrain.Cli.Png
   ( Rgb
-  , readRgbRows
+  , Rgba
+  , readRgbaRows
   , writeGrayRows
   , writeRgbRows
   ) where
@@ -16,9 +17,13 @@ import Effect (Effect)
 -- | A pixel as the JS side sees it: 0–255 per channel.
 type Rgb = { r :: Number, g :: Number, b :: Number }
 
--- | Reads any PNG pngjs can decode as rows of RGB, ignoring alpha. Throws
--- | an Error with a readable message if the file can't be read or decoded.
-foreign import readRgbRows :: String -> Effect (Array (Array Rgb))
+-- | A pixel as read, with its alpha: 0–255 per channel, alpha 255 opaque.
+type Rgba = { r :: Number, g :: Number, b :: Number, a :: Number }
+
+-- | Reads any PNG pngjs can decode as rows of RGBA; a file without alpha
+-- | gives 255 everywhere. Throws an Error with a readable message if the
+-- | file can't be read or decoded.
+foreign import readRgbaRows :: String -> Effect (Array (Array Rgba))
 
 -- | Writes an 8-bit grayscale PNG. Values are rounded and clamped to [0,255].
 foreign import writeGrayRows :: String -> Array (Array Number) -> Effect Unit

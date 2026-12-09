@@ -18,6 +18,22 @@ raises the minor version (0.1 → 0.2).
   reach. Both mix in the gamma's light under a curve, and give the same
   bytes on every engine.
 
+### Command-line tool
+
+- **Changed output:** a picture with transparency is put onto a
+  background color, white by default, before it's dithered, as puregrain
+  lab does; until now the colors stored under its transparent parts were
+  dithered. Opaque pictures give the same bytes as before.
+- `--background RRGGBB`: that color, six hex digits without `#`, mixed
+  in the light of `--gamma`; also the color around a picture `--fit`
+  leaves smaller than the screen. A line of the report says when the
+  picture had transparent parts.
+- `--fit`: fits a picture of any size to `--machine`'s screen, as the
+  lab does (scaled down, never up, to cover it, centered, cropped), so
+  the machines' files work for any picture; a line of the report says
+  how. Without `--machine` it's rejected. The note and the error about a
+  picture of another size than the screen's now point to it.
+
 ## 0.6.0 - 2026-12-07
 
 ### Added

@@ -15,6 +15,9 @@ module Puregrain.Cli.Pipeline
   , koalaFile
   , sc2File
   , tapeName
+  , Prepared
+  , prepare
+  , screenOf
   , screenSizeCheck
   , paramsOf
   , diffusionOf
@@ -29,18 +32,21 @@ import Prelude
 
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array as Array
+import Data.Int (toNumber)
 import Data.Char (toCharCode)
 import Data.Either (Either(..))
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Show.Generic (genericShow)
+import Data.String (joinWith)
 import Data.String.CodeUnits as CodeUnits
-import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
+import Puregrain (Diffusion, DitherParams, Gamma, Quantize, RGB(..), RGBA(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, defaults, evenRamp, fan, floydSteinberg, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb, fixedKernel, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, ostromoukhov, perChannel, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, raster, serpentine, threshold, toGray, websafe216, withDiffusion, withGamma, withScan, zhouFang, zxSpectrum)
 import Partial.Unsafe (unsafeCrashWith)
 -- The cells and the machines aren't in the facade (a specialty, "start
 -- closed"), so the CLI imports them directly, as any application would.
 import Puregrain.Cells (CellQuantizer, ditherCellsBy, nearestInCell, orderedInCell)
-import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), formatName, splitFileName)
+import Puregrain.Cli.Options (Background, FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), backgroundHex, formatName, splitFileName)
+import Puregrain.Preprocess (fit, flatten, placement)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -197,6 +203,57 @@ tapeName path = CodeUnits.take 10 (CodeUnits.fromCharArray (Array.filter printab
   where
   printable c = toCharCode c >= 32 && toCharCode c <= 126
 
+-- | The picture as it's dithered, and what was done to it, for the report.
+type Prepared = { image :: Array (Array RGB), notes :: Array String }
+
+-- | Prepares a picture as read for dithering, as puregrain lab does
+-- | (decisions 22 and 27 in web/ROADMAP.md), by the library's
+-- | `Puregrain.Preprocess`, in the gamma's light: its transparent parts put
+-- | onto the background, if it has any, then, with `--fit` and a picture
+-- | of another size than the machine's screen, fitted to the screen. A
+-- | note for each, in the lab's words; none for an opaque picture, not
+-- | fitted, which is returned as it is (`--background` doesn't show then).
+-- | `--fit` without `--machine` doesn't get here (the options reject it).
+prepare :: forall r. { gamma :: GammaName, background :: Background, fit :: Boolean, quantizer :: QuantizerChoice | r } -> Array (Array RGBA) -> Prepared
+prepare opts rows = case screenToFit of
+  Just screen ->
+    let
+      p = placement { width: screen.width, height: screen.height } size
+      done =
+        (if p.width < size.width then [ "scaled down from " <> sizeText size <> " to " <> sizeText p ] else [ "not scaled" ])
+          <> (if p.width > screen.width || p.height > screen.height then [ "cropped to the screen" ] else [])
+          <> (if p.width < screen.width || p.height < screen.height then [ "the background, " <> hex <> ", around it" ] else [])
+    in
+      { image: fit gamma { width: screen.width, height: screen.height } background opaque
+      , notes: flattened <> [ "Fitted to " <> screen.name <> ", " <> sizeText screen <> ": " <> joinWith ", " done ]
+      }
+  Nothing -> { image: opaque, notes: flattened }
+  where
+  gamma = gammaOf opts.gamma
+  background = RGB { r: toNumber opts.background.r, g: toNumber opts.background.g, b: toNumber opts.background.b }
+  hex = backgroundHex opts.background
+  transparent = Array.any (Array.any (\(RGBA p) -> p.a /= 255.0)) rows
+  opaque =
+    if transparent then map (map (flatten gamma background)) rows
+    else map (map (\(RGBA p) -> RGB { r: p.r, g: p.g, b: p.b })) rows
+  flattened = if transparent then [ "Transparent parts put onto the background, " <> hex ] else []
+  size = { width: maybe 0 Array.length (Array.head rows), height: Array.length rows }
+  screenToFit = case opts.quantizer of
+    Machine { name } | opts.fit -> let screen = screenOf name in if screen.width /= size.width || screen.height /= size.height then Just screen else Nothing
+    _ -> Nothing
+
+-- | A size as the CLI writes it: 256x192.
+sizeText :: forall r. { width :: Int, height :: Int | r } -> String
+sizeText r = show r.width <> "x" <> show r.height
+
+-- | A machine's screen: its size, and what to call it.
+screenOf :: MachineName -> { width :: Int, height :: Int, name :: String }
+screenOf = case _ of
+  ZxSpectrumScreen -> { width: 256, height: 192, name: "a ZX Spectrum screen" }
+  C64HiresScreen -> { width: 320, height: 200, name: "a C64 hires screen" }
+  C64MulticolorScreen -> { width: 320, height: 200, name: "a C64 multicolor screen" }
+  Msx1Screen2 -> { width: 256, height: 192, name: "an MSX1 SCREEN 2" }
+
 -- | What to say about an image that isn't the size of the machine's
 -- | screen, before dithering it. A PNG can have any size (a poster in the
 -- | machine's style, say), so for one it's only a note: `Right (Just
@@ -207,7 +264,7 @@ screenSizeCheck :: FormatName -> MachineName -> Int -> Int -> Either String (May
 screenSizeCheck format machine width height =
   if width == screen.width && height == screen.height then Right Nothing
   else case format of
-    Png -> Right (Just ("Note: " <> screen.name <> " is " <> screenSize <> ", this image is " <> size <> " (any size works for a PNG)"))
+    Png -> Right (Just ("Note: " <> screen.name <> " is " <> screenSize <> ", this image is " <> size <> " (any size works for a PNG; --fit fits it to the screen)"))
     Scr -> Left (machineFileOnly Scr)
     Tap -> Left (machineFileOnly Tap)
     Prg -> Left (machineFileOnly Prg)
@@ -215,16 +272,12 @@ screenSizeCheck format machine width height =
     Koa -> Left (machineFileOnly Koa)
     Sc2 -> Left (machineFileOnly Sc2)
   where
-  screen = case machine of
-    ZxSpectrumScreen -> { width: 256, height: 192, name: "a ZX Spectrum screen" }
-    C64HiresScreen -> { width: 320, height: 200, name: "a C64 hires screen" }
-    C64MulticolorScreen -> { width: 320, height: 200, name: "a C64 multicolor screen" }
-    Msx1Screen2 -> { width: 256, height: 192, name: "an MSX1 SCREEN 2" }
+  screen = screenOf machine
   screenSize = show screen.width <> "x" <> show screen.height
   size = show width <> "x" <> show height
   machineFileOnly f =
     "--format " <> formatName f <> " needs a " <> screenSize <> " image, " <> screen.name <> "; this one is " <> size
-      <> ". Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+      <> ". Add --fit to fit it to the screen, resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
 
 -- | The `--bayer` option only accepts powers of 2, for which `bayer`
 -- | always has a map.

@@ -14,8 +14,8 @@ import Data.Maybe (Maybe(..), maybe)
 import Data.Number.Format (fixed, toStringWith)
 import Data.String (joinWith)
 import Data.Tuple (Tuple(..))
-import Puregrain (RGB(..), ditherImageBy, toGray)
-import Effect (Effect)
+import Puregrain (RGB(..), RGBA(..), ditherImageBy, toGray)
+import Effect (Effect, foreachE)
 import Effect.Console (error, log)
 import Effect.Exception (catchException, message, throw, try)
 import ExitCodes as ExitCode
@@ -24,8 +24,8 @@ import Node.FS.Sync (writeFile)
 import Node.Process (argv, exit', setExitCode)
 import Options.Applicative (ParserResult(..), handleParseResult, renderFailure)
 import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), Options, describeQuantizer, gammaName, kernelName, parseOptions, programName)
-import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, koalaFile, gammaOf, isNeutral, paramsOf, pipelineFor, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
-import Puregrain.Cli.Png (readRgbRows, writeGrayRows, writeRgbRows)
+import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, koalaFile, gammaOf, isNeutral, paramsOf, pipelineFor, prepare, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Png (readRgbaRows, writeGrayRows, writeRgbRows)
 import Puregrain.Cli.Timing (timed)
 -- A specialty module, outside the facade, imported directly as an
 -- application would.
@@ -76,16 +76,20 @@ checkTheEngine = do
 
 run :: Options -> Effect Unit
 run opts = do
-  rows <- readRgbRows opts.input
+  rows <- readRgbaRows opts.input
   let
     gamma = gammaOf opts.gamma
+    -- Put onto the background and fitted, before the gray conversion, as
+    -- puregrain lab does.
+    prepared = prepare opts (coerce rows)
     image :: Array (Array RGB)
-    image = (if opts.gray then map (map (toNeutral gamma)) else identity) (coerce rows)
+    image = (if opts.gray then map (map (toNeutral gamma)) else identity) prepared.image
     grayImage = Array.all (Array.all isNeutral) image
     params = paramsOf opts
     width = maybe 0 Array.length (Array.head image)
-  log $ "Read " <> opts.input <> ": " <> show width <> "x" <> show (Array.length image)
+  log $ "Read " <> opts.input <> ": " <> show (maybe 0 Array.length (Array.head rows)) <> "x" <> show (Array.length rows)
     <> (if grayImage then ", gray" else ", color")
+  foreachE prepared.notes log
   case pipelineFor opts.quantizer grayImage of
     Gray q -> do
       -- `timed` gets the input separately, so the gray conversion is done

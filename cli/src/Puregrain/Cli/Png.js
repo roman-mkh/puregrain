@@ -9,7 +9,7 @@ import { PNG } from 'pngjs';
 // out-of-range values modulo 256 (256 -> 0, -1 -> 255).
 const toByte = (v) => Math.min(255, Math.max(0, Math.round(v)));
 
-export const readRgbRows = (path) => () => {
+export const readRgbaRows = (path) => () => {
   let png;
   try {
     png = PNG.sync.read(fs.readFileSync(path));
@@ -17,15 +17,15 @@ export const readRgbRows = (path) => () => {
     const hint = err.code === 'ENOENT' ? ' (if it is a generated test image: npm run generate-images)' : '';
     throw new Error(`Cannot read PNG "${path}": ${err.message}${hint}`);
   }
-  // pngjs always decodes to RGBA, whatever the file's own color type.
-  // Alpha is ignored: the CLI dithers the stored color values.
+  // pngjs always decodes to RGBA, whatever the file's own color type, an
+  // opaque file with alpha 255 everywhere.
   const { width, height, data } = png;
   const rows = new Array(height);
   for (let y = 0; y < height; y++) {
     const row = new Array(width);
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4;
-      row[x] = { r: data[i], g: data[i + 1], b: data[i + 2] };
+      row[x] = { r: data[i], g: data[i + 1], b: data[i + 2], a: data[i + 3] };
     }
     rows[y] = row;
   }

@@ -728,3 +728,116 @@ result=$(node -e '
 [ "$result" = ok ] \
   && pass "color composite at 320x200, --machine c64-multicolor on blue to a .koa (and .kla) and a .prg: read as RECOIL does, the PNG's picture; the .prg the same screen, its viewer and routine" \
   || fail "color composite at 320x200, --machine c64-multicolor on blue to a .koa and a .prg: $result"
+
+# 23. --background: a picture with transparency is put onto the background
+#     before it's dithered, each channel color × alpha + background ×
+#     (1 − alpha), rounded, in the gamma's light under a curve. A picture of
+#     every value at every alpha (x the alpha, y the value), through
+#     --levels 256 --kernel none, which writes a picture of bytes back as it
+#     is: with off against that mix in whole numbers, written out here (no
+#     mix is exactly half-way); with srgb against the library's own
+#     Puregrain.Preprocess.flatten, so the CLI's reading and order are what's
+#     checked. White by default; an opaque picture is the same with any
+#     background; a # is rejected with advice.
+node --input-type=module -e '
+  import { PNG } from "pngjs"; import fs from "node:fs";
+  const png = new PNG({ width: 256, height: 256 });
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const i = (y * 256 + x) * 4;
+    png.data[i] = y; png.data[i + 1] = 255 - y; png.data[i + 2] = (y * 37) % 256; png.data[i + 3] = x;
+  }
+  fs.writeFileSync(process.argv[1], PNG.sync.write(png));' $out/every-alpha.png
+for run in "off ffffff" "off 2a5ac8" "srgb ffffff" "srgb 2a5ac8"; do
+  set -- $run
+  background=(); [ "$2" = ffffff ] || background=(--background $2)
+  $cli $out/every-alpha.png $out/every-alpha-$1-$2.png --levels 256 --kernel none --gamma $1 "${background[@]}" >$out/every-alpha.log
+  grep -q "^Transparent parts put onto the background, $2$" $out/every-alpha.log \
+    || fail "every value at every alpha onto $2 under $1: the report doesn't say so: $(cat $out/every-alpha.log)"
+  result=$(node --input-type=module -e '
+    import { PNG } from "pngjs"; import fs from "node:fs"; import path from "node:path";
+    const [file, gammaName, hex] = process.argv.slice(1);
+    const output = process.env.PUREGRAIN_OUTPUT || "output";
+    const { flatten } = await import(path.resolve(output, "Puregrain.Preprocess/index.js"));
+    const { gammaSrgb } = await import(path.resolve(output, "Puregrain.Gamma/index.js"));
+    const bg = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const onto = flatten(gammaSrgb)({ r: bg[0], g: bg[1], b: bg[2] });
+    const got = PNG.sync.read(fs.readFileSync(file)).data;
+    let wrong = 0, first = "";
+    for (let y = 0; y < 256; y++) for (let a = 0; a < 256; a++) {
+      const c = [y, 255 - y, (y * 37) % 256];
+      const want = gammaName === "off"
+        ? c.map((v, k) => Math.floor((2 * (v * a + bg[k] * (255 - a)) + 255) / 510))
+        : (({ r, g, b }) => [r, g, b])(onto({ r: c[0], g: c[1], b: c[2], a }));
+      const i = (y * 256 + a) * 4;
+      for (let k = 0; k < 3; k++) if (got[i + k] !== want[k]) { wrong++; if (!first) first = `value ${y}, alpha ${a}: ${got[i + k]}, not ${want[k]}`; }
+    }
+    console.log(wrong === 0 ? "ok" : wrong + " channels differ, the first at " + first);' \
+    $out/every-alpha-$1-$2.png $1 $2)
+  [ "$result" = ok ] \
+    && pass "every value at every alpha onto $2 under $1: as the mix$([ $1 = srgb ] && echo " in light, by the library's flatten" || echo " in whole numbers")" \
+    || fail "every value at every alpha onto $2 under $1: $result"
+done
+$cli $out/color-256x192.png $out/opaque-white.png --levels 4 >/dev/null
+$cli $out/color-256x192.png $out/opaque-blue.png --levels 4 --background 2a5ac8 >$out/opaque-blue.log
+cmp -s $out/opaque-white.png $out/opaque-blue.png && ! grep -q "Transparent" $out/opaque-blue.log \
+  && pass "an opaque picture with --background 2a5ac8: the same bytes as without, nothing said" \
+  || fail "an opaque picture with --background 2a5ac8 differs from the default, or the report names transparency"
+code=0
+$cli $out/color-256x192.png $out/hash.png --background '#2a5ac8' >/dev/null 2>$out/hash.err || code=$?
+[ "$code" -eq 1 ] && grep -q "write the background without its #: --background 2a5ac8" $out/hash.err \
+  && pass "--background '#2a5ac8': rejected (exit 1), advising to drop the #" \
+  || fail "--background '#2a5ac8': exit code $code, error: $(cat $out/hash.err)"
+
+# 24. --fit: a picture of another size is fitted to the machine's screen
+#     (scaled down, never up, to cover it, centered, cropped, the background
+#     where it doesn't reach), then dithered; so a machine's files work for
+#     any size. Each run must give the same file, byte for byte, as the run
+#     without --fit on the picture fitted here by the library's own
+#     Puregrain.Preprocess.fit (its arithmetic is checked in its spec):
+#     every machine's every file for a larger picture, and a PNG for a
+#     smaller one and one wider than the screen, under off and srgb.
+#     Without --machine, --fit is rejected.
+node scripts/generate-images.mjs --pattern color --size 160x120 --out $out >/dev/null
+node scripts/generate-images.mjs --pattern color --size 600x150 --out $out >/dev/null
+prefit() { # input, width, height, gamma, background, output
+  node --input-type=module -e '
+    import { PNG } from "pngjs"; import fs from "node:fs"; import path from "node:path";
+    const [input, width, height, gammaName, hex, output] = process.argv.slice(1);
+    const lib = process.env.PUREGRAIN_OUTPUT || "output";
+    const { fit } = await import(path.resolve(lib, "Puregrain.Preprocess/index.js"));
+    const gammas = await import(path.resolve(lib, "Puregrain.Gamma/index.js"));
+    const png = PNG.sync.read(fs.readFileSync(input));
+    const rows = [];
+    for (let y = 0; y < png.height; y++) {
+      const row = [];
+      for (let x = 0; x < png.width; x++) { const i = (y * png.width + x) * 4; row.push({ r: png.data[i], g: png.data[i + 1], b: png.data[i + 2] }); }
+      rows.push(row);
+    }
+    const bg = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const fitted = fit(gammaName === "srgb" ? gammas.gammaSrgb : gammas.gammaOff)({ width: +width, height: +height })({ r: bg[0], g: bg[1], b: bg[2] })(rows);
+    const out = new PNG({ width: +width, height: +height });
+    fitted.forEach((row, y) => row.forEach((p, x) => { const i = (y * +width + x) * 4; out.data[i] = p.r; out.data[i + 1] = p.g; out.data[i + 2] = p.b; out.data[i + 3] = 255; }));
+    fs.writeFileSync(output, PNG.sync.write(out, { colorType: 2 }));' "$@"
+}
+mkdir -p $out/fit/direct $out/fit/prefitted
+for run in "zx-spectrum 256x192 color-512 off scr,tap,png" "c64-hires 320x200 color-512 off prg,art" "c64-multicolor 320x200 color-512 off prg,koa" "msx1-screen2 256x192 color-512 off sc2" \
+           "zx-spectrum 256x192 color-160x120 srgb png" "c64-multicolor 320x200 color-160x120 srgb png" "c64-hires 320x200 color-600x150 off png" "msx1-screen2 256x192 color-600x150 srgb png"; do
+  set -- $run
+  machine=$1; screen=$2; picture=$3; gamma=$4
+  prefit $out/$picture.png ${screen%x*} ${screen#*x} $gamma 2a5ac8 $out/fit/prefitted/$picture-$machine-$gamma.png
+  for format in ${5//,/ }; do
+    settings=(--machine $machine --bayer 4 --gamma $gamma --background 2a5ac8)
+    $cli $out/$picture.png $out/fit/direct/pic.$format "${settings[@]}" --fit >$out/fit/direct.log
+    $cli $out/fit/prefitted/$picture-$machine-$gamma.png $out/fit/prefitted/pic.$format "${settings[@]}" >/dev/null
+    grep -q "^Fitted to .*, $screen: " $out/fit/direct.log \
+      || fail "$picture with --fit --machine $machine: the report doesn't say it was fitted: $(cat $out/fit/direct.log)"
+    cmp -s $out/fit/direct/pic.$format $out/fit/prefitted/pic.$format \
+      || fail "$picture with --fit --machine $machine to a .$format under $gamma: differs from the picture fitted by the library"
+  done
+  pass "$picture with --fit --machine $machine under $gamma, onto 2a5ac8: ${5//,/, } the same as for the picture fitted by the library ($(sed -n 's/^Fitted to [^:]*: //p' $out/fit/direct.log))"
+done
+code=0
+$cli $out/color-512.png $out/fit/none.png --fit >/dev/null 2>$out/fit/none.err || code=$?
+[ "$code" -eq 1 ] && [ ! -e $out/fit/none.png ] && grep -q "\-\-fit needs --machine" $out/fit/none.err \
+  && pass "--fit without --machine: rejected (exit 1), no file written" \
+  || fail "--fit without --machine: exit code $code, error: $(cat $out/fit/none.err)"
