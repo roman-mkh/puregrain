@@ -4,9 +4,12 @@ All notable changes to the `puregrain` library and, under their own
 heading, to its command-line tool, the npm package `puregrain`; the two
 share their versions. Versions follow
 [semantic versioning](https://semver.org); before 1.0, a breaking change
-raises the minor version (0.1 → 0.2).
+raises the minor version (0.1 → 0.2). A patch never changes output or
+options (since 0.7.0): a change of output is a minor version too.
 
 ## Unreleased
+
+## 0.7.0 - 2026-12-10
 
 ### Added
 
