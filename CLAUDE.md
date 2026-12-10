@@ -1901,6 +1901,22 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   from an empty folder, a minute or two after the publish. The user
   loaded the multicolor `.prg` and `.koa` of a real picture in an
   emulator and a viewer before the release.
+- **0.7.0 was published on 2026-12-10** (22:14 UTC): tag `v0.7.0` on
+  `af8d17a`, the merge commit of PR #15 (the branch `fit-background`),
+  after `39c79a4` (the release commit; its message came out as the
+  command typed, `git commit -am "Release 0.7.0`, kept since it's
+  published); registry job `500d97ec-42e4-48cf-9e3d-63712053c3d0` (log:
+  https://registry.purescript.org/api/v1/jobs/500d97ec-42e4-48cf-9e3d-63712053c3d0;
+  finished after 36 s, `success: true`, docs on Pursuit). Contents:
+  `Puregrain.Preprocess`, `--fit`, `--background`, `--tape-name`;
+  output-changing (transparent pictures, a tape name with nothing
+  printable), so a minor version; the first under the patch rule; lab
+  v2.14, its lines pinned to `@0.7`. The package set stayed 83.3.0:
+  85.6.0 changed none of our 98 locked packages. npm: `puregrain@0.7.0`
+  published by the user at 22:19 UTC (shasum `11b33bf5…`), confirmed with
+  `npx puregrain@0.7.0 --version` from an empty folder. Learned on the
+  way: the editor's Sync had pushed a commit before its amend, so the
+  amended branch needed `git push --force-with-lease`.
 - Releases (decided 2026-10-07): `spago publish` checks a clean tree,
   the tag against `publish.version` and the version ranges, then
   **pushes the tag itself** right before calling the registry (verified
