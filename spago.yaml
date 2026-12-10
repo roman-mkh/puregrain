@@ -6,7 +6,7 @@ package:
     multicolor) and MSX1 screens with their file formats; in memory, streaming
     or row by row."
   publish:
-    version: 0.6.0
+    version: 0.7.0
     license: MIT
     location:
       githubOwner: roman-mkh

@@ -10,15 +10,16 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Ord (abs)
 import Data.Tuple (Tuple(..))
-import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
+import Puregrain (Context, Diffusion, Gamma, defaults, ditherImage, ditherImageBy, fixedKernel, ostromoukhov, zhouFang, serpentine, withDiffusion, withGamma, withKernel, withScan, Quantize, RGB(..), RGBA(..), ThresholdMap, ansi16, ansi256, atkinson, bayer, blackWhite, burkes, c64, cga16, evenRamp, fan, floydSteinberg, jarvisJudiceNinke, msx1, nearestColor, noDiffusion, nearestLevel, ordered, perChannel, runQuantize, shiauFan, shiauFan2, sierra2, sierra3, sierraLite, stucki, threshold, websafe216, zxSpectrum, gamma1p2, gamma1p5, gamma1p8, gammaOff, gammaSrgb)
 import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
-import Puregrain.Cli.Options (FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..))
-import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ScreenChoice, diffusionOf, ditherScreen, gammaOf, isNeutral, koalaFile, paletteOf, paramsOf, pipelineFor, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Options (Background, FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), white)
+import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ScreenChoice, diffusionOf, ditherScreen, gammaOf, isNeutral, koalaFile, paletteOf, paramsOf, pipelineFor, prepare, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, tapeNameOf, toNeutral)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
+import Puregrain.Preprocess as Preprocess
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual, shouldSatisfy)
 
@@ -26,6 +27,28 @@ import Test.Spec.Assertions (fail, shouldEqual, shouldNotEqual, shouldSatisfy)
 -- the chosen quantizer and the expected one are run on the same probes —
 -- values on, between and outside the levels involved, including the
 -- out-of-range values diffusion produces.
+-- | A picture for `prepare`: each pixel's colors from its position, its
+-- | alpha from a function of the position.
+pictureOf :: { width :: Int, height :: Int } -> (Int -> Int -> Number) -> Array (Array RGBA)
+pictureOf size alpha = map row (0 .. (size.height - 1))
+  where
+  row y = map (\x -> RGBA { r: toNumber ((x * 37 + y * 11) `mod` 256), g: toNumber ((x * y * 13) `mod` 256), b: toNumber ((x + y * 7) `mod` 256), a: alpha x y }) (0 .. (size.width - 1))
+
+opaqueOf :: Array (Array RGBA) -> Array (Array RGB)
+opaqueOf = map (map (\(RGBA p) -> RGB { r: p.r, g: p.g, b: p.b }))
+
+prepareWith :: GammaName -> Background -> Boolean -> QuantizerChoice -> Array (Array RGBA) -> { image :: Array (Array RGB), notes :: Array String }
+prepareWith gamma background fit quantizer = prepare { gamma, background, fit, quantizer }
+
+blue :: Background
+blue = { r: 42, g: 90, b: 200 }
+
+blueRgb :: RGB
+blueRgb = RGB { r: 42.0, g: 90.0, b: 200.0 }
+
+onScreen :: MachineName -> QuantizerChoice
+onScreen name = Machine { name, palette: FullPalette, background: if name == C64MulticolorScreen then Just 0 else Nothing, bayer: Nothing }
+
 grayProbes :: Array Number
 grayProbes = [ -40.0, 0.0, 20.0, 42.5, 63.7, 85.0, 100.0, 127.4, 127.5, 128.0, 170.0, 200.1, 255.0, 300.0 ]
 
@@ -296,13 +319,22 @@ spec = describe "Puregrain.Cli.Pipeline" do
       tapeName "pics/schön bild.tap" `shouldEqual` "schn bild"
       tapeName "noextension" `shouldEqual` "noextensio"
 
+    it "names the tape puregrain when nothing printable is left, as puregrain lab does" do
+      tapeName "pics/фото.tap" `shouldEqual` "puregrain"
+      tapeName ".tap" `shouldEqual` ".tap"
+      tapeName "日本.tap" `shouldEqual` "puregrain"
+
+    it "takes --tape-name's name over the output file's" do
+      tapeNameOf { output: "out/sunset-final.tap", tapeName: Just "acme" } `shouldEqual` "acme"
+      tapeNameOf { output: "out/sunset-final.tap", tapeName: Nothing } `shouldEqual` "sunset-fin"
+
     it "says nothing about a 256x192 image; notes another size for a PNG, and rejects it for a screen file" do
       for_ [ Png, Scr, Tap ] \format -> screenSizeCheck format ZxSpectrumScreen 256 192 `shouldEqual` Right Nothing
       screenSizeCheck Png ZxSpectrumScreen 512 512
-        `shouldEqual` Right (Just "Note: a ZX Spectrum screen is 256x192, this image is 512x512 (any size works for a PNG)")
+        `shouldEqual` Right (Just "Note: a ZX Spectrum screen is 256x192, this image is 512x512 (any size works for a PNG; --fit fits it to the screen)")
       screenSizeCheck Scr ZxSpectrumScreen 512 512 `shouldEqual` Left
         ( "--format scr needs a 256x192 image, a ZX Spectrum screen; this one is 512x512. "
-            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+            <> "Add --fit to fit it to the screen, resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
         )
       for_ [ { width: 256, height: 191 }, { width: 255, height: 192 } ] \{ width, height } ->
         for_ [ Scr, Tap ] \format -> screenSizeCheck format ZxSpectrumScreen width height `shouldSatisfy` isLeft
@@ -310,32 +342,86 @@ spec = describe "Puregrain.Cli.Pipeline" do
     it "knows the C64 hires screen's size: 320x200, other sizes noted for a PNG and rejected for a program file" do
       for_ [ Png, Prg, Art ] \format -> screenSizeCheck format C64HiresScreen 320 200 `shouldEqual` Right Nothing
       screenSizeCheck Png C64HiresScreen 256 192
-        `shouldEqual` Right (Just "Note: a C64 hires screen is 320x200, this image is 256x192 (any size works for a PNG)")
+        `shouldEqual` Right (Just "Note: a C64 hires screen is 320x200, this image is 256x192 (any size works for a PNG; --fit fits it to the screen)")
       screenSizeCheck Prg C64HiresScreen 256 192 `shouldEqual` Left
         ( "--format prg needs a 320x200 image, a C64 hires screen; this one is 256x192. "
-            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+            <> "Add --fit to fit it to the screen, resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
         )
       screenSizeCheck Art C64HiresScreen 320 199 `shouldSatisfy` isLeft
 
     it "knows the C64 multicolor screen's size: 320x200, other sizes noted for a PNG and rejected for its files" do
       for_ [ Png, Prg, Koa ] \format -> screenSizeCheck format C64MulticolorScreen 320 200 `shouldEqual` Right Nothing
       screenSizeCheck Png C64MulticolorScreen 160 200
-        `shouldEqual` Right (Just "Note: a C64 multicolor screen is 320x200, this image is 160x200 (any size works for a PNG)")
+        `shouldEqual` Right (Just "Note: a C64 multicolor screen is 320x200, this image is 160x200 (any size works for a PNG; --fit fits it to the screen)")
       screenSizeCheck Koa C64MulticolorScreen 160 200 `shouldEqual` Left
         ( "--format koa needs a 320x200 image, a C64 multicolor screen; this one is 160x200. "
-            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+            <> "Add --fit to fit it to the screen, resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
         )
       screenSizeCheck Prg C64MulticolorScreen 320 199 `shouldSatisfy` isLeft
 
     it "knows the MSX1 SCREEN 2's size: 256x192, other sizes noted for a PNG and rejected for an .sc2" do
       for_ [ Png, Sc2 ] \format -> screenSizeCheck format Msx1Screen2 256 192 `shouldEqual` Right Nothing
       screenSizeCheck Png Msx1Screen2 320 200
-        `shouldEqual` Right (Just "Note: an MSX1 SCREEN 2 is 256x192, this image is 320x200 (any size works for a PNG)")
+        `shouldEqual` Right (Just "Note: an MSX1 SCREEN 2 is 256x192, this image is 320x200 (any size works for a PNG; --fit fits it to the screen)")
       screenSizeCheck Sc2 Msx1Screen2 320 200 `shouldEqual` Left
         ( "--format sc2 needs a 256x192 image, an MSX1 SCREEN 2; this one is 320x200. "
-            <> "Resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
+            <> "Add --fit to fit it to the screen, resize it first (see \"Machine screens\" in cli/README.md), or write a PNG, which can have any size."
         )
       screenSizeCheck Sc2 Msx1Screen2 256 191 `shouldSatisfy` isLeft
+
+  describe "preparing a picture (--background, --fit)" do
+    it "leaves an opaque picture, not fitted, as it is, whatever the background, and says nothing" do
+      let rows = pictureOf { width: 7, height: 5 } (\_ _ -> 255.0)
+      for_ [ prepareWith GammaOff blue false (Threshold 128.0) rows, prepareWith GammaSrgb white true (Palette Cga16) rows ] \p -> do
+        p.image `shouldEqual` opaqueOf rows
+        p.notes `shouldEqual` []
+
+    it "puts a picture with transparency onto the background by the library's flatten, in the gamma's light, and says so" do
+      let rows = pictureOf { width: 7, height: 5 } (\x y -> toNumber ((x * 37 + y * 101) `mod` 256))
+      for_ [ GammaOff, GammaSrgb ] \g -> do
+        let p = prepareWith g blue false (Levels 4) rows
+        p.image `shouldEqual` map (map (Preprocess.flatten (gammaOf g) blueRgb)) rows
+        p.notes `shouldEqual` [ "Transparent parts put onto the background, 2a5ac8" ]
+
+    it "fits a picture to the machine's screen by the library's fit, in the gamma's light, and says how" do
+      let
+        fitted g size machine = Preprocess.fit (gammaOf g) machine blueRgb (opaqueOf (pictureOf size (\_ _ -> 255.0)))
+        zxScreen = { width: 256, height: 192 }
+      for_ [ GammaOff, GammaSrgb ] \g -> do
+        let large = prepareWith g blue true (onScreen ZxSpectrumScreen) (pictureOf { width: 512, height: 384 } (\_ _ -> 255.0))
+        large.image `shouldEqual` fitted g { width: 512, height: 384 } zxScreen
+        large.notes `shouldEqual` [ "Fitted to a ZX Spectrum screen, 256x192: scaled down from 512x384 to 256x192" ]
+      (prepareWith GammaOff blue true (onScreen ZxSpectrumScreen) (pictureOf { width: 600, height: 384 } (\_ _ -> 255.0))).notes
+        `shouldEqual` [ "Fitted to a ZX Spectrum screen, 256x192: scaled down from 600x384 to 300x192, cropped to the screen" ]
+      (prepareWith GammaOff blue true (onScreen ZxSpectrumScreen) (pictureOf { width: 384, height: 1024 } (\_ _ -> 255.0))).notes
+        `shouldEqual` [ "Fitted to a ZX Spectrum screen, 256x192: scaled down from 384x1024 to 256x683, cropped to the screen" ]
+      (prepareWith GammaOff blue true (onScreen ZxSpectrumScreen) (pictureOf { width: 300, height: 100 } (\_ _ -> 255.0))).notes
+        `shouldEqual` [ "Fitted to a ZX Spectrum screen, 256x192: not scaled, cropped to the screen, the background, 2a5ac8, around it" ]
+      let small = prepareWith GammaOff blue true (onScreen C64MulticolorScreen) (pictureOf { width: 100, height: 80 } (\_ _ -> 255.0))
+      small.image `shouldEqual` fitted GammaOff { width: 100, height: 80 } { width: 320, height: 200 }
+      small.notes `shouldEqual` [ "Fitted to a C64 multicolor screen, 320x200: not scaled, the background, 2a5ac8, around it" ]
+      (prepareWith GammaOff white true (onScreen Msx1Screen2) (pictureOf { width: 100, height: 80 } (\_ _ -> 255.0))).notes
+        `shouldEqual` [ "Fitted to an MSX1 SCREEN 2, 256x192: not scaled, the background, ffffff, around it" ]
+
+    it "puts a picture onto the background first, then fits it, as the lab does" do
+      let
+        rows = pictureOf { width: 40, height: 30 } (\x y -> toNumber ((x * 13 + y * 7) `mod` 256))
+        p = prepareWith GammaSrgb blue true (onScreen C64HiresScreen) rows
+      p.image `shouldEqual` Preprocess.fit gammaSrgb { width: 320, height: 200 } blueRgb (map (map (Preprocess.flatten gammaSrgb blueRgb)) rows)
+      p.notes `shouldEqual`
+        [ "Transparent parts put onto the background, 2a5ac8"
+        , "Fitted to a C64 hires screen, 320x200: not scaled, the background, 2a5ac8, around it"
+        ]
+
+    it "fits nothing without --fit, or a picture of the screen's size" do
+      let
+        other = pictureOf { width: 512, height: 384 } (\_ _ -> 255.0)
+        same = pictureOf { width: 256, height: 192 } (\_ _ -> 255.0)
+      (prepareWith GammaOff blue false (onScreen ZxSpectrumScreen) other).image `shouldEqual` opaqueOf other
+      for_ [ ZxSpectrumScreen, Msx1Screen2 ] \m -> do
+        let p = prepareWith GammaOff blue true (onScreen m) same
+        p.image `shouldEqual` opaqueOf same
+        p.notes `shouldEqual` []
 
   describe "names -> library values" do
     -- A Diffusion can't be compared directly; what it dithers can.

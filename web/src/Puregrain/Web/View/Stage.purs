@@ -22,7 +22,7 @@ import Halogen as H
 import Halogen.HTML as HH
 import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
-import Puregrain.Web.Download (Format(..), buttonFormat, extension, formatsFor)
+import Puregrain.Web.Download (buttonFormat, extension, formatsFor)
 import Puregrain.Web.Estimate (rounded)
 import Puregrain.Web.Picture (Picture)
 import Puregrain.Web.Settings (Target(..), screenSizeOf)
@@ -376,13 +376,10 @@ commandBox state loaded =
         , HH.code [ HP.ref commandLineRef ]
             (Array.intercalate [ HH.text " " ] (map (\w -> [ HH.span [ HP.class_ (H.ClassName "word") ] [ HH.text w ] ]) (unbroken words)))
         , HH.small_ [ HH.text texts.commandNeeds.before, outLink { href: npmUrl, name: texts.commandNeeds.link, classes: [] } [ HH.text texts.commandNeeds.link ], HH.text texts.commandNeeds.after ]
-        , HH.small [ hidden (current /= Tap) ] [ HH.text texts.tapeNote ]
         ]
       reason ->
         [ HH.p [ HP.class_ (H.ClassName "reason") ]
             [ HH.text case reason of
-                NotFitted -> texts.commandNotFitted
-                NotTransparent -> texts.commandNotTransparent
                 NameNotQuotable -> texts.commandNameNotQuotable
                 _ -> ""
             ]

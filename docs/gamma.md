@@ -159,7 +159,10 @@ npm run dither-cli -- photo.png out.png --threshold 128 --gamma srgb
 npm run dither-cli -- --check-engine
 ```
 
-`--gamma` combines with every other option. The line the tool prints
+`--gamma` combines with every other option. Under a gamma other than
+`off`, the tool also puts a transparent picture onto `--background`, and
+fits a picture to a machine's screen (`--fit`), in the curve's light, as
+puregrain lab does (below). The line the tool prints
 after dithering names the gamma when it isn't `off`. `--check-engine`
 runs the engine check (below), and exits with 1 if it fails. All the
 options: [cli/README.md](../cli/README.md).
@@ -198,7 +201,10 @@ P.ditherImageBy fs (P.threshold 128.0) (map (map (P.toGray P.gammaSrgb)) image)
 
 `Puregrain.Cells` has `ditherCellsBy` and `ditherBandsBy`, the same
 for machine screens. `Puregrain.Gamma.toLight` and `fromLight` convert a
-pixel's color channels (alpha stays as it is).
+pixel's color channels (alpha stays as it is). `Puregrain.Preprocess`'s `flatten`
+(a pixel with transparency put onto a background) and `fit` (a picture fitted
+to a screen) take the gamma first, and mix in its light, as the
+command-line tool and puregrain lab do.
 
 **Writing your own quantizer.** The ready-made ones work in light. To
 build one that does, use `Puregrain.Quantize.quantizeInLight`, which

@@ -4,9 +4,44 @@ All notable changes to the `puregrain` library and, under their own
 heading, to its command-line tool, the npm package `puregrain`; the two
 share their versions. Versions follow
 [semantic versioning](https://semver.org); before 1.0, a breaking change
-raises the minor version (0.1 → 0.2).
+raises the minor version (0.1 → 0.2). A patch never changes output or
+options (since 0.7.0): a change of output is a minor version too.
 
 ## Unreleased
+
+## 0.7.0 - 2026-12-10
+
+### Added
+
+- `Puregrain.Preprocess`: preparing a picture before it's dithered, by
+  the rules puregrain lab uses. `flatten` puts a pixel with transparency
+  onto a background color; `placement` says where a picture goes on a
+  screen (scaled down, never up, to cover it, centered); `fit` fits a
+  picture to a screen by area averaging, the background where it doesn't
+  reach. Both mix in the gamma's light under a curve, and give the same
+  bytes on every engine.
+
+### Command-line tool
+
+- **Changed output:** a picture with transparency is put onto a
+  background color, white by default, before it's dithered, as puregrain
+  lab does; until now the colors stored under its transparent parts were
+  dithered. Opaque pictures give the same bytes as before.
+- `--background RRGGBB`: that color, six hex digits without `#`, mixed
+  in the light of `--gamma`; also the color around a picture `--fit`
+  leaves smaller than the screen. A line of the report says when the
+  picture had transparent parts.
+- `--fit`: fits a picture of any size to `--machine`'s screen, as the
+  lab does (scaled down, never up, to cover it, centered, cropped), so
+  the machines' files work for any picture; a line of the report says
+  how. Without `--machine` it's rejected. The note and the error about a
+  picture of another size than the screen's now point to it.
+- `--tape-name NAME`: the name on a `.tap`'s tape, which the Spectrum
+  shows while loading it, 1 to 10 printable ASCII characters; without it,
+  the output file's name, as before. It needs a tape output.
+- **Changed output:** a tape whose output file's name leaves nothing
+  printable (`фото.tap`) is named `puregrain`, as puregrain lab names it;
+  until now its name was 10 spaces.
 
 ## 0.6.0 - 2026-12-07
 

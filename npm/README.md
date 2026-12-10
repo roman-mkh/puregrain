@@ -50,11 +50,11 @@ puregrain photo.png levels.png --levels 4 --kernel atkinson
 # ordered dithering with the 4×4 Bayer map
 puregrain photo.png bayer.png --bayer 4
 
-# a ZX Spectrum screen, as the Spectrum's own screen file (from a 256×192 picture)
-puregrain screen.png screen.scr --machine zx-spectrum --bayer 2
+# a ZX Spectrum screen, as the Spectrum's own screen file (any picture, fitted to the screen)
+puregrain photo.png screen.scr --machine zx-spectrum --fit --bayer 2
 
-# a Commodore 64 program that shows the picture (from a 320×200 picture)
-puregrain screen.png screen.prg --machine c64-hires --bayer 2
+# a Commodore 64 program that shows the picture
+puregrain photo.png screen.prg --machine c64-hires --fit --bayer 2
 ```
 
 View the results at 100% zoom: any other zoom blurs the dots or adds

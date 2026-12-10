@@ -280,6 +280,24 @@ users is a separate task, see TODO.md.)
   line always, `--machine-background black` included. As with the MSX1,
   the command line runs only once a release with the multicolor screen
   is on npm, so the branch goes into `master` with that release.
+- **v2.14, command lines for fitted and transparent pictures**
+  (2026-12-09, on the branch `fit-background`, with the library's
+  `Puregrain.Preprocess` and the CLI's `--fit` and `--background`;
+  step 4 of the road to 1.0, `git show d74cd8f:docs/fit-background-spec.md`):
+  the page fits and flattens by the library's rules (its loops
+  pinned to them by `PrepareSpec`), and the command line, which gave only
+  a reason for such pictures (decision 40), now writes `--fit` and, where
+  the background shows and isn't white, `--background RRGGBB`.
+  `check:web` compares these results with the CLI's own runs with the two
+  options (before, with the CLI's runs on pictures prepared in Node by the
+  page's code), and runs their lines. Also with that release: the line
+  pins the major and minor version, `npx puregrain@0.7`, which every 0.7
+  patch serves (the patch rule, CONTRIBUTING.md, "Versions"), and a tape's
+  line writes the download's own name with `--tape-name` (the CLI's new
+  option), the page's name for the tape, instead of `<picture>.tap` and
+  its note. As with v2.12, the lines run only
+  once a release with the two options is on npm, so the branch goes into
+  `master` with that release.
 - **v3:** several results kept and compared; magnifying with synchronized
   pan; side by side. On a new branch from `master` (decision 20). From
   v2's design review (decisions 29 to 34): the gallery in a strip under
@@ -577,7 +595,9 @@ Decisions for v2 (2026-10-22, from v2's questions Q1 to Q7):
     6 in the root `CLAUDE.md`), and the page then takes
     the library's helper, as planned for `luma`. Until then the clients
     differ on a picture with transparency: the CLI dithers the colors
-    stored under transparent parts.
+    stored under transparent parts. Done in v2.14 (2026-12-09): the
+    library's `Puregrain.Preprocess`, the CLI's `--background` and
+    `--fit`, the page on the library's rules.
 28. **The logo** (2026-10-25 and 26, phase 4, the user's choices from
     five rounds of candidates): made by puregrain itself, in `logo/` at
     the repository's root, with its own README.
@@ -1041,7 +1061,9 @@ these decisions are phase 6's reference (the user).
       bar turning into the line (the user's sketch B: it hid the zoom and
       the progress).
     - **The line:** `npx puregrain@VERSION picture output options`, pinned
-      to the library version the page runs, with every setting written
+      to the library version the page runs (its major and minor since
+      v2.14, `@0.7`: a patch never changes output or options,
+      CONTRIBUTING.md), with every setting written
       out, the CLI's defaults included (the user's request, so a change of
       defaults can't change it; only `--serpentine`, `--gray` and
       `--bayer N` are absent when off, having no value for off). The
@@ -1049,8 +1071,11 @@ these decisions are phase 6's reference (the user).
       and refused when no quoting carries through bash, PowerShell and cmd
       alike (`" $ ` \ ! %`); a name starting with `-` gets `./`. The
       line breaks only between whole options (an option with its value).
-      No line, but the reason, for a fitted picture or one with
-      transparent parts (the CLI has no `--fit` or `--background` yet).
+      Until v2.14 no line, but the reason, for a fitted picture or one with
+      transparent parts (the CLI had no `--fit` or `--background`); since
+      v2.14 the line has `--fit` for a fitted picture, and `--background
+      RRGGBB` only where the background shows and isn't white (the CLI's
+      default), as the download's name has `bg-`.
     - **The format:** the line follows the download button's format, named
       in the box's heading as a word of the sentence, "The same PNG▾ on
       the command line:" (the user's design, after segments looked
@@ -1063,7 +1088,8 @@ these decisions are phase 6's reference (the user).
       after its file, the page after the picture, so this keeps the tape's
       name and bytes the download's (the user's choice of three; a
       `--tape-name` option is a later idea, TODO.md). A note under the
-      line says so.
+      line says so. Since v2.14 the line writes the download's own name
+      and `--tape-name` with the page's name, and the note is gone.
     - **Copy:** a copy icon at the heading's end, "Copy the command";
       a toast pointing to it, "Copied" with ✓ in the accent, or "Couldn't
       copy: it's selected, press Ctrl+C" with ✕ in the warning color (the
@@ -1240,7 +1266,8 @@ package facts are in `web/CLAUDE.md`.
 - **The tape's name:** the CLI's `tapeName`, on the picture's name (the
   name without its extension, codes 32 to 126 only, the first 10). The
   library takes an empty name too (10 spaces on the tape); `puregrain`
-  instead is the page's choice (decision 21).
+  instead is the page's choice (decision 21), and the CLI's too since
+  0.7.0 (v2.14, with `--tape-name`).
 - **Defaults:** the CLI's kernel is Floyd–Steinberg (none with
   `--bayer`); the page keeps none and shows the hint (decisions 16, 21).
 - **Download names:** the colors' part is the machine's name, with its

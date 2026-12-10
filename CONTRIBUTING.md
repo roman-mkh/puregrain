@@ -103,7 +103,17 @@ tested. For that, Pages must be on, with "GitHub Actions" as its source
 [Semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Before
 1.0, as is usual for PureScript packages, a breaking change raises the
 minor version (0.1 → 0.2), and a compatible change or a fix the patch
-version. The version lives in `package.publish.version` in
+version.
+
+**A patch never changes output or options** (decided 2026-12-10, before
+1.0 as after it): the same input and settings give the same pixels and
+files, byte for byte, and the command-line tool takes the same options.
+An output change, even a bug fix's, a corrected palette, a better rule or
+a changed default, is a minor version, named as such in the CHANGELOG.
+Who needs the same pixels pins the minor version: puregrain lab's command
+line writes `npx puregrain@0.7`, which every 0.7 patch then serves.
+
+The version lives in `package.publish.version` in
 `spago.yaml`. The command-line tool shares it: its `--version` (a
 constant in `cli/src/Puregrain/Cli/Options.purs`, which a CLI spec
 checks against `spago.yaml`) and the npm package `puregrain`, whose

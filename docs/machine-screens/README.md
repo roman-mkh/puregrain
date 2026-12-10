@@ -154,14 +154,23 @@ keep the tones about equally well, and Floyd–Steinberg streaks.
 
 Any size works, for a poster in a machine's style, say. If the size isn't
 a multiple of the cell size, the cells at the right and bottom edges are
-smaller. A machine's own files need the exact size of its screen, 256×192 on the Spectrum and the MSX1, 320×200 on the C64. To bring a picture to that size,
-resize it with another
-tool first, for example ImageMagick, where the `!` ignores the aspect
-ratio:
+smaller. A machine's own files need the exact size of its screen,
+256×192 on the Spectrum and the MSX1, 320×200 on the C64. To bring a
+picture to that size, fit it: the command-line tool's `--fit` and
+puregrain lab's "Fit the picture to the screen" scale it down, never up, until it
+covers the screen, center it and crop what overflows; a smaller picture
+is centered on the background color. Scaling averages the pixels each
+screen pixel covers, by their share of it, in the chosen gamma's light,
+the same in both and on every computer:
 
 ```bash
-magick photo.png -resize '256x192!' screen.png
+puregrain photo.png screen.scr --machine zx-spectrum --fit --bayer 2
 ```
+
+In the library, that's `Puregrain.Preprocess`'s `fit`. Another tool
+works too, for a fit of your own: ImageMagick's `magick photo.png -resize
+'256x192!' screen.png` stretches the picture to the screen (the `!`
+ignores the aspect ratio).
 
 ## In the library
 

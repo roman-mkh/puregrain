@@ -31,9 +31,11 @@ checklist in step.
   `Puregrain.Web.Picture`
   (decoding and reading a picture with its transparency, exactly, drawing
   pixels, reading a picture from the clipboard; FFI in `Picture.js`), `Puregrain.Web.Prepare` (the
-  background and the fit, decisions 22 and 27: the rules pure, the loops
-  over a whole picture in `Prepare.js`, pinned to the rules by
-  `PrepareSpec`), `Puregrain.Web.Estimate` (the time left, decision 23:
+  background and the fit, decisions 22 and 27: the rules the library's
+  `Puregrain.Preprocess`, which the CLI runs too, the loops over a whole
+  picture in `Prepare.js`, pinned to the library byte for byte by
+  `PrepareSpec`, on random pictures, sizes and backgrounds under every
+  gamma), `Puregrain.Web.Estimate` (the time left, decision 23:
   pure, with the page's clock, `Effect.Now`),
   `Puregrain.Web.Status` (pure: the run's states, which picture shows,
   when the progress shows, the bar's note on the run; decision 30; why
@@ -134,9 +136,15 @@ checklist in step.
   without any event: not handled yet (TODO.md, a watchdog).
 - **The command line** (v2.11, decision 40): `Puregrain.Web.Command`
   builds the line from the settings, whose ids are the CLI's names, for
-  the download button's format (`State.commandOf`, `currentFormat`); a
-  tape is written as `<picture>.tap` (`outputOf`), since the CLI names
-  a tape after its file. The `>_` button (`cliButtonRef`) and its box
+  the download button's format (`State.commandOf`, `currentFormat`),
+  the output under the download's own name. Since v2.14 it pins the
+  package's major and minor version (`npx puregrain@0.7`, `majorMinor`:
+  a patch never changes output or options), and a tape's line ends
+  with `--tape-name` and the name the page gives the tape
+  (`Save.tapeName`, the picture's stem, `puregrain` when nothing
+  printable is left), so the CLI writes the same tape whatever the
+  file's name; until then a tape was written as `<picture>.tap`, named
+  by the CLI after its file, with a note. The `>_` button (`cliButtonRef`) and its box
   (`commandBoxRef`) sit in `.bar-actions`, the box absolute, its right
   edge at the bar's end; its point's offset (`commandPoint`) is measured
   when it opens and on `resize` (`placePoint`). The format in its
@@ -439,8 +447,11 @@ checklist in step.
   whole numbers (the overlaps, counted in units of 1/m of a picture
   pixel along an axis of n pixels scaled to m), so every sum is a whole
   number below 2^53, exact in a double whatever the order of adding, and
-  the mean rounded with `Math.round`. A later PureScript version, for
-  the CLI's `--fit`, gives the same bytes if it keeps these weights.
+  the mean rounded with `Math.round`. The library's `Puregrain.Preprocess`
+  (2026-12-08, for the CLI's `--fit` and `--background`) keeps these
+  weights and the loops' order of operations, so it gives the same bytes;
+  the lab keeps its loops for speed and memory (one byte array, no
+  PureScript values per pixel), and `PrepareSpec` pins them to it.
   With a gamma other than off (linear light's step 4b), the fit and the
   flattening mix in the curve's light: each byte's light from a table,
   the same weights and order, then back to a byte by the light of the
@@ -862,7 +873,7 @@ stay on the host.
   On the first run: the focus on Copy when opened, Copy and Ctrl+C each
   with its toast ("Copied", or refused with the line selected), Esc
   closing it with the focus back on `>_`, and no button at 393 pixels.
-  A fitted and a transparent picture: no line, the reason.
+  A fitted and a transparent picture: no line, the reason (until v2.14).
 - **Links that leave the lab** (2026-12-04, v2.11): on a page with a
   result (so the command box's link is there too), every `a[href^=http]`
   has `target="_blank"`, `rel` with `noopener` and a name ending "(opens
@@ -888,6 +899,22 @@ stay on the host.
   specs (the run, the name, the command line, the grid's step, the
   setting's rule, the pipeline each ignoring or misreading the
   background).
+- **Fitted and transparent pictures against the CLI** (2026-12-09,
+  v2.14, step 4 of the road to 1.0): the references are the CLI's own
+  runs with `--fit` and `--background` on the original pictures (before,
+  the CLI's runs on pictures prepared in Node by the page's
+  `Puregrain.Web.Prepare`), and the shown original of every value at
+  every alpha is the CLI's `--levels 256 --kernel none` (which writes a
+  picture of bytes back as it is). Four cases: the 512 × 512 composite
+  fitted to the ZX Spectrum (PNG, `.scr`), the alpha ramps on white
+  under `srgb` and on 2a5ac8 (the color input's `fill`), and a
+  160 × 120 picture fitted to the MSX1 on 2a5ac8 (PNG, `.sc2`); each
+  download's line has `--fit` exactly when fitted and `--background`
+  exactly when the background shows and isn't white, and gives the
+  download: 267 checks, in 253 s. Since 2026-12-10 the lines start
+  `npx puregrain@MAJOR.MINOR` (`PINNED`, from `spago.yaml`), every
+  output is the download's own name, and TAP chosen on `zx.png` gives a
+  line ending `--format tap --tape-name zx`, with no note.
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

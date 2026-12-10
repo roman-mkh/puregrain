@@ -17,7 +17,7 @@ import ExitCodes as ExitCode
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (readTextFile)
 import Options.Applicative (ParserResult(..), renderFailure)
-import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), Options, QuantizerChoice(..), allFormats, allGammas, allKernels, allMachinePalettes, allMachines, allPalettes, backgroundNames, describeQuantizer, formatName, gammaName, kernelName, machineName, machinePaletteName, paletteName, parseOptions, programName, version)
+import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), Options, PaletteName(..), QuantizerChoice(..), allFormats, allGammas, allKernels, allMachinePalettes, allMachines, allPalettes, backgroundHex, backgroundNames, describeQuantizer, formatName, gammaName, kernelName, machineName, machinePaletteName, paletteName, parseOptions, programName, version, white)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual, shouldSatisfy)
 
@@ -62,7 +62,7 @@ failsWith text = case _ of
   Right _ -> false
 
 defaults :: Options
-defaults = { input: "in.png", output: "out.png", kernel: FloydSteinberg, serpentine: false, quantizer: Threshold 128.0, format: Png, gray: false, gamma: GammaOff }
+defaults = { input: "in.png", output: "out.png", kernel: FloydSteinberg, serpentine: false, quantizer: Threshold 128.0, format: Png, gray: false, gamma: GammaOff, background: white, fit: false, tapeName: Nothing }
 
 files :: Array String
 files = [ "in.png", "out.png" ]
@@ -329,6 +329,62 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
     it "is in the help, with the names and their codes" do
       helpText `shouldSatisfy` contains (Pattern "--machine-background COLOR")
       helpText `shouldSatisfy` contains (Pattern "light-grey (15)")
+
+  describe "--background" do
+    it "takes six hex digits in any case, white by default, with every mode" do
+      parse (files <> [ "--background", "2a5AC8" ]) `shouldEqual` Right (defaults { background = { r: 42, g: 90, b: 200 } })
+      parse (files <> [ "--background", "000000", "--palette", "cga16" ]) `shouldEqual` Right (defaults { quantizer = Palette Cga16, background = { r: 0, g: 0, b: 0 } })
+      parse (files <> [ "--machine", "zx-spectrum", "--background", "FFFFFF" ]) `shouldEqual` Right (defaults { quantizer = zx Nothing })
+      backgroundHex white `shouldEqual` "ffffff"
+      backgroundHex { r: 0, g: 5, b: 16 } `shouldEqual` "000510"
+
+    it "rejects a color with a #, advising to drop it (unquoted, a shell takes it for a comment)" do
+      parse (files <> [ "--background", "#2a5ac8" ]) `shouldSatisfy` failsWith "write the background without its #: --background 2a5ac8"
+
+    it "rejects anything but six hex digits" do
+      for_ [ "", "fff", "12345", "1234567", "zzzzzz", "12 456", "+12345", "-12345", "white", "0x1234" ] \color ->
+        parse (files <> [ "--background", color ]) `shouldSatisfy`
+          failsWith ("the background must be six hex digits, RRGGBB (ffffff is white), got \"" <> color <> "\"")
+
+    it "is in the help" do
+      helpText `shouldSatisfy` contains (Pattern "--background RRGGBB")
+
+  describe "--fit" do
+    it "fits to a machine's screen, with every machine and its files" do
+      for_ allMachines \m ->
+        parse (files <> [ "--machine", machineName m, "--fit" ]) `shouldEqual` Right (defaults { quantizer = machineOf m FullPalette Nothing, fit = true })
+      parse [ "in.png", "out.scr", "--fit", "--machine", "zx-spectrum", "--background", "000000" ]
+        `shouldEqual` Right (defaults { output = "out.scr", quantizer = zx Nothing, format = Scr, background = { r: 0, g: 0, b: 0 }, fit = true })
+
+    it "is rejected without --machine, saying why" do
+      for_ [ [], [ "--levels", "4" ], [ "--palette", "cga16" ], [ "--bayer", "4" ] ] \extra ->
+        parse (files <> extra <> [ "--fit" ]) `shouldSatisfy` failsWith "--fit needs --machine: it fits the picture to a machine's screen"
+
+    it "is in the help" do
+      helpText `shouldSatisfy` contains (Pattern "--fit")
+
+  describe "--tape-name" do
+    it "names a tape, from its extension or --format tap, with names of 1 to 10 printable ASCII characters" do
+      parse [ "in.png", "out.tap", "--machine", "zx-spectrum", "--tape-name", "acme" ]
+        `shouldEqual` Right (defaults { output = "out.tap", quantizer = zx Nothing, format = Tap, tapeName = Just "acme" })
+      for_ [ "a", "SUNSET 84", "~!@#$%^&*(", " x ", "-x", "0123456789" ] \name ->
+        map _.tapeName (parse [ "in.png", "out", "--format", "tap", "--machine", "zx-spectrum", "--tape-name", name ]) `shouldEqual` Right (Just name)
+
+    it "rejects an empty name, one longer than 10, and characters other than printable ASCII, saying why" do
+      let tape extra = parse ([ "in.png", "out.tap", "--machine", "zx-spectrum", "--tape-name" ] <> extra)
+      tape [ "" ] `shouldSatisfy` failsWith "a tape name needs at least one character"
+      tape [ "abcdefghijk" ] `shouldSatisfy` failsWith "a tape name has at most 10 characters, \"abcdefghijk\" has 11"
+      tape [ "schön" ] `shouldSatisfy` failsWith "a tape name may hold only printable ASCII characters (codes 32 to 126)"
+      tape [ "tab\there" ] `shouldSatisfy` failsWith "a tape name may hold only printable ASCII characters"
+
+    it "is rejected for any output but a tape, saying why" do
+      for_ [ [ "out.png" ], [ "out.scr" ], [ "out.tap", "--format", "scr" ] ] \out ->
+        parse ([ "in.png" ] <> out <> [ "--machine", "zx-spectrum", "--tape-name", "acme" ])
+          `shouldSatisfy` failsWith "--tape-name needs a tape: a .tap output, or --format tap; only a tape has a name"
+
+    it "is in the help, with the default" do
+      helpText `shouldSatisfy` contains (Pattern "--tape-name")
+      helpText `shouldSatisfy` contains (Pattern "puregrain when nothing is left")
 
   describe "--serpentine" do
     it "turns serpentine scanning on, with every kernel but none" do

@@ -5,8 +5,7 @@ repository (its package here is `puregrain-web`): choose a picture, choose how t
 for a ZX Spectrum's, a Commodore 64's or an MSX1's, and compare the result with the
 original, pixel for pixel, before saving it as a PNG or as the machine's
 own files. The same settings give the same pixels and files as the
-[command-line tool](../cli/README.md), for pictures without transparency
-(see below).
+[command-line tool](../cli/README.md) (see below).
 
 > **Status: version 2.3,** on GitHub Pages: designed, checked for
 > accessibility, and checked in three browser engines. Version 3 is
@@ -186,19 +185,24 @@ fills the page, and the settings open over it (see below).
 6. **Or on the command line.** The `>_` button left of the download shows
    the result as a command for the command-line tool, to copy: "The same
    PNG on the command line:", then
-   `npx puregrain@0.4.0 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png`.
+   `npx puregrain@0.7 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png`.
    Run in the picture's folder, it writes the very file the download
-   gives. The version is the one the page runs, and every setting is
-   written out, the command-line tool's defaults included, so a later
-   release can't change what it gives. For a machine, the format in the
-   heading is a menu: choosing one changes the command and the download's
-   button, without downloading. A ZX Spectrum tape is written under the
-   picture's name (`photo.tap`), so the name on the tape is the page's.
+   gives. The version is the major and minor one the page runs (0.7 of
+   0.7.0): its later patches take the same options and give the same
+   results, while a later minor release, which may change them, isn't
+   used. Every setting is written out, the command-line tool's defaults
+   included, so a change of defaults can't change what it gives either.
+   For a machine, the format in the heading is a menu: choosing one
+   changes the command and the download's button, without downloading.
+   A ZX Spectrum tape's command ends with `--tape-name`, the name the
+   page gives the tape (the picture's, `photo`), since the command-line
+   tool would otherwise take the download's name.
    The copy button (or Ctrl+C while the box is open) puts the command on
    the clipboard; where the browser refuses, the command is selected,
-   for Ctrl+C by hand. For a fitted picture or one with transparent
-   parts there's no command yet: the command-line tool can't prepare
-   them. Not on phones.
+   for Ctrl+C by hand. A fitted picture's command has `--fit`, and
+   one whose background shows (around a fitted picture, or under
+   transparent parts) `--background RRGGBB` unless it's white, the
+   command-line tool's default. Not on phones.
 
 **On a phone,** the settings open from the sliders button in the
 header, once a picture is loaded, over the whole screen. After the first
@@ -265,7 +269,10 @@ hand:
 | Error diffusion | `--kernel NAME` (`none`, `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`) |
 | Serpentine: every other row right to left | `--serpentine` |
 | Ordered dithering (Bayer map) | `--bayer N` |
+| The name on a ZX Spectrum tape (the picture's, on the page) | `--tape-name NAME` |
 | Turn the picture gray first | `--gray` |
+| Fit the picture to the screen | `--fit` |
+| Background, under transparent parts and around a fitted picture | `--background RRGGBB` (`ffffff`, white, the default) |
 | Gamma | `--gamma NAME` (`off`, `1.2`, `1.5`, `1.8`, `srgb`) |
 
 A downloaded file's name spells these options:
@@ -282,13 +289,10 @@ A PNG's bytes aren't: the browser writes its own PNGs (Firefox: 8-bit
 RGBA), while the command-line tool writes gray results as grayscale PNGs
 and color ones as RGB.
 
-**Not yet for a picture with transparent parts, or a fitted one:** the
-page puts transparent parts onto the background color, while the
-command-line tool ignores transparency and dithers the colors the file
-stores under them; and the command-line tool can't fit a picture yet.
-Both are planned for it, with the page's rules (`--background`,
-`--fit`). Until then, a fitted picture saved as a PNG and given to the
-command-line tool gives the same result.
+A picture with transparent parts, or a fitted one, is prepared by the
+same rules in both (puregrain's `Puregrain.Preprocess`), so their
+results are the same too: `--background` and `--fit` need puregrain
+0.7.0 or later on the command line.
 
 ## Privacy
 
@@ -523,7 +527,9 @@ ideally in each of the browsers above:
    fit stays on for the next picture, and unticking it brings the poster
    back. A picture with transparency (a PNG icon) shows the background's
    color picker, and a new color changes what's under the transparent
-   parts.
+   parts. The `>_` button's command has `--fit` for a fitted picture,
+   and `--background` with the color where the background shows and
+   isn't white; run, it writes the very file.
 11. A run of more than 10 seconds (a picture of 10 megapixels or more)
    shows the time left after a few seconds, counting down in steps, and
    keeps it to the end; a short run shows none.

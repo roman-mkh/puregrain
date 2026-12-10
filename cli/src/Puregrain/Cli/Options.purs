@@ -8,6 +8,10 @@ module Puregrain.Cli.Options
   , FormatName(..)
   , GammaName(..)
   , QuantizerChoice(..)
+  , Background
+  , white
+  , backgroundHex
+  , defaultTapeName
   , Options
   , Command(..)
   , allKernels
@@ -34,8 +38,10 @@ import Prelude
 
 import Control.Alt ((<|>))
 import Data.Array as Array
+import Data.Char (toCharCode)
 import Data.Either (Either(..))
 import Data.Generic.Rep (class Generic)
+import Data.Int (hexadecimal)
 import Data.Int as Int
 import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe, optional)
 import Data.Show.Generic (genericShow)
@@ -143,6 +149,20 @@ derive instance Generic QuantizerChoice _
 instance Show QuantizerChoice where
   show = genericShow
 
+-- | The color under a picture's transparent parts, and around a fitted
+-- | picture that doesn't fill the screen: each channel 0 to 255.
+type Background = { r :: Int, g :: Int, b :: Int }
+
+-- | The default background, as in puregrain lab.
+white :: Background
+white = { r: 255, g: 255, b: 255 }
+
+-- | As `--background` takes it: six hex digits, lowercase.
+backgroundHex :: Background -> String
+backgroundHex c = joinWith "" (map two [ c.r, c.g, c.b ])
+  where
+  two v = (if v < 16 then "0" else "") <> Int.toStringAs hexadecimal v
+
 type Options =
   { input :: String
   , output :: String
@@ -152,6 +172,11 @@ type Options =
   , format :: FormatName
   , gray :: Boolean
   , gamma :: GammaName
+  , background :: Background
+  , fit :: Boolean
+  -- `--tape-name`, given only with a tape output (`resolve`); without it,
+  -- the tape is named after the output file (`Pipeline.tapeNameOf`).
+  , tapeName :: Maybe String
   }
 
 -- | What a command line asks for: the engine's self-check, or dithering.
@@ -360,6 +385,41 @@ gammaChoice = eitherReader \s ->
     Just (Tuple _ g) -> Right g
     Nothing -> Left ("unknown gamma \"" <> s <> "\"; use one of: " <> joinWith ", " (map fst gammas))
 
+-- | `--background`'s color: six hex digits, `RRGGBB`, in any case. Without
+-- | a `#`, which a shell takes for a comment unless it's quoted; a quoted
+-- | one is rejected with the advice to drop it.
+backgroundColor :: ReadM Background
+backgroundColor = eitherReader \s ->
+  if CodeUnits.take 1 s == "#" then Left ("write the background without its #: --background " <> CodeUnits.drop 1 s)
+  else case Array.all hexDigit (CodeUnits.toCharArray s), CodeUnits.length s == 6 of
+    true, true -> case map (\i -> Int.fromStringAs hexadecimal (CodeUnits.slice i (i + 2) s)) [ 0, 2, 4 ] of
+      [ Just r, Just g, Just b ] -> Right { r, g, b }
+      _ -> wrong s
+    _, _ -> wrong s
+  where
+  hexDigit c = CodeUnits.contains (Pattern (CodeUnits.singleton c)) "0123456789abcdefABCDEF"
+  wrong s = Left ("the background must be six hex digits, RRGGBB (ffffff is white), got \"" <> s <> "\"")
+
+-- | A tape's name when its output file's name leaves nothing printable
+-- | (`фото.tap`), as puregrain lab names it (decision 21 in
+-- | web/ROADMAP.md); the library would write 10 spaces.
+defaultTapeName :: String
+defaultTapeName = "puregrain"
+
+-- | `--tape-name`'s name: 1 to 10 characters, printable ASCII (codes 32 to
+-- | 126), what a Spectrum tape's header holds. Rejected rather than cut, as
+-- | the name was typed on purpose; empty rejected too, most likely a
+-- | script's empty variable.
+tapeNameValue :: ReadM String
+tapeNameValue = eitherReader \s ->
+  let
+    codes = map toCharCode (CodeUnits.toCharArray s)
+  in
+    if s == "" then Left "a tape name needs at least one character"
+    else if Array.length codes > 10 then Left ("a tape name has at most 10 characters, \"" <> s <> "\" has " <> show (Array.length codes))
+    else if Array.any (\c -> c < 32 || c > 126) codes then Left ("a tape name may hold only printable ASCII characters (codes 32 to 126), \"" <> s <> "\" has others")
+    else Right s
+
 -- | At most one of --threshold, --levels and --palette; none means the
 -- | default, which depends on --bayer (see `resolve`).
 quantizer :: Parser (Maybe QuantizerChoice)
@@ -389,11 +449,14 @@ type RawOptions =
   , format :: Maybe FormatName
   , gray :: Boolean
   , gamma :: GammaName
+  , background :: Background
+  , fit :: Boolean
+  , tapeName :: Maybe String
   }
 
 rawOptions :: Parser RawOptions
 rawOptions = ado
-  input <- strArgument (metavar "INPUT.png" <> help "image to dither (any PNG; alpha is ignored)")
+  input <- strArgument (metavar "INPUT.png" <> help "image to dither (any PNG; transparent parts are put onto --background)")
   output <- strArgument
     ( metavar "OUTPUT"
         <> help ("where to write the result; its extension, " <> orList (map ("." <> _) (Array.concatMap extensionsOf allFormats)) <> ", picks the format unless --format is given")
@@ -457,6 +520,15 @@ rawOptions = ado
               <> machineName Msx1Screen2 <> " on a 256x192 image"
           )
     )
+  tapeName <- optional $ option tapeNameValue
+    ( long "tape-name" <> metavar "NAME"
+        <> help
+          ( "the name on a tape (" <> formatName Tap
+              <> " output), which the Spectrum shows while loading it: 1 to 10 printable ASCII characters (default: the output file's name without its directory and extension, printable ASCII only, cut to 10; "
+              <> defaultTapeName
+              <> " when nothing is left)"
+          )
+    )
   gray <- switch
     ( long "gray"
         <> help ("convert a color input to gray first: luma with --gamma " <> gammaName GammaOff <> ", else the gray that gives off as much light as the color")
@@ -469,7 +541,15 @@ rawOptions = ado
               <> " (linear light); it doesn't adjust the picture"
           )
     )
-  in { input, output, kernel, serpentine, quantizer: q, bayer, machine, machinePalette, machineBackground, format, gray, gamma }
+  background <- option backgroundColor
+    ( long "background" <> metavar "RRGGBB" <> value white
+        <> help "the color under transparent parts, and around a picture --fit leaves smaller than the screen: six hex digits, without # (default: ffffff, white); mixed in the light of --gamma"
+    )
+  fit <- switch
+    ( long "fit"
+        <> help "fit the picture to --machine's screen: scaled down, never up, to cover it, centered, cropped where it overflows, --background where it doesn't reach; by area averaging, in the light of --gamma"
+    )
+  in { input, output, kernel, serpentine, quantizer: q, bayer, machine, machinePalette, machineBackground, format, gray, gamma, background, fit, tapeName }
   where
   onlyFull = Array.filter (\m -> machinePalettesOf m == [ FullPalette ]) allMachines
 
@@ -499,7 +579,7 @@ programName = "puregrain"
 -- | `spago.yaml` read at run time: a bundled CLI, on npm later, won't have
 -- | that file.
 version :: String
-version = "0.6.0"
+version = "0.7.0"
 
 parserInfo :: ParserInfo RawCommand
 parserInfo = info (rawCommand <**> versionOption <**> helper)
@@ -517,7 +597,8 @@ parserInfo = info (rawCommand <**> versionOption <**> helper)
             <> "Art Studio picture. --machine c64-multicolor dithers to its multicolor screen, pixels "
             <> "twice as wide, the background and up to three colors per cell; as .prg it writes a C64 "
             <> "program that shows it, as .koa (or .kla) a Koala Painter picture. --machine msx1-screen2 dithers to the MSX1's SCREEN 2, two colors per "
-            <> "8x1 cell; as .sc2 it writes the screen file that MSX Disk BASIC loads with BLOAD. --gamma keeps the light by a curve instead of the stored values' average; "
+            <> "8x1 cell; as .sc2 it writes the screen file that MSX Disk BASIC loads with BLOAD. "
+            <> "--fit fits a picture of any size to the machine's screen; a picture's transparent parts are put onto --background. --gamma keeps the light by a curve instead of the stored values' average; "
             <> "--check-engine checks the curves' arithmetic on this JavaScript engine."
         )
   )
@@ -549,7 +630,12 @@ versionOption = infoOption (programName <> " " <> version)
 -- | which is also `--bayer`'s default; without one it would silently
 -- | change nothing. Zhou-Fang raises the threshold by noise, which
 -- | ordered dithering would ignore, since its map sets the threshold
--- | already: so not with `--bayer`, in levels or in cells.
+-- | already: so not with `--bayer`, in levels or in cells. `--fit` fits
+-- | the picture to a machine's screen, so it needs `--machine`.
+-- | `--background` is accepted with every mode, also where it doesn't
+-- | show (an opaque picture, not fitted): the CLI knows only after reading
+-- | the picture, and a default that does nothing is normal. `--tape-name`
+-- | names a tape, so it needs a `tap` output.
 resolve :: RawOptions -> Either String Options
 resolve raw = ado
   quantizer <- case raw.machine of
@@ -561,7 +647,9 @@ resolve raw = ado
   format <- formatOf raw.format raw.output >>= formatChoice
   serpentine <- serpentineChoice
   _ <- kernelChoice
-  in { input: raw.input, output: raw.output, kernel, serpentine, quantizer, format, gray: raw.gray, gamma: raw.gamma }
+  fit <- fitChoice
+  tapeName <- tapeNameChoice
+  in { input: raw.input, output: raw.output, kernel, serpentine, quantizer, format, gray: raw.gray, gamma: raw.gamma, background: raw.background, fit, tapeName }
   where
   defaultKernel = if isJust raw.bayer then NoDiffusion else FloydSteinberg
   kernel = fromMaybe defaultKernel raw.kernel
@@ -569,6 +657,14 @@ resolve raw = ado
     | kernel == ZhouFang && isJust raw.bayer =
         Left ("--kernel " <> kernelName ZhouFang <> " can't be combined with --bayer: the Bayer map sets the threshold already, so Zhou-Fang's noise would be ignored; --kernel " <> kernelName Ostromoukhov <> " gives the hybrid with weights by tone")
     | otherwise = Right unit
+  fitChoice
+    | raw.fit && not (isJust raw.machine) = Left "--fit needs --machine: it fits the picture to a machine's screen"
+    | otherwise = Right raw.fit
+  tapeNameChoice = case raw.tapeName of
+    Nothing -> Right Nothing
+    Just name -> formatOf raw.format raw.output >>= \f ->
+      if f == Tap then Right (Just name)
+      else Left ("--tape-name needs a tape: a ." <> formatName Tap <> " output, or --format " <> formatName Tap <> "; only a tape has a name")
   serpentineChoice
     | not raw.serpentine || kernel /= NoDiffusion = Right raw.serpentine
     | isJust raw.kernel = Left ("--serpentine needs error diffusion: with --kernel " <> kernelName NoDiffusion <> ", no error is passed on, so the rows' direction changes nothing")

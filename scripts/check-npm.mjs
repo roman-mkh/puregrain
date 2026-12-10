@@ -12,7 +12,8 @@
 //      `puregrain`, whatever the link's file is called;
 //   3. the installed command's files equal the launcher's, byte for byte,
 //      for gray, color, a gamma, a palette, a Bayer map, serpentine
-//      scanning and the machines' files;
+//      scanning, the machines' files, a picture with transparency onto a
+//      background and a picture fitted to a screen;
 //   4. nothing can be imported from the package but its package.json;
 //   5. the third-party notices list every PureScript package esbuild puts
 //      into the CLI's bundle and into puregrain lab's, each with its
@@ -25,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { PNG } from 'pngjs';
 import { packagesOf } from './third-party-notices.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,6 +55,13 @@ try {
   for (const [pattern, size] of [['gray', '512'], ['color', '512'], ['color', '256x192'], ['color', '320x200']]) {
     run('node', ['scripts/generate-images.mjs', '--pattern', pattern, '--size', size, '--out', inputs]);
   }
+  // And a picture with transparency: every value at every alpha.
+  const everyAlpha = new PNG({ width: 256, height: 256 });
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const i = (y * 256 + x) * 4;
+    everyAlpha.data.set([y, 255 - y, (y * 37) % 256, x], i);
+  }
+  writeFileSync(join(inputs, 'every-alpha.png'), PNG.sync.write(everyAlpha));
 
   // 1. The tarball, packed as npm publish would pack it.
   const [packed] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', tmp], { cwd: 'npm/dist' }));
@@ -91,6 +100,8 @@ try {
     ['color-256x192.png', 'tap', ['--machine', 'zx-spectrum', '--bayer', '2']],
     ['color-320x200.png', 'prg', ['--machine', 'c64-hires', '--bayer', '2']],
     ['color-320x200.png', 'koa', ['--machine', 'c64-multicolor', '--machine-background', 'blue', '--bayer', '2']],
+    ['every-alpha.png', 'png', ['--levels', '4', '--background', '2a5ac8', '--gamma', 'srgb']],
+    ['color-512.png', 'sc2', ['--machine', 'msx1-screen2', '--fit', '--background', '2a5ac8']],
   ];
   // The same file name for both, in two folders: a tape carries its name.
   mkdirSync(join(tmp, 'installed'));

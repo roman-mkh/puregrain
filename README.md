@@ -111,8 +111,13 @@ pixels.
   with ordered dithering or error diffusion inside the cells. Written as
   a PNG, or as the machine's own files: the Spectrum's screen file and a
   tape that loads it, a C64 program that shows the picture, Art Studio
-  and Koala Painter pictures, and the MSX's screen file for `BLOAD`. See
+  and Koala Painter pictures, and the MSX's screen file for `BLOAD`. A
+  picture of any size can be fitted to the screen first. See
   [docs/machine-screens/](docs/machine-screens/README.md).
+- **Preparing a picture:** transparent parts put onto a background color,
+  and a picture fitted to a screen by area averaging, in the chosen gamma's
+  light, by the same rules in the library (`Puregrain.Preprocess`), the
+  command-line tool and puregrain lab.
 - **In memory or as a stream** (the library): dither a whole image at once, or a lazy
   stream of rows, each dithered only when it's needed, so only the rows in
   flight are in memory and the input can even be endless. Or go one row
