@@ -136,9 +136,15 @@ checklist in step.
   without any event: not handled yet (TODO.md, a watchdog).
 - **The command line** (v2.11, decision 40): `Puregrain.Web.Command`
   builds the line from the settings, whose ids are the CLI's names, for
-  the download button's format (`State.commandOf`, `currentFormat`); a
-  tape is written as `<picture>.tap` (`outputOf`), since the CLI names
-  a tape after its file. The `>_` button (`cliButtonRef`) and its box
+  the download button's format (`State.commandOf`, `currentFormat`),
+  the output under the download's own name. Since v2.14 it pins the
+  package's major and minor version (`npx puregrain@0.7`, `majorMinor`:
+  a patch never changes output or options), and a tape's line ends
+  with `--tape-name` and the name the page gives the tape
+  (`Save.tapeName`, the picture's stem, `puregrain` when nothing
+  printable is left), so the CLI writes the same tape whatever the
+  file's name; until then a tape was written as `<picture>.tap`, named
+  by the CLI after its file, with a note. The `>_` button (`cliButtonRef`) and its box
   (`commandBoxRef`) sit in `.bar-actions`, the box absolute, its right
   edge at the bar's end; its point's offset (`commandPoint`) is measured
   when it opens and on `resize` (`placePoint`). The format in its
@@ -905,7 +911,10 @@ stay on the host.
   160 × 120 picture fitted to the MSX1 on 2a5ac8 (PNG, `.sc2`); each
   download's line has `--fit` exactly when fitted and `--background`
   exactly when the background shows and isn't white, and gives the
-  download: 267 checks, in 253 s.
+  download: 267 checks, in 253 s. Since 2026-12-10 the lines start
+  `npx puregrain@MAJOR.MINOR` (`PINNED`, from `spago.yaml`), every
+  output is the download's own name, and TAP chosen on `zx.png` gives a
+  line ending `--format tap --tape-name zx`, with no note.
 - **The phone's hint** (2026-12-01, v2.10): in a context of its own at
   393 pixels, none before a picture; after the first one, below the
   header, its right edge at the theme switch's, its point under the

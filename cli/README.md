@@ -63,7 +63,8 @@ keep them.
 puregrain INPUT.png OUTPUT [-k|--kernel NAME] [--serpentine]
           [--threshold T | --levels N | --palette NAME] [--bayer N]
           [--machine NAME] [--machine-palette NAME] [--machine-background COLOR]
-          [--format NAME] [--gray] [--gamma NAME] [--background RRGGBB] [--fit]
+          [--format NAME] [--tape-name NAME] [--gray] [--gamma NAME]
+          [--background RRGGBB] [--fit]
 puregrain --check-engine
 puregrain --version
 ```
@@ -84,6 +85,7 @@ puregrain --version
 | `--machine-palette` | `full`, `normal`, `bright` | `full` | Which of the machine's colors the cells may use. On the ZX Spectrum, `normal` is without BRIGHT, `bright` is BRIGHT only, with black; the other machines offer only `full`. Needs `--machine`. |
 | `--machine-background` | a C64 color's name or code: `black` (0), `white` (1), `red` (2), `cyan` (3), `purple` (4), `green` (5), `blue` (6), `yellow` (7), `orange` (8), `brown` (9), `light-red` (10), `dark-grey` (11), `grey` (12), `light-green` (13), `light-blue` (14), `light-grey` (15) | `black` | The background of `--machine c64-multicolor`: the one color every cell may use, besides up to three of its own; also the border in a `.prg`. Only that screen has one. |
 | `--format` | `png`, `scr`, `tap`, `prg`, `art`, `koa`, `sc2` | from `OUTPUT`'s extension | The output file's format, for an output name whose extension doesn't say it, or to override it: `--format png` writes a PNG under any name. `scr` is the ZX Spectrum's own screen file, `tap` a tape image that loads and shows it, both for `--machine zx-spectrum` on a 256×192 image; `prg` is a C64 program that shows it, for `--machine c64-hires` or `c64-multicolor` on a 320×200 image, `art` an Art Studio picture, for `c64-hires`, and `koa` a Koala Painter picture, for `c64-multicolor`; `sc2` is the MSX's screen file, which Disk BASIC's `BLOAD` shows, for `--machine msx1-screen2` on a 256×192 image. See [Machine screens](#machine-screens). |
+| `--tape-name` | `NAME`, 1 to 10 printable ASCII characters | the output file's name | The name on a tape (`.tap` output), which the Spectrum shows while loading it. Without it, the output file's name without its directory and extension, printable ASCII only, cut to 10 characters; `puregrain` when nothing is left (`фото.tap`). Needs a tape output. |
 | `--gray` | | off | Converts a color input to gray before dithering: by luma with `--gamma off`, else to the gray that gives off as much light as the color. See [How the output is chosen](#how-the-output-is-chosen). |
 | `--gamma` | `off`, `1.2`, `1.5`, `1.8`, `srgb` | `off` | How the screen turns the stored values into light, which the dithering then keeps: the error and the ordered patterns work in that light. `off` (also `1.0` or `1`) keeps the stored values' average, as dithering traditionally does; `srgb` is linear light. It doesn't adjust the picture. See [Gamma](#gamma). |
 | `--background` | `RRGGBB`, six hex digits without `#`, in any case | `ffffff` (white) | The color under a picture's transparent parts, and around a picture `--fit` doesn't stretch to the screen's edges. Mixed in the light of `--gamma`. Accepted where it doesn't show. See [Transparency and fitting](#transparency-and-fitting). |
@@ -110,7 +112,7 @@ holds the ZX Spectrum's screen, so it needs `--machine zx-spectrum`; a
 `.prg` holds a C64 screen, so it needs `--machine c64-hires` or
 `c64-multicolor`; an `.art` holds a hires screen, so it needs `--machine
 c64-hires`; a `.koa` or `.kla` holds a multicolor screen, so it needs
-`--machine c64-multicolor`; an `.sc2` holds an MSX1 SCREEN 2, so it needs `--machine msx1-screen2`. An
+`--machine c64-multicolor`; an `.sc2` holds an MSX1 SCREEN 2, so it needs `--machine msx1-screen2`; `--tape-name` needs a tape. An
 output whose extension names no format, `out.jpg` say, is rejected
 unless `--format` says what to write.
 
@@ -324,8 +326,8 @@ are described in [docs/machine-screens/](../docs/machine-screens/README.md).
     open (Fuse: File → Open SCR Screenshot).
   - `.tap`: a Spectrum tape that loads and shows the picture by itself.
     Open it in an emulator, or type `LOAD ""` on a Spectrum. The name on
-    the tape is the output file's name, without its directory and
-    extension, cut to 10 characters.
+    the tape is `--tape-name`'s, or else the output file's name, without
+    its directory and extension, cut to 10 characters.
   - `.prg`: a C64 program that shows the picture by itself, 14,145 bytes,
     hires or multicolor. Open it in an emulator, which starts it, or
     `LOAD` and `RUN` it on a C64; a key ends it, and the screen is as
@@ -485,9 +487,10 @@ npm run dither-cli -- samples/color-256x192.png samples/zx-flat.png --machine zx
 # a poster in the Spectrum's style, at 512×512 (the CLI notes the size)
 npm run dither-cli -- samples/color-512.png samples/zx-poster.png --machine zx-spectrum --bayer 2
 
-# the Spectrum's own screen file, and a tape that loads it (256×192 only)
+# the Spectrum's own screen file, and a tape that loads it (256×192 only),
+# the tape named COLORS while it loads
 npm run dither-cli -- samples/color-256x192.png samples/zx-bayer2.scr --machine zx-spectrum --bayer 2
-npm run dither-cli -- samples/color-256x192.png samples/zx-bayer2.tap --machine zx-spectrum --bayer 2
+npm run dither-cli -- samples/color-256x192.png samples/zx-bayer2.tap --machine zx-spectrum --bayer 2 --tape-name COLORS
 
 # the C64's hires screen, with the 2×2 Bayer map and with Atkinson
 npm run dither-cli -- samples/color-320x200.png samples/c64-bayer2.png --machine c64-hires --bayer 2

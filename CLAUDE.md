@@ -150,8 +150,14 @@ from the code alone.
   PNG (any size works, e.g. a poster), an error with any machine's file (exit
   1, no file), each naming `--fit`. `screenFile` maps a dithered screen to its encoder (`Zx.toScr`),
   `tapeFile` to its tape writer (`Zx.toTap`, 2026-10-16, `--format tap`),
-  with the name from `tapeName`: the output file's name without directory
-  and extension, printable ASCII only, cut to 10. For a C64 screen both
+  with the name from `tapeNameOf`: `--tape-name NAME` (2026-12-10, for
+  0.7.0: 1 to 10 printable ASCII characters, checked by optparse; `resolve`
+  rejects it without a `tap` output), or else `tapeName`, the output
+  file's name without directory and extension, printable ASCII only, cut
+  to 10, `defaultTapeName` (`puregrain`, the lab's choice) when nothing
+  is left (10 spaces until then: `фото.tap`). The lab's command line
+  passes the page's name with it, so the CLI writes the download's tape
+  under any file name; `check:cli`'s check 25. For a C64 screen both
   are `Left` (the options never ask for them). `programFile`
   (2026-10-17, `--format prg`) maps a C64 hires screen to
   `C64.toHiresPrg`, a `.prg` with a BASIC viewer, and a multicolor screen
@@ -1874,7 +1880,8 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   (v2.11), which pins the published CLI: the lab deploys with every push
   to `master`, so from the merge until `npm publish` its lines named a
   version not yet on npm; accepted once, kept short by going straight
-  through the steps (deploying the lab from tags instead: to decide).
+  through the steps (deploying the lab from tags instead: deferred with
+  independent releases, 2026-12-10, below).
 - **0.6.0 was published on 2026-12-07** (19:10 UTC): tag `v0.6.0` on
   `efa1850`, the merge commit of PR #14 (the branch `c64-multicolor`),
   after `a553d5d` ("Release 0.6.0"); registry job
@@ -1912,6 +1919,16 @@ sync writer, which silently wrote every "grayscale" image as RGBA.
   last 24 hours. The same daily jobs add new versions to the package
   set if they compile with it, so `spago install puregrain` works in
   package-set projects from the day after a release.
+- **A patch never changes output or options** (decided 2026-12-10,
+  before 1.0 as after it; CONTRIBUTING.md, "Versions"): an output change,
+  even a bug fix's, is a minor version. So the lab's command line pins
+  major.minor (`npx puregrain@0.7`, since v2.14), and every patch serves
+  it. **Independent releases** of the library, the npm package and the
+  lab (tags `npm-vX.Y.Z`, `lab-v2.N`, the lab deployed from its tags)
+  were designed and deferred the same day (the user: independent
+  versions need independent projects): one version for the library and
+  npm, the lab deployed from `master`, a branch merged with its release;
+  the design in TODO.md, "Future directions".
 - **Dashes (decided 2026-10-08):** code — string literals, test names,
   messages, config values such as `spago.yaml`'s `description` — uses
   only the ASCII hyphen `-`: in ranges (`0-255`), name pairs

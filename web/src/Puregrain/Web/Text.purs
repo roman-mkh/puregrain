@@ -134,7 +134,6 @@ texts
      , commandHeading :: { before :: String, after :: String }
      , commandFormat :: String
      , formatLabel :: Format -> String
-     , tapeNote :: String
      , copyCommand :: String
      , copied :: String
      , commandCopied :: String
@@ -451,7 +450,6 @@ texts =
       Art -> "ART"
       Koa -> "KOA"
       Sc2 -> "SC2"
-  , tapeNote: "The tape is written under the picture's name, as the page names it: the command-line tool names a tape after its file."
   , copyCommand: "Copy the command"
   , copied: "Copied"
   , commandCopied: "Command copied."

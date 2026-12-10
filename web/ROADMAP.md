@@ -290,7 +290,12 @@ users is a separate task, see TODO.md.)
   the background shows and isn't white, `--background RRGGBB`.
   `check:web` compares these results with the CLI's own runs with the two
   options (before, with the CLI's runs on pictures prepared in Node by the
-  page's code), and runs their lines. As with v2.12, the lines run only
+  page's code), and runs their lines. Also with that release: the line
+  pins the major and minor version, `npx puregrain@0.7`, which every 0.7
+  patch serves (the patch rule, CONTRIBUTING.md, "Versions"), and a tape's
+  line writes the download's own name with `--tape-name` (the CLI's new
+  option), the page's name for the tape, instead of `<picture>.tap` and
+  its note. As with v2.12, the lines run only
   once a release with the two options is on npm, so the branch goes into
   `master` with that release.
 - **v3:** several results kept and compared; magnifying with synchronized
@@ -1056,7 +1061,9 @@ these decisions are phase 6's reference (the user).
       bar turning into the line (the user's sketch B: it hid the zoom and
       the progress).
     - **The line:** `npx puregrain@VERSION picture output options`, pinned
-      to the library version the page runs, with every setting written
+      to the library version the page runs (its major and minor since
+      v2.14, `@0.7`: a patch never changes output or options,
+      CONTRIBUTING.md), with every setting written
       out, the CLI's defaults included (the user's request, so a change of
       defaults can't change it; only `--serpentine`, `--gray` and
       `--bayer N` are absent when off, having no value for off). The
@@ -1081,7 +1088,8 @@ these decisions are phase 6's reference (the user).
       after its file, the page after the picture, so this keeps the tape's
       name and bytes the download's (the user's choice of three; a
       `--tape-name` option is a later idea, TODO.md). A note under the
-      line says so.
+      line says so. Since v2.14 the line writes the download's own name
+      and `--tape-name` with the page's name, and the note is gone.
     - **Copy:** a copy icon at the heading's end, "Copy the command";
       a toast pointing to it, "Copied" with ✓ in the accent, or "Couldn't
       copy: it's selected, press Ctrl+C" with ✕ in the warning color (the
@@ -1258,7 +1266,8 @@ package facts are in `web/CLAUDE.md`.
 - **The tape's name:** the CLI's `tapeName`, on the picture's name (the
   name without its extension, codes 32 to 126 only, the first 10). The
   library takes an empty name too (10 spaces on the tape); `puregrain`
-  instead is the page's choice (decision 21).
+  instead is the page's choice (decision 21), and the CLI's too since
+  0.7.0 (v2.14, with `--tape-name`).
 - **Defaults:** the CLI's kernel is Floyd–Steinberg (none with
   `--bayer`); the page keeps none and shows the hint (decisions 16, 21).
 - **Download names:** the colors' part is the machine's name, with its

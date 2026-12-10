@@ -841,3 +841,55 @@ $cli $out/color-512.png $out/fit/none.png --fit >/dev/null 2>$out/fit/none.err |
 [ "$code" -eq 1 ] && [ ! -e $out/fit/none.png ] && grep -q "\-\-fit needs --machine" $out/fit/none.err \
   && pass "--fit without --machine: rejected (exit 1), no file written" \
   || fail "--fit without --machine: exit code $code, error: $(cat $out/fit/none.err)"
+
+# 25. --tape-name: both headers of the tape hold the name given, padded
+#     with spaces to 10, and the tape is check 9's otherwise (the same run
+#     with another name: only the two headers' names and checksums
+#     differ); a name starting with "-" is taken as the name. Without it,
+#     a file name with nothing printable left names the tape "puregrain",
+#     as puregrain lab does. With any output but a tape, or a name the
+#     header can't hold, it's rejected (exit 1, no file).
+mkdir -p $out/tape
+tapeNames() {
+  node -e '
+    const tap = require("fs").readFileSync(process.argv[1]);
+    const names = [];
+    for (let at = 0; at < tap.length; at += 2 + (tap[at] | (tap[at + 1] << 8)))
+      if (tap[at + 2] === 0) names.push(JSON.stringify(String.fromCharCode(...tap.subarray(at + 4, at + 14))));
+    console.log(names.join(" "));' "$1"
+}
+# The tape's bytes but for its headers' names and checksums (bytes 4-13 and
+# the header block's last byte, at 20).
+tapeBody() {
+  node -e '
+    const tap = require("fs").readFileSync(process.argv[1]);
+    const kept = [];
+    for (let at = 0; at < tap.length; ) {
+      const n = tap[at] | (tap[at + 1] << 8);
+      const block = Buffer.from(tap.subarray(at, at + 2 + n));
+      if (block[2] === 0) { block.fill(0, 4, 14); block[2 + n - 1] = 0; }
+      kept.push(block);
+      at += 2 + n;
+    }
+    process.stdout.write(Buffer.concat(kept).toString("hex"));' "$1"
+}
+for named in "acme" "SUNSET 84" "-x"; do
+  $cli $out/color-256x192.png $out/tape/named.tap --machine zx-spectrum --kernel atkinson --tape-name "$named" >/dev/null
+  padded=$(printf '%-10s' "$named")
+  [ "$(tapeNames $out/tape/named.tap)" = "\"$padded\" \"$padded\"" ] && [ "$(tapeBody $out/tape/named.tap)" = "$(tapeBody $out/zx-color.tap)" ] \
+    && pass "--tape-name \"$named\": both headers named \"$padded\", the rest check 9's tape" \
+    || fail "--tape-name \"$named\": the headers' names $(tapeNames $out/tape/named.tap), or the rest differs from check 9's tape"
+done
+cp $out/color-256x192.png "$out/tape/фото.png"
+$cli "$out/tape/фото.png" "$out/tape/фото.tap" --machine zx-spectrum --bayer 2 >/dev/null
+[ "$(tapeNames "$out/tape/фото.tap")" = '"puregrain " "puregrain "' ] \
+  && pass "фото.tap, without --tape-name: the tape named \"puregrain\", nothing printable being left of the file's name" \
+  || fail "фото.tap, without --tape-name: the headers' names $(tapeNames "$out/tape/фото.tap")"
+for wrong in "out.png|acme|--tape-name needs a tape" "out.scr|acme|--tape-name needs a tape" "out.tap|abcdefghijk|at most 10 characters" "out.tap|schön|only printable ASCII" "out.tap||at least one character"; do
+  IFS='|' read -r output named says <<<"$wrong"
+  code=0
+  $cli $out/color-256x192.png $out/tape/rejected-$output --machine zx-spectrum --tape-name "$named" >/dev/null 2>$out/tape/rejected.err || code=$?
+  [ "$code" -eq 1 ] && [ ! -e $out/tape/rejected-$output ] && grep -q -- "$says" $out/tape/rejected.err \
+    && pass "--tape-name \"$named\" with $output: rejected (exit 1), no file written: $says" \
+    || fail "--tape-name \"$named\" with $output: exit code $code, error: $(cat $out/tape/rejected.err)"
+done

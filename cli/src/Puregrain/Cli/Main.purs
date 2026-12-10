@@ -24,7 +24,7 @@ import Node.FS.Sync (writeFile)
 import Node.Process (argv, exit', setExitCode)
 import Options.Applicative (ParserResult(..), handleParseResult, renderFailure)
 import Puregrain.Cli.Options (Command(..), FormatName(..), GammaName(..), Options, describeQuantizer, gammaName, kernelName, parseOptions, programName)
-import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, koalaFile, gammaOf, isNeutral, paramsOf, pipelineFor, prepare, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (Pipeline(..), artStudioFile, ditherScreen, koalaFile, gammaOf, isNeutral, paramsOf, pipelineFor, prepare, programFile, sc2File, scansSerpentine, screenFile, screenImage, screenSizeCheck, tapeFile, tapeNameOf, toNeutral)
 import Puregrain.Cli.Png (readRgbaRows, writeGrayRows, writeRgbRows)
 import Puregrain.Cli.Timing (timed)
 -- A specialty module, outside the facade, imported directly as an
@@ -118,7 +118,7 @@ run opts = do
           writeBytes opts.output bytes
           log $ "Wrote " <> opts.output <> " (ZX Spectrum screen, " <> show (Array.length bytes) <> " bytes)"
         Tap -> do
-          bytes <- either throw pure (tapeFile (tapeName opts.output) out)
+          bytes <- either throw pure (tapeFile (tapeNameOf opts) out)
           writeBytes opts.output bytes
           log $ "Wrote " <> opts.output <> " (ZX Spectrum tape, " <> show (Array.length bytes) <> " bytes)"
         Prg -> do

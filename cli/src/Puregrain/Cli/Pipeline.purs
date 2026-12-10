@@ -15,6 +15,7 @@ module Puregrain.Cli.Pipeline
   , koalaFile
   , sc2File
   , tapeName
+  , tapeNameOf
   , Prepared
   , prepare
   , screenOf
@@ -45,7 +46,7 @@ import Partial.Unsafe (unsafeCrashWith)
 -- The cells and the machines aren't in the facade (a specialty, "start
 -- closed"), so the CLI imports them directly, as any application would.
 import Puregrain.Cells (CellQuantizer, ditherCellsBy, nearestInCell, orderedInCell)
-import Puregrain.Cli.Options (Background, FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), backgroundHex, formatName, splitFileName)
+import Puregrain.Cli.Options (Background, FormatName(..), GammaName(..), KernelName(..), MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), backgroundHex, defaultTapeName, formatName, splitFileName)
 import Puregrain.Preprocess (fit, flatten, placement)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
@@ -195,12 +196,19 @@ sc2File = case _ of
   C64HiresDithered _ -> Left "an .sc2 file holds an MSX1 SCREEN 2, not a C64's screen"
   C64MulticolorDithered _ -> Left "an .sc2 file holds an MSX1 SCREEN 2, not a C64's screen"
 
+-- | The name on the tape: `--tape-name`'s, if given, else the one
+-- | `tapeName` makes from the output path.
+tapeNameOf :: forall r. { output :: String, tapeName :: Maybe String | r } -> String
+tapeNameOf opts = fromMaybe (tapeName opts.output) opts.tapeName
+
 -- | The name on the tape, from the output path: the file's name without
 -- | its directory and extension, printable ASCII characters only, the
--- | first 10 (a Spectrum tape name's length).
+-- | first 10 (a Spectrum tape name's length); `defaultTapeName` when
+-- | nothing is left, as puregrain lab names it.
 tapeName :: String -> String
-tapeName path = CodeUnits.take 10 (CodeUnits.fromCharArray (Array.filter printable (CodeUnits.toCharArray (splitFileName path).stem)))
+tapeName path = if kept == "" then defaultTapeName else kept
   where
+  kept = CodeUnits.take 10 (CodeUnits.fromCharArray (Array.filter printable (CodeUnits.toCharArray (splitFileName path).stem)))
   printable c = toCharCode c >= 32 && toCharCode c <= 126
 
 -- | The picture as it's dithered, and what was done to it, for the report.

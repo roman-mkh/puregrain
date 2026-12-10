@@ -62,7 +62,7 @@ failsWith text = case _ of
   Right _ -> false
 
 defaults :: Options
-defaults = { input: "in.png", output: "out.png", kernel: FloydSteinberg, serpentine: false, quantizer: Threshold 128.0, format: Png, gray: false, gamma: GammaOff, background: white, fit: false }
+defaults = { input: "in.png", output: "out.png", kernel: FloydSteinberg, serpentine: false, quantizer: Threshold 128.0, format: Png, gray: false, gamma: GammaOff, background: white, fit: false, tapeName: Nothing }
 
 files :: Array String
 files = [ "in.png", "out.png" ]
@@ -362,6 +362,29 @@ spec = describe "Puregrain.Cli.Options (the command-line contract in cli/README.
 
     it "is in the help" do
       helpText `shouldSatisfy` contains (Pattern "--fit")
+
+  describe "--tape-name" do
+    it "names a tape, from its extension or --format tap, with names of 1 to 10 printable ASCII characters" do
+      parse [ "in.png", "out.tap", "--machine", "zx-spectrum", "--tape-name", "acme" ]
+        `shouldEqual` Right (defaults { output = "out.tap", quantizer = zx Nothing, format = Tap, tapeName = Just "acme" })
+      for_ [ "a", "SUNSET 84", "~!@#$%^&*(", " x ", "-x", "0123456789" ] \name ->
+        map _.tapeName (parse [ "in.png", "out", "--format", "tap", "--machine", "zx-spectrum", "--tape-name", name ]) `shouldEqual` Right (Just name)
+
+    it "rejects an empty name, one longer than 10, and characters other than printable ASCII, saying why" do
+      let tape extra = parse ([ "in.png", "out.tap", "--machine", "zx-spectrum", "--tape-name" ] <> extra)
+      tape [ "" ] `shouldSatisfy` failsWith "a tape name needs at least one character"
+      tape [ "abcdefghijk" ] `shouldSatisfy` failsWith "a tape name has at most 10 characters, \"abcdefghijk\" has 11"
+      tape [ "schön" ] `shouldSatisfy` failsWith "a tape name may hold only printable ASCII characters (codes 32 to 126)"
+      tape [ "tab\there" ] `shouldSatisfy` failsWith "a tape name may hold only printable ASCII characters"
+
+    it "is rejected for any output but a tape, saying why" do
+      for_ [ [ "out.png" ], [ "out.scr" ], [ "out.tap", "--format", "scr" ] ] \out ->
+        parse ([ "in.png" ] <> out <> [ "--machine", "zx-spectrum", "--tape-name", "acme" ])
+          `shouldSatisfy` failsWith "--tape-name needs a tape: a .tap output, or --format tap; only a tape has a name"
+
+    it "is in the help, with the default" do
+      helpText `shouldSatisfy` contains (Pattern "--tape-name")
+      helpText `shouldSatisfy` contains (Pattern "puregrain when nothing is left")
 
   describe "--serpentine" do
     it "turns serpentine scanning on, with every kernel but none" do

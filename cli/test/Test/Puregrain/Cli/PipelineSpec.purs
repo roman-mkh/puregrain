@@ -15,7 +15,7 @@ import Effect.Aff (Aff)
 import Puregrain.Gamma (toLight)
 import Puregrain.Cells (CellQuantizer, ditherCells, nearestInCell, orderedInCell)
 import Puregrain.Cli.Options (Background, FormatName(..), GammaName(..), KernelName(..), allGammas, allKernels, MachineName(..), MachinePaletteName(..), PaletteName(..), QuantizerChoice(..), white)
-import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ScreenChoice, diffusionOf, ditherScreen, gammaOf, isNeutral, koalaFile, paletteOf, paramsOf, pipelineFor, prepare, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, toNeutral)
+import Puregrain.Cli.Pipeline (DitheredScreen(..), Pipeline(..), ScreenChoice, diffusionOf, ditherScreen, gammaOf, isNeutral, koalaFile, paletteOf, paramsOf, pipelineFor, prepare, programFile, artStudioFile, sc2File, scansSerpentine, screenFile, screenSizeCheck, tapeFile, tapeName, tapeNameOf, toNeutral)
 import Puregrain.Machine.C64 as C64
 import Puregrain.Machine.Msx as Msx
 import Puregrain.Machine.ZxSpectrum as Zx
@@ -318,6 +318,15 @@ spec = describe "Puregrain.Cli.Pipeline" do
       tapeName ".hidden" `shouldEqual` ".hidden"
       tapeName "pics/schön bild.tap" `shouldEqual` "schn bild"
       tapeName "noextension" `shouldEqual` "noextensio"
+
+    it "names the tape puregrain when nothing printable is left, as puregrain lab does" do
+      tapeName "pics/фото.tap" `shouldEqual` "puregrain"
+      tapeName ".tap" `shouldEqual` ".tap"
+      tapeName "日本.tap" `shouldEqual` "puregrain"
+
+    it "takes --tape-name's name over the output file's" do
+      tapeNameOf { output: "out/sunset-final.tap", tapeName: Just "acme" } `shouldEqual` "acme"
+      tapeNameOf { output: "out/sunset-final.tap", tapeName: Nothing } `shouldEqual` "sunset-fin"
 
     it "says nothing about a 256x192 image; notes another size for a PNG, and rejects it for a screen file" do
       for_ [ Png, Scr, Tap ] \format -> screenSizeCheck format ZxSpectrumScreen 256 192 `shouldEqual` Right Nothing

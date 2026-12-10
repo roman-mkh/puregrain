@@ -185,14 +185,18 @@ fills the page, and the settings open over it (see below).
 6. **Or on the command line.** The `>_` button left of the download shows
    the result as a command for the command-line tool, to copy: "The same
    PNG on the command line:", then
-   `npx puregrain@0.4.0 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png`.
+   `npx puregrain@0.7 photo.png photo-levels4-atkinson.png --levels 4 --kernel atkinson --gamma off --format png`.
    Run in the picture's folder, it writes the very file the download
-   gives. The version is the one the page runs, and every setting is
-   written out, the command-line tool's defaults included, so a later
-   release can't change what it gives. For a machine, the format in the
-   heading is a menu: choosing one changes the command and the download's
-   button, without downloading. A ZX Spectrum tape is written under the
-   picture's name (`photo.tap`), so the name on the tape is the page's.
+   gives. The version is the major and minor one the page runs (0.7 of
+   0.7.0): its later patches take the same options and give the same
+   results, while a later minor release, which may change them, isn't
+   used. Every setting is written out, the command-line tool's defaults
+   included, so a change of defaults can't change what it gives either.
+   For a machine, the format in the heading is a menu: choosing one
+   changes the command and the download's button, without downloading.
+   A ZX Spectrum tape's command ends with `--tape-name`, the name the
+   page gives the tape (the picture's, `photo`), since the command-line
+   tool would otherwise take the download's name.
    The copy button (or Ctrl+C while the box is open) puts the command on
    the clipboard; where the browser refuses, the command is selected,
    for Ctrl+C by hand. A fitted picture's command has `--fit`, and
@@ -265,6 +269,7 @@ hand:
 | Error diffusion | `--kernel NAME` (`none`, `floyd-steinberg`, `atkinson`, `jjn`, `stucki`, `burkes`, `sierra-3`, `sierra-2`, `sierra-lite`, `fan`, `shiau-fan`, `shiau-fan-2`, `ostromoukhov`, `zhou-fang`) |
 | Serpentine: every other row right to left | `--serpentine` |
 | Ordered dithering (Bayer map) | `--bayer N` |
+| The name on a ZX Spectrum tape (the picture's, on the page) | `--tape-name NAME` |
 | Turn the picture gray first | `--gray` |
 | Fit the picture to the screen | `--fit` |
 | Background, under transparent parts and around a fitted picture | `--background RRGGBB` (`ffffff`, white, the default) |

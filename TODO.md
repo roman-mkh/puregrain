@@ -19,9 +19,8 @@ The road:
   `Palette`, `Palette.Presets`, `Ordered`, `Gamma`, `SelfCheck`, `Cells`, `Machine.*`, `Preprocess`) and the CLI's options, exit
   codes and file formats. Not `Puregrain.Internal.*`, not the lab (its own versions), not a future JS API.
 - [ ] **A final API review:** names, the facade's contents, every public doc comment complete for Pursuit.
-- [ ] **Version rules after 1.0 in CONTRIBUTING.md:** major only when the API breaks; an output change (a corrected
-      palette, fixed arithmetic, a better rule, a changed default, a bug fix) is a minor version, named clearly in
-      the CHANGELOG (the user's choice: who needs the same pixels pins the version, as the lab's command line does).
+- [ ] **Version rules after 1.0 in CONTRIBUTING.md:** major only when the API breaks. The output rule is there since
+      2026-12-10 (a patch never changes output or options; the lab's line pins `@0.7`).
 - [ ] **The status:** the README's "0.x" note to 1.0; the docs current (Pursuit, the READMEs, the examples).
 
 Not needed for 1.0 (nothing breaks, no gap between the clients): the JS API, more machines, palettes chosen from the
@@ -39,8 +38,6 @@ picture, the ST-based core, the lab's v3 and its work on phones.
 - [ ] **A URL as the input** (the user, 2026-11-29): `npx puregrain https://… out.png` through `fetch`, so the
       READMEs' examples need no download. To decide: schemes, redirects, size limit, timeouts, messages; the output
       stays required (`.tap` names itself after it). `check:cli` would need a local server (it runs offline).
-- [ ] **`--tape-name NAME`** (the user, 2026-12-04): a `.tap`'s name, today the output file's; the lab's command line
-      could then write the download's own name instead of `photo.tap` (only once a release with it is on npm).
 
 ## Performance
 
@@ -131,6 +128,11 @@ Floyd–Steinberg with a threshold: ~1.9 µs per pixel at 1024², ~1.3 of it the
 
 ## Future directions (not in scope now)
 
+- [ ] **Independent releases of the library, the npm package and the lab** (deferred 2026-12-10; the design and its
+      reasons: `git show e67ac6e:docs/release-scheme-spec.md`): tags `vX.Y.Z`, `npm-vX.Y.Z`, `lab-v2.N`; the npm
+      version's major.minor at least the library's, its own above (a JS API break); the lab deployed only from its
+      tags, after its command lines ran with the published package; one GitHub Release per release. Revisit with
+      the JS API, or if the parts become separate projects.
 - [ ] **CI on the newest Node too** (2026-11-24): a parallel job on Node 26 for the build, the suites, `check:cli`
       and `check:npm` (not `check:web`, already on 26 in Playwright's image). Before Node 22's end of life
       (April 2027): the dev machine, CI and `engines` to 24 together, with a CHANGELOG line.

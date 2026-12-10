@@ -33,6 +33,12 @@ raises the minor version (0.1 → 0.2).
   the machines' files work for any picture; a line of the report says
   how. Without `--machine` it's rejected. The note and the error about a
   picture of another size than the screen's now point to it.
+- `--tape-name NAME`: the name on a `.tap`'s tape, which the Spectrum
+  shows while loading it, 1 to 10 printable ASCII characters; without it,
+  the output file's name, as before. It needs a tape output.
+- **Changed output:** a tape whose output file's name leaves nothing
+  printable (`фото.tap`) is named `puregrain`, as puregrain lab names it;
+  until now its name was 10 spaces.
 
 ## 0.6.0 - 2026-12-07
 

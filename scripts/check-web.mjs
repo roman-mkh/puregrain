@@ -113,8 +113,10 @@ const MACHINES = [
     dir: 'c64-multicolor', name: 'c64-multicolor-on-dark-grey-bayer2', cli: ['--machine-background', 'dark-grey'] },
 ];
 const PICTURE = 'color-320x200';
-// The library's version, which the command line pins (v2.11).
+// The library's version, whose major and minor the command line pins (v2.11;
+// the major and minor since v2.14).
 const VERSION = /version:\s*(\S+)/.exec(fs.readFileSync('spago.yaml', 'utf8').split('publish:')[1])[1];
+const PINNED = VERSION.split('.').slice(0, 2).join('.');
 const LAUNCHER = path.resolve('cli/bin/puregrain-cli.mjs');
 // A command line's words, double quotes kept together (the page quotes a
 // name with spaces that way).
@@ -180,7 +182,6 @@ for (const s of SETTINGS) cli(`${out}/${PICTURE}.png`, `${out}/cli-${s.name}.png
 const SAMPLE = { file: 'pictures/macaw-and-toucan.png', name: 'macaw-and-toucan.png',
   download: 'macaw-and-toucan-cga16-floyd-steinberg-gamma1.8.png' };
 cli(SAMPLE.file, `${out}/cli-sample.png`, ['--palette', 'cga16', '--kernel', 'floyd-steinberg', '--gamma', '1.8']);
-// The tape's name comes from the output file's name: the picture's, as on the page.
 for (const p of PREPARED) {
   for (const format of p.formats) cli(`${out}/${p.picture}.png`, `${out}/prepared/${p.name}.${format}`, p.cli);
 }
@@ -192,6 +193,7 @@ for (const gamma of ['off', 'srgb']) {
   const flat = PNG.sync.read(fs.readFileSync(`${out}/prepared/every-alpha-${gamma}.png`)).data;
   fs.writeFileSync(`${out}/prepared/every-alpha-${gamma}.rgba`, flat);
 }
+// The tape's name comes from the output file's name: the picture's, as on the page.
 for (const m of MACHINES) {
   for (const format of m.formats) {
     cli(`${out}/${m.picture}.png`, `${out}/${m.dir}/${m.picture}.${format}`, ['--machine', m.target, '--bayer', m.bayer, ...m.cli]);
@@ -306,7 +308,7 @@ const checksIn = async (engine, page) => {
     await page.locator('.cli-button').click();
     const line = (await page.locator('.command-box code').textContent()).trim();
     await page.keyboard.press('Escape');
-    const prefix = `npx puregrain@${VERSION} `;
+    const prefix = `npx puregrain@${PINNED} `;
     if (!line.startsWith(prefix)) return `a line not starting with "${prefix}": ${line}`;
     const args = words(line.slice(prefix.length));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'puregrain-command-'));
@@ -315,10 +317,7 @@ const checksIn = async (engine, page) => {
       execFileSync('node', [LAUNCHER, ...args], { cwd: dir, stdio: 'ignore' });
       const made = fs.readFileSync(path.join(dir, args[1]));
       const same = args[1].endsWith('.png') ? differing(pixelsOf(made), pixelsOf(file.bytes)) === 0 : made.equals(file.bytes);
-      // A tape is written under the picture's name, so the CLI names the tape
-      // inside as the page does; its bytes are the download's.
-      const expectedName = file.name.endsWith('.tap') ? `${picture}.tap` : file.name;
-      return same && args[1] === expectedName ? null : `"${line}" gives ${args[1]}, not the download ${file.name}${same ? '' : ' (other bytes)'}`;
+      return same && args[1] === file.name ? null : `"${line}" gives ${args[1]}, not the download ${file.name}${same ? '' : ' (other bytes)'}`;
     } catch (error) {
       return `"${line}" failed: ${error.message.split('\n')[0]}`;
     } finally {
@@ -983,10 +982,10 @@ const checksIn = async (engine, page) => {
 
   // The format in the command line's box (v2.11), on a ZX Spectrum screen
   // named zx.png: choosing TAP there changes the line and the download's
-  // button and downloads nothing, the tape's note shows; the line's tape,
-  // written as zx.tap, holds the name "zx" as the page's does, and is the
-  // download byte for byte. With the download's name the CLI would store
-  // "zx-zx-spec".
+  // button and downloads nothing; the line writes the download's own name
+  // with --tape-name zx (v2.14), so its tape holds the name "zx" as the
+  // page's does, and is the download byte for byte. Without the option the
+  // CLI would store "zx-zx-spec", the download's name cut to 10.
   {
     await open('zx');
     const before = await runs();
@@ -1002,12 +1001,12 @@ const checksIn = async (engine, page) => {
     page.off('download', count);
     const line = (await page.locator('.command-box code').textContent()).trim();
     const button = (await page.locator('.downloads button').first().textContent()).trim();
-    const note = await page.getByText('The tape is written under the picture').isVisible();
     await page.keyboard.press('Escape');
     const file = await download(() => page.locator('.downloads button').first().click());
     const fault = await commandGives('zx', file);
-    report(downloaded === 0 && line.includes(' zx.png zx.tap ') && line.endsWith('--format tap') && button === 'Download TAP' && note && fault === null,
-      `${engine}: TAP chosen in the command line's box: ${downloaded === 0 ? 'nothing downloaded' : `${downloaded} DOWNLOADED`}, the button "${button}", the note ${note ? 'shown' : 'NOT shown'}; the line's tape ${fault === null ? 'is the download, byte for byte' : fault}`);
+    const named = line.includes(` zx.png ${file.name} `) && line.endsWith('--format tap --tape-name zx');
+    report(downloaded === 0 && named && button === 'Download TAP' && fault === null,
+      `${engine}: TAP chosen in the command line's box: ${downloaded === 0 ? 'nothing downloaded' : `${downloaded} DOWNLOADED`}, the button "${button}", the line ${named ? 'writing the download\'s name with --tape-name zx' : `NOT as expected: ${line}`}; its tape ${fault === null ? 'is the download, byte for byte' : fault}`);
   }
 
   for (const p of PREPARED) {
